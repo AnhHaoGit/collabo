@@ -1,5 +1,6 @@
 import { ObjectId, type Collection } from "mongodb";
 import { getDatabase } from "@/lib/mongodb";
+import type { KolFields, ProfileFields, ProfileUser } from "@/lib/profile";
 import type { UserRole } from "@/lib/validation";
 
 export type UserProvider = "credentials" | "google";
@@ -14,6 +15,18 @@ export type UserDocument = {
   avatarUrl: string;
   provider: UserProvider;
   passwordHash?: string;
+  /** Profile fields, all optional until the member fills them in. */
+  displayName?: string;
+  headline?: string;
+  bio?: string;
+  location?: string;
+  phone?: string;
+  contactEmail?: string;
+  website?: string;
+  companyName?: string;
+  companyRole?: string;
+  /** Creator-only details, saved for KOL accounts. */
+  kol?: KolFields;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -68,6 +81,23 @@ async function getUsersCollection(): Promise<Collection<UserDocument>> {
 
   await indexesReady;
   return collection;
+}
+
+export function toPublicProfile(document: UserDocument): ProfileUser {
+  return {
+    ...toPublicUser(document),
+    displayName: document.displayName ?? "",
+    headline: document.headline ?? "",
+    bio: document.bio ?? "",
+    location: document.location ?? "",
+    phone: document.phone ?? "",
+    contactEmail: document.contactEmail ?? "",
+    website: document.website ?? "",
+    companyName: document.companyName ?? "",
+    companyRole: document.companyRole ?? "",
+    avatarUrl: document.avatarUrl ?? "",
+    kol: document.kol,
+  };
 }
 
 export function toPublicUser(document: UserDocument): PublicUser {
@@ -163,6 +193,74 @@ export async function createUser(input: CreateUserInput): Promise<PublicUser> {
 
     throw error;
   }
+}
+
+export async function findUserProfileById(
+  id: string,
+): Promise<ProfileUser | null> {
+  if (!ObjectId.isValid(id)) {
+    return null;
+  }
+
+  const collection = await getUsersCollection();
+  const document = await collection.findOne({ _id: new ObjectId(id) });
+  return document ? toPublicProfile(document) : null;
+}
+
+export async function updateUserProfile(
+  id: string,
+  fields: ProfileFields,
+): Promise<ProfileUser | null> {
+  if (!ObjectId.isValid(id)) {
+    return null;
+  }
+
+  const collection = await getUsersCollection();
+  const $set: Partial<UserDocument> = {
+    displayName: fields.displayName,
+    headline: fields.headline,
+    bio: fields.bio,
+    location: fields.location,
+    phone: fields.phone,
+    contactEmail: fields.contactEmail,
+    website: fields.website,
+    companyName: fields.companyName,
+    companyRole: fields.companyRole,
+    updatedAt: new Date(),
+  };
+
+  if (fields.avatarUrl) {
+    $set.avatarUrl = fields.avatarUrl;
+  }
+
+  if (fields.kol) {
+    $set.kol = fields.kol;
+  }
+
+  const document = await collection.findOneAndUpdate(
+    { _id: new ObjectId(id) },
+    { $set },
+    { returnDocument: "after" },
+  );
+
+  return document ? toPublicProfile(document) : null;
+}
+
+export async function findUsersByIds(ids: string[]): Promise<PublicUser[]> {
+  const objectIds = ids
+    .filter((id) => ObjectId.isValid(id))
+    .map((id) => new ObjectId(id));
+
+  if (!objectIds.length) {
+    return [];
+  }
+
+  const collection = await getUsersCollection();
+  const documents = await collection
+    .find({ _id: { $in: objectIds } })
+    .toArray();
+
+  return documents.map(toPublicUser);
 }
 
 export async function updateUserRole(

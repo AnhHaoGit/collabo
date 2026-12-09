@@ -14,6 +14,7 @@ import {
   HomeIcon,
   LogoutIcon,
   SearchIcon,
+  UserIcon,
 } from "@/components/icons";
 import { usePreferences } from "@/components/preferences";
 import { SettingsMenu } from "@/components/settings-menu";
@@ -21,6 +22,7 @@ import { ROLE_META } from "@/lib/validation";
 
 const NAV_ITEMS = [
   { href: "/app", label: "home", icon: HomeIcon, exact: true },
+  { href: "/app/profile", label: "profile", icon: UserIcon, exact: false },
   { href: "/app/search", label: "search", icon: SearchIcon, exact: false },
   { href: "/app/campaigns", label: "campaigns", icon: CampaignsIcon, exact: false },
   { href: "/app/favourites", label: "favourites", icon: HeartIcon, exact: false },
@@ -81,19 +83,25 @@ export function Sidebar() {
 
       <div className="mt-4 border-t border-line/80 pt-4">
         <div className="flex flex-col items-center gap-2.5 lg:flex-row lg:items-center lg:gap-3">
-          <Avatar
-            src={user?.avatarUrl}
-            name={user?.username ?? "Collabo member"}
-            size="sm"
-          />
-          <div className="hidden min-w-0 flex-1 lg:block">
-            <p className="truncate text-[13px] font-medium text-ink">
-              {user?.username ?? t.app.member}
-            </p>
-            <p className="truncate text-[11px] text-ink-faint">
-              {role?.label ?? "Collabo"}
-            </p>
-          </div>
+          <Link
+            href="/app/profile"
+            className="flex items-center gap-2.5 rounded-full transition-opacity hover:opacity-80 lg:flex-1 lg:gap-3"
+            title={t.app.profile}
+          >
+            <Avatar
+              src={user?.avatarUrl}
+              name={user?.username ?? "Collabo member"}
+              size="sm"
+            />
+            <div className="hidden min-w-0 flex-1 text-left lg:block">
+              <p className="truncate text-[13px] font-medium text-ink">
+                {user?.username ?? t.app.member}
+              </p>
+              <p className="truncate text-[11px] text-ink-faint">
+                {role?.label ?? "Collabo"}
+              </p>
+            </div>
+          </Link>
           <SettingsMenu placement="up" />
           <button
             type="button"
