@@ -14,21 +14,21 @@ import { ROLE_META } from "@/lib/validation";
 
 const QUICK_ACTIONS = [
   {
-    href: "/search",
+    href: "/app/search",
     title: "Find KOLs & agencies",
     description:
       "Search creators by reach, niche and past campaigns, then save the ones you like.",
     icon: SearchIcon,
   },
   {
-    href: "/campaigns",
+    href: "/app/campaigns",
     title: "Create a campaign",
     description:
       "Brief your goal, product, KPI and budget, then invite the partners you need.",
     icon: CampaignsIcon,
   },
   {
-    href: "/chats",
+    href: "/app/chats",
     title: "Start a conversation",
     description:
       "Discuss, agree and sign in one thread — with files, samples and receipts.",
@@ -76,7 +76,7 @@ export function HomeContent() {
         </span>
       </div>
 
-      <section className="relative mt-5 overflow-hidden rounded-panel bg-sage-dark px-7 py-10 text-cream shadow-soft sm:px-10 sm:py-12 lg:px-12">
+      <section className="relative mt-5 overflow-hidden rounded-panel panel-deep px-7 py-10 text-cream shadow-soft sm:px-10 sm:py-12 lg:px-12">
         <div aria-hidden className="pointer-events-none absolute inset-0">
           <div className="absolute -right-16 -top-24 h-64 w-64 rounded-full border border-cream/15" />
           <div className="absolute -right-4 -top-10 h-40 w-40 rounded-full border border-cream/10" />
@@ -100,11 +100,11 @@ export function HomeContent() {
           </p>
 
           <div className="mt-8 flex flex-wrap items-center gap-3">
-            <Link href="/search" className="btn btn-cream">
+            <Link href="/app/search" className="btn btn-cream">
               Explore creators
               <ArrowRightIcon className="h-4 w-4" />
             </Link>
-            <Link href="/campaigns" className="btn btn-outline-light">
+            <Link href="/app/campaigns" className="btn btn-outline-light">
               Create a campaign
             </Link>
           </div>
@@ -187,7 +187,7 @@ export function HomeContent() {
           </ul>
 
           <Link
-            href="/search"
+            href="/app/search"
             className="mt-6 inline-flex items-center gap-1.5 text-[12.5px] font-medium text-sage transition-colors hover:text-sage-dark"
           >
             Continue setup

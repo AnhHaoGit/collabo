@@ -1,4 +1,5 @@
 import { AuthIllustration } from "@/components/auth/auth-illustration";
+import { LogoMark } from "@/components/logo";
 
 type AuthSplitProps = {
   caption: string;
@@ -21,15 +22,13 @@ export function AuthSplit({
             isWide ? "lg:w-[40%]" : "lg:w-[52%]"
           }`}
         >
-          <div className="relative h-[calc(100dvh-3.5rem)] overflow-hidden rounded-[34px]">
+          <div className="auth-art-panel relative h-[calc(100dvh-3.5rem)] overflow-hidden rounded-[34px]">
             <AuthIllustration className="absolute inset-0 h-full w-full" />
 
             <div className="relative flex h-full flex-col justify-between p-7 xl:p-9">
               <div className="flex items-center justify-between">
                 <span className="inline-flex items-center gap-2.5 rounded-full bg-white/85 px-3.5 py-2 text-[12px] font-medium text-sage-dark backdrop-blur">
-                  <span className="grid h-5 w-5 place-items-center rounded-md bg-sage text-[10px] font-semibold text-cream">
-                    c
-                  </span>
+                  <LogoMark className="h-5 w-5" />
                   collabo
                 </span>
                 <span className="rounded-full border border-white/60 bg-white/30 px-3 py-1.5 text-[10px] uppercase tracking-[0.2em] text-sage-dark/75 backdrop-blur">

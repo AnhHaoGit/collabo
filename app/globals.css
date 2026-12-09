@@ -33,6 +33,8 @@
 @layer base {
   html {
     color-scheme: light;
+    scroll-behavior: smooth;
+    scroll-padding-top: 5.5rem;
   }
 
   body {
@@ -647,6 +649,232 @@
     background-color: var(--color-sage);
     color: #ffffff;
   }
+
+  /* ---------- Landing ---------- */
+  .landing-nav-link {
+    font-size: 13px;
+    color: var(--color-ink-soft);
+    transition: color 0.16s ease;
+  }
+
+  .landing-nav-link:hover {
+    color: var(--color-sage-dark);
+  }
+
+  .btn-sm {
+    padding: 0.58rem 1.05rem;
+    font-size: 0.8rem;
+  }
+
+  .art-frame {
+    display: block;
+    overflow: hidden;
+  }
+
+  .art-frame svg {
+    display: block;
+    height: 100%;
+    width: 100%;
+  }
+
+  /* The auth artwork is drawn in the light palette, so chips that sit on top
+     of it keep light tokens even when the app is dark. */
+  .auth-art-panel {
+    --color-white: #ffffff;
+    --color-cream: #faf7f2;
+    --color-ivory: #f4efe8;
+    --color-line: #e5ded2;
+    --color-mist: #d9e1d9;
+    --color-ink: #232b25;
+    --color-ink-soft: #5c665f;
+    --color-ink-faint: #8c948d;
+    --color-sage-dark: #3d4b41;
+  }
+
+  .panel-deep {
+    background-color: var(--color-sage-dark);
+    background-image: linear-gradient(
+      140deg,
+      #475849 0%,
+      #3d4b41 55%,
+      #354238 100%
+    );
+    color: var(--color-cream);
+  }
+
+  .faq-item summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .faq-item[open] {
+    background-color: #ffffff;
+    border-color: var(--color-moss-soft);
+  }
+
+  .seg-group {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+    border-radius: 12px;
+    border: 1px solid var(--color-line);
+    background-color: var(--color-white);
+    padding: 3px;
+  }
+
+  .seg {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    border-radius: 9px;
+    padding: 0.42rem 0.5rem;
+    font-size: 11.5px;
+    color: var(--color-ink-soft);
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease;
+  }
+
+  .seg:hover:not([data-active="true"]) {
+    background-color: var(--color-mist);
+    color: var(--color-sage-dark);
+  }
+
+  .seg[data-active="true"] {
+    background-color: var(--color-sage);
+    color: #ffffff;
+  }
+
+  /* ---------- Animation ---------- */
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(20px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  @keyframes floaty {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(-9px);
+    }
+  }
+
+  .rise {
+    animation: rise 0.85s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .rise-delay-2 {
+    animation-delay: 0.14s;
+  }
+
+  .animate-floaty {
+    animation: floaty 6.5s ease-in-out infinite;
+  }
+
+  .animate-floaty-slow {
+    animation: floaty 8.5s ease-in-out 1.2s infinite;
+  }
+
+  [data-reveal] {
+    opacity: 0;
+    transform: translateY(26px);
+    transition: opacity 0.75s cubic-bezier(0.22, 1, 0.36, 1),
+      transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  [data-reveal][data-visible="true"] {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ---------- Dark theme ---------- */
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --color-white: #1b231e;
+  --color-ivory: #111614;
+  --color-cream: #171e1a;
+  --color-line: #2b352e;
+  --color-mist: #232d27;
+  --color-mist-deep: #2b362f;
+  --color-moss: #8fa791;
+  --color-moss-soft: #6d8370;
+  --color-sand: #4b463c;
+  --color-sand-soft: #322e27;
+  --color-ink: #e9eee8;
+  --color-ink-soft: #aeb9b0;
+  --color-ink-faint: #849087;
+  --color-sage: #8ea991;
+  --color-sage-deep: #a5bda7;
+  --color-sage-dark: #cbd8cb;
+}
+
+html[data-theme="dark"] body {
+  background-image:
+    radial-gradient(
+      58% 44% at 8% 0%,
+      #17241f 0%,
+      rgba(17, 22, 20, 0) 70%
+    ),
+    radial-gradient(
+      50% 40% at 98% 3%,
+      #241f18 0%,
+      rgba(17, 22, 20, 0) 72%
+    );
+}
+
+html[data-theme="dark"] .card,
+html[data-theme="dark"] .card-soft {
+  background-color: #1a221d;
+}
+
+html[data-theme="dark"] .btn-secondary,
+html[data-theme="dark"] .btn-google,
+html[data-theme="dark"] .icon-button,
+html[data-theme="dark"] .role-card,
+html[data-theme="dark"] .role-option,
+html[data-theme="dark"] .nav-link:hover .nav-icon,
+html[data-theme="dark"] .field-affix:hover {
+  background-color: #1e2721;
+}
+
+html[data-theme="dark"] .field {
+  background-color: #151d18;
+}
+
+html[data-theme="dark"] .field:focus {
+  background-color: #1b241e;
+}
+
+html[data-theme="dark"] .field[aria-invalid="true"],
+html[data-theme="dark"] .alert-error {
+  background-color: #2a1c17;
+}
+
+html[data-theme="dark"] .role-option[data-selected="true"],
+html[data-theme="dark"] .nav-link:hover,
+html[data-theme="dark"] .nav-icon,
+html[data-theme="dark"] .faq-item[open] {
+  background-color: #21302a;
+}
+
+html[data-theme="dark"] .panel-deep {
+  --color-cream: #f4efe8;
+  --color-sage-dark: #35423a;
+  background-image: linear-gradient(
+    140deg,
+    #22302a 0%,
+    #1b2620 60%,
+    #16201b 100%
+  );
+  color: #f4efe8;
 }
 
 @media (prefers-reduced-motion: reduce) {

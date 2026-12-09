@@ -31,7 +31,7 @@ export default function RegisterPage() {
 
       <p className="mt-8 text-[13.5px] text-ink-soft">
         Already have an account?{" "}
-        <Link href="/login" className="link">
+        <Link href="/app/login" className="link">
           Sign in
         </Link>
       </p>

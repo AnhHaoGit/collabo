@@ -8,7 +8,7 @@ import { isUserRole, normalizeEmail } from "@/lib/validation";
 export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
   trustHost: true,
   session: { strategy: "jwt", maxAge: 60 * 60 * 24 * 30 },
-  pages: { signIn: "/login" },
+  pages: { signIn: "/app/login" },
   providers: [
     Google({
       clientId: process.env.AUTH_GOOGLE_ID,

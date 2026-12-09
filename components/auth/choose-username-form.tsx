@@ -21,9 +21,9 @@ export function ChooseUsernameForm() {
 
   useEffect(() => {
     if (status === "unauthenticated") {
-      router.replace("/login");
+      router.replace("/app/login");
     } else if (status === "authenticated" && !session?.user?.needsUsername) {
-      router.replace("/");
+      router.replace("/app");
     }
   }, [status, session, router]);
 
@@ -58,7 +58,7 @@ export function ChooseUsernameForm() {
       }
 
       await update().catch(() => null);
-      router.replace("/choose-role");
+      router.replace("/app/choose-role");
       router.refresh();
     } catch {
       setFormError("Something went wrong. Please try again.");

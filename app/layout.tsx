@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
+import { PreferencesProvider } from "@/components/preferences";
 import { Providers } from "@/components/providers";
 
 const googleSans = localFont({
@@ -56,15 +57,25 @@ export const metadata: Metadata = {
     "Collabo speeds up the collaboration workflow between KOLs, brands and booking agencies.",
 };
 
+// Reads the saved theme before paint so dark mode never flashes white.
+const themeBootScript = `try{var t=localStorage.getItem("collabo-theme");if(t!=="dark"&&t!=="light"){t="light";}document.documentElement.dataset.theme=t;var l=localStorage.getItem("collabo-locale");if(l==="vi"){document.documentElement.lang="vi";}}catch(e){}`;
+
 export default function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={`${googleSans.variable} h-full`}>
+    <html
+      lang="en"
+      className={`${googleSans.variable} h-full`}
+      suppressHydrationWarning
+    >
       <body className="min-h-full text-ink antialiased">
-        <Providers>{children}</Providers>
+        <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
+        <PreferencesProvider>
+          <Providers>{children}</Providers>
+        </PreferencesProvider>
       </body>
     </html>
   );

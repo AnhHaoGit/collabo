@@ -51,7 +51,7 @@ export function LoginForm() {
         return;
       }
 
-      router.replace("/?welcome=login");
+      router.replace("/app?welcome=login");
       router.refresh();
     } catch {
       setError("Something went wrong. Please try again.");
@@ -67,7 +67,7 @@ export function LoginForm() {
         onClick={() => {
           setError(null);
           setGoogleLoading(true);
-          void signIn("google", { redirectTo: "/" });
+          void signIn("google", { redirectTo: "/app" });
         }}
         disabled={googleLoading || submitting}
       >
