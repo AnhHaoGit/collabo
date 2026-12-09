@@ -1,0 +1,6 @@
+import { auth } from "@/lib/auth";
+import { jsonError } from "@/lib/api-response";
+import { findUserByEmail, saveUserProfile } from "@/lib/db/users";
+
+export async function GET(){const s=await auth();const email=s?.user?.email?.toLowerCase();if(!email)return jsonError("Sign in required.",401);const u=await findUserByEmail(email);return Response.json({user:u});}
+export async function PATCH(req:Request){const s=await auth();const email=s?.user?.email?.toLowerCase();if(!email)return jsonError("Sign in required.",401);const u=await findUserByEmail(email);if(!u)return jsonError("User not found.",404);const b=await req.json().catch(()=>({}));const profile={bio:String(b.bio??"").slice(0,2000),niches:Array.isArray(b.niches)?b.niches.filter((x:unknown)=>typeof x==="string").slice(0,30):[],socialLinks:Array.isArray(b.socialLinks)?b.socialLinks.filter((x:unknown)=>typeof x==="string").slice(0,20):[],audienceSize:Number.isFinite(Number(b.audienceSize))?Number(b.audienceSize):0,pastCampaigns:Array.isArray(b.pastCampaigns)?b.pastCampaigns.filter((x:unknown)=>typeof x==="string").slice(0,30):[],companyName:String(b.companyName??"").slice(0,160)};await saveUserProfile(email,profile);return Response.json({profile});}

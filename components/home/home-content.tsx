@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useSession } from "next-auth/react";
+import { useEffect, useState } from "react";
 import {
   ArrowRightIcon,
   CampaignsIcon,
@@ -21,7 +22,7 @@ const QUICK_ACTIONS = [
     icon: SearchIcon,
   },
   {
-    href: "/campaigns",
+    href: "/profile",
     title: "Create a campaign",
     description:
       "Brief your goal, product, KPI and budget, then invite the partners you need.",
@@ -36,16 +37,14 @@ const QUICK_ACTIONS = [
   },
 ] as const;
 
-const STEPS = [
-  { label: "Account created", done: true },
-  { label: "Complete your profile", done: false },
-  { label: "Save your first creator", done: false },
-  { label: "Launch your first campaign", done: false },
-] as const;
+const STEPS = ["Account created", "Complete your profile", "Save your first creator", "Launch your first campaign"] as const;
 
 export function HomeContent() {
   const { data: session } = useSession();
   const searchParams = useSearchParams();
+  const [profileComplete, setProfileComplete] = useState(false);
+  useEffect(() => { fetch("/api/profile").then(r=>r.json()).then(d=>setProfileComplete(Boolean(d.user?.profileComplete))).catch(()=>{}); }, []);
+  const stepStates = STEPS.map((label,index)=>({label,done:index===0||(index===1&&profileComplete)}));
 
   const welcome = searchParams.get("welcome");
   const isNewAccount = welcome === "signup";
@@ -104,9 +103,13 @@ export function HomeContent() {
               Explore creators
               <ArrowRightIcon className="h-4 w-4" />
             </Link>
-            <Link href="/campaigns" className="btn btn-outline-light">
+            <Link href="/profile" className="btn btn-outline-light">
               Create a campaign
             </Link>
+            <Link href="/profile" className="btn btn-outline-light">
+              Edit profile
+            </Link>
+            {role === "agency" || role === "brand" ? <Link href="/companies" className="btn btn-outline-light">View your {role === "agency" ? "Agency" : "Brand"}</Link> : null}
           </div>
         </div>
       </section>
@@ -156,15 +159,15 @@ export function HomeContent() {
             <h2 className="text-[14.5px] font-medium text-ink">
               Getting started
             </h2>
-            <span className="text-[12px] text-ink-faint">1 of 4 complete</span>
+            <span className="text-[12px] text-ink-faint">{stepStates.filter(s=>s.done).length} of 4 complete</span>
           </div>
 
           <div className="progress mt-4">
-            <div className="progress-fill" style={{ width: "25%" }} />
+            <div className="progress-fill" style={{ width: `${(stepStates.filter((step) => step.done).length / STEPS.length) * 100}%` }} />
           </div>
 
           <ul className="mt-5 space-y-3">
-            {STEPS.map((step, index) => (
+            {stepStates.map((step, index) => (
               <li key={step.label} className="flex items-center gap-3">
                 <span className="step-dot" data-done={step.done}>
                   {step.done ? (
@@ -187,7 +190,7 @@ export function HomeContent() {
           </ul>
 
           <Link
-            href="/search"
+            href={role === "agency" ? "/agency" : "/profile"}
             className="mt-6 inline-flex items-center gap-1.5 text-[12.5px] font-medium text-sage transition-colors hover:text-sage-dark"
           >
             Continue setup

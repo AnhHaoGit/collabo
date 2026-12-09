@@ -16,6 +16,8 @@ export type UserDocument = {
   passwordHash?: string;
   createdAt: Date;
   updatedAt: Date;
+  profile?: { bio?: string; niches?: string[]; socialLinks?: string[]; audienceSize?: number; pastCampaigns?: string[]; companyName?: string };
+  profileComplete?: boolean;
 };
 
 export type PublicUser = {
@@ -26,6 +28,8 @@ export type PublicUser = {
   avatarUrl: string;
   provider: UserProvider;
   createdAt: string;
+  profile?: UserDocument["profile"];
+  profileComplete?: boolean;
 };
 
 export type CreateUserInput = {
@@ -36,6 +40,11 @@ export type CreateUserInput = {
   passwordHash?: string;
   provider: UserProvider;
 };
+
+export async function saveUserProfile(email:string, profile:UserDocument["profile"]) {
+  const c=await getUsersCollection();
+  return c.updateOne({email:email.trim().toLowerCase()},{$set:{profile,profileComplete:true,updatedAt:new Date()}});
+}
 
 export class DuplicateUserError extends Error {
   field: "email" | "username";
@@ -79,6 +88,8 @@ export function toPublicUser(document: UserDocument): PublicUser {
     avatarUrl: document.avatarUrl ?? "",
     provider: document.provider,
     createdAt: document.createdAt.toISOString(),
+    profile: document.profile,
+    profileComplete: Boolean(document.profileComplete),
   };
 }
 
@@ -88,6 +99,12 @@ export async function findUserByEmail(
   const collection = await getUsersCollection();
   const document = await collection.findOne({ email: email.trim().toLowerCase() });
   return document ? toPublicUser(document) : null;
+}
+
+export async function listPublicUsers() {
+  const c=await getUsersCollection();
+  const docs=await c.find({}, {projection:{passwordHash:0,usernameLower:0}}).sort({createdAt:-1}).toArray();
+  return docs.map(toPublicUser);
 }
 
 export async function findUserByUsername(

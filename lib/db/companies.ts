@@ -1,0 +1,10 @@
+import { ObjectId } from "mongodb";
+import { getDatabase } from "@/lib/mongodb";
+import type { UserRole } from "@/lib/validation";
+
+export type Company = { _id?: ObjectId; name: string; type: "agency" | "brand"; description?:string; createdBy: string; members: { email: string; role: "admin" | "member" }[]; invitations?: { email:string; status:"pending"; invitedAt:Date }[]; targetFields?:string[]; projects?:{id:string;title:string;link:string;image:string;members:{email:string;role:"admin"|"member"}[];invitations:{email:string;status:"pending"}[]}[]; createdAt: Date; };
+const collection = async () => (await getDatabase()).collection<Company>("companies");
+export async function listCompanies(email: string) { const c=await collection(); return (await c.find({"members.email":email.toLowerCase()}).toArray()).map(x=>({...x,id:x._id?.toString()})); }
+export async function createCompany(name:string,type:"agency"|"brand",email:string,details:{description?:string;targetFields?:string[];projects?:Company["projects"]}={}) { const c=await collection(); const d:Company={name:name.trim(),type,description:details.description?.trim()??"",createdBy:email.toLowerCase(),members:[{email:email.toLowerCase(),role:"admin"}],targetFields:details.targetFields??[],projects:details.projects??[],createdAt:new Date()}; const r=await c.insertOne(d); return {...d,id:r.insertedId.toString()}; }
+export async function addCompanyMember(id:string,email:string) { if(!ObjectId.isValid(id)) return null; const c=await collection(); const normalized=email.trim().toLowerCase(); await c.updateOne({_id:new ObjectId(id),"members.email":{$ne:normalized}},{$addToSet:{invitations:{email:normalized,status:"pending",invitedAt:new Date()}}}); return c.findOne({_id:new ObjectId(id)}); }
+export async function updateCompanyMemberRole(id:string,email:string,role:"admin"|"member") { if(!ObjectId.isValid(id)) return; const c=await collection(); await c.updateOne({_id:new ObjectId(id)},{$set:{"members.$[m].role":role}},{arrayFilters:[{"m.email":email.toLowerCase()}]}); }

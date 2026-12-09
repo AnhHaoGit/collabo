@@ -65,7 +65,7 @@ export function RolePicker() {
       }
 
       await update().catch(() => null);
-      router.replace("/?welcome=signup");
+      router.replace("/profile");
       router.refresh();
     } catch {
       setError("Something went wrong. Please try again.");

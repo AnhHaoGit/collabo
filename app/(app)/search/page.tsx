@@ -1,52 +1,6 @@
-import type { Metadata } from "next";
-import { SearchIcon } from "@/components/icons";
-import { EmptyState, PageHeader, PageShell } from "@/components/ui";
-
-export const metadata: Metadata = {
-  title: "Search",
-  description: "Find KOLs, KOCs and booking agencies on Collabo.",
-};
-
-export default function SearchPage() {
-  return (
-    <PageShell>
-      <PageHeader
-        eyebrow="Discover"
-        title="Search"
-        description="Find KOLs, KOCs and booking agencies with AI-assisted search and layered filters."
-      >
-        <span className="tag">Brands &amp; agencies</span>
-      </PageHeader>
-
-      <div className="relative">
-        <SearchIcon className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-faint" />
-        <input
-          type="search"
-          placeholder="Search creators, agencies, niches…"
-          className="field pl-11"
-          disabled
-          aria-label="Search creators, agencies and niches"
-        />
-      </div>
-      <p className="mt-2 text-[11.5px] text-ink-faint">
-        Search turns on with the next build — profiles and filters are being
-        wired up.
-      </p>
-
-      <div className="mt-8">
-        <EmptyState
-          icon={<SearchIcon className="h-[18px] w-[18px]" />}
-          title="Profiles are on their way"
-          description="Creator and agency profiles, follower ranges, niches and past campaigns will be searchable here."
-          items={[
-            "AI search",
-            "Follower range",
-            "Niche",
-            "Past campaigns",
-            "Platform",
-          ]}
-        />
-      </div>
-    </PageShell>
-  );
-}
+"use client";
+import {useEffect,useMemo,useState} from "react";
+import {PageHeader,PageShell} from "@/components/ui";
+import {ROLE_META,type UserRole} from "@/lib/validation";
+type User={id:string;username:string;email:string;role?:UserRole;profile?:{bio?:string;niches?:string[];companyName?:string}};
+export default function SearchPage(){const [users,setUsers]=useState<User[]>([]);const [q,setQ]=useState("");const [error,setError]=useState("");useEffect(()=>{fetch("/api/users").then(async r=>{const d=await r.json();if(!r.ok)throw new Error(d.error);setUsers(d.users??[])}).catch(e=>setError(e.message));},[]);const filtered=useMemo(()=>users.filter(u=>`${u.username} ${u.email} ${u.role??""} ${u.profile?.bio??""} ${(u.profile?.niches??[]).join(" ")} ${u.profile?.companyName??""}`.toLowerCase().includes(q.toLowerCase())),[users,q]);return <PageShell><PageHeader eyebrow="Discover" title="Search accounts" description="Browse registered Collabo accounts and filter by name, role, company, or profile details."/><input className="field" type="search" placeholder="Search people, agencies, brands, niches…" value={q} onChange={e=>setQ(e.target.value)}/><p className="mt-3 text-sm text-ink-faint">{filtered.length} account{filtered.length===1?"":"s"}</p>{error&&<p className="mt-4 text-sm text-danger">{error}</p>}<div className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{filtered.map(u=><article key={u.id} className="card p-5"><div className="flex items-start justify-between gap-3"><div><h2 className="font-medium">{u.username}</h2><p className="mt-1 text-xs text-ink-faint">{u.email}</p></div><span className="tag">{u.role?ROLE_META[u.role].label:"New account"}</span></div>{u.profile?.companyName&&<p className="mt-3 text-sm">{u.profile.companyName}</p>}{u.profile?.bio&&<p className="mt-2 text-sm text-ink-soft">{u.profile.bio}</p>}{u.profile?.niches?.length&&<div className="mt-3 flex flex-wrap gap-2">{u.profile.niches.map(n=><span className="tag" key={n}>{n}</span>)}</div>}</article>)}</div>{!error&&!filtered.length&&<p className="mt-8 text-sm text-ink-faint">No accounts match your search.</p>}</PageShell>}

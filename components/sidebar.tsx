@@ -14,6 +14,7 @@ import {
   HomeIcon,
   LogoutIcon,
   SearchIcon,
+  SparklesIcon,
 } from "@/components/icons";
 import { ROLE_META } from "@/lib/validation";
 
@@ -24,6 +25,7 @@ const NAV_ITEMS = [
   { href: "/favourites", label: "Favourites", icon: HeartIcon },
   { href: "/chats", label: "Chats", icon: ChatIcon },
   { href: "/files", label: "Create file", icon: FileIcon },
+  { href: "/profile", label: "Profile", icon: SparklesIcon },
 ] as const;
 
 export function Sidebar() {
@@ -78,6 +80,7 @@ export function Sidebar() {
 
       <div className="mt-4 border-t border-line/80 pt-4">
         <div className="flex flex-col items-center gap-2.5 lg:flex-row lg:items-center lg:gap-3">
+          <Link href="/profile" aria-label="Edit your profile" title="Profile" className="flex min-w-0 flex-1 items-center gap-3">
           <Avatar
             src={user?.avatarUrl}
             name={user?.username ?? "Collabo member"}
@@ -91,6 +94,7 @@ export function Sidebar() {
               {role?.label ?? "Collabo"}
             </p>
           </div>
+          </Link>
           <button
             type="button"
             className="icon-button"
