@@ -156,3 +156,81 @@ export function GoogleIcon({ className }: IconProps) {
     </svg>
   );
 }
+
+export function SettingsIcon({ className }: IconProps) {
+  return (
+    <Svg className={className}>
+      <circle cx="12" cy="12" r="2.9" />
+      <path d="M12 3.6v2M12 18.4v2M20.4 12h-2M5.6 12h-2M18 6l-1.4 1.4M7.4 16.6 6 18M18 18l-1.4-1.4M7.4 7.4 6 6" />
+    </Svg>
+  );
+}
+
+export function ShieldIcon({ className }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M12 3.8 5.6 6.3v5c0 4 2.6 7.3 6.4 8.9 3.8-1.6 6.4-4.9 6.4-8.9v-5L12 3.8Z" />
+      <path d="m9.2 11.9 2 2 3.6-3.8" />
+    </Svg>
+  );
+}
+
+export function ScaleIcon({ className }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M12 4.4v15.2M7 19.6h10" />
+      <path d="M4.4 8.2h15.2M8.4 8.2 5.2 14h6.4L8.4 8.2ZM15.6 8.2 12.4 14h6.4l-3.2-5.8Z" />
+    </Svg>
+  );
+}
+
+export function ChartIcon({ className }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M4.4 19.6h15.2" />
+      <path d="M7.2 19.6v-7M12 19.6V6.4M16.8 19.6v-4.4" />
+    </Svg>
+  );
+}
+
+export function BoltIcon({ className }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M13.4 3.6 6.4 13.2h4.4l-1.2 7.2 7-9.6h-4.4l1.2-7.2Z" />
+    </Svg>
+  );
+}
+
+export function ClockIcon({ className }: IconProps) {
+  return (
+    <Svg className={className}>
+      <circle cx="12" cy="12" r="8.2" />
+      <path d="M12 7.6V12l3 1.9" />
+    </Svg>
+  );
+}
+
+export function PlayIcon({ className }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M9.4 7.4 16 12l-6.6 4.6V7.4Z" />
+    </Svg>
+  );
+}
+
+export function GlobeIcon({ className }: IconProps) {
+  return (
+    <Svg className={className}>
+      <circle cx="12" cy="12" r="8.2" />
+      <path d="M3.9 12h16.2M12 3.8c2.2 2.3 3.3 5.1 3.3 8.2s-1.1 5.9-3.3 8.2c-2.2-2.3-3.3-5.1-3.3-8.2S9.8 6.1 12 3.8Z" />
+    </Svg>
+  );
+}
+
+export function ArrowUpRightIcon({ className }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M7 17 17 7M9 7h8v8" />
+    </Svg>
+  );
+}

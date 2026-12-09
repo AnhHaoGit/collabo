@@ -92,11 +92,11 @@ export function RegisterForm() {
       });
 
       if (!result || result.error) {
-        router.replace("/login");
+        router.replace("/app/login");
         return;
       }
 
-      router.replace("/choose-role");
+      router.replace("/app/choose-role");
       router.refresh();
     } catch {
       setFormError("Something went wrong. Please try again.");
@@ -112,7 +112,7 @@ export function RegisterForm() {
         onClick={() => {
           setFormError(null);
           setGoogleLoading(true);
-          void signIn("google", { redirectTo: "/" });
+          void signIn("google", { redirectTo: "/app" });
         }}
         disabled={googleLoading || submitting}
       >

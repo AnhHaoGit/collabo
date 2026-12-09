@@ -33,7 +33,7 @@ export default function LoginPage() {
 
       <p className="mt-8 text-[13.5px] text-ink-soft">
         New to Collabo?{" "}
-        <Link href="/register" className="link">
+        <Link href="/app/register" className="link">
           Create an account
         </Link>
       </p>

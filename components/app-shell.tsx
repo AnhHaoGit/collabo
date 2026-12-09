@@ -3,14 +3,17 @@
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { useEffect } from "react";
+import { usePreferences } from "@/components/preferences";
 import { Sidebar } from "@/components/sidebar";
 
 function BootScreen() {
+  const { t } = usePreferences();
+
   return (
     <div className="grid min-h-dvh place-items-center">
       <div className="flex items-center gap-3 text-[13px] text-ink-soft">
         <span className="h-2 w-2 animate-pulse rounded-full bg-sage" />
-        Loading your workspace…
+        {t.app.loading}
       </div>
     </div>
   );
@@ -24,11 +27,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (status === "unauthenticated") {
-      router.replace("/login");
+      router.replace("/app/login");
     } else if (status === "authenticated" && needsUsername) {
-      router.replace("/choose-username");
+      router.replace("/app/choose-username");
     } else if (status === "authenticated" && needsRole) {
-      router.replace("/choose-role");
+      router.replace("/app/choose-role");
     }
   }, [status, needsUsername, needsRole, router]);
 

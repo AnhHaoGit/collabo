@@ -26,15 +26,15 @@ export function RolePicker() {
 
   useEffect(() => {
     if (status === "unauthenticated") {
-      router.replace("/login");
+      router.replace("/app/login");
       return;
     }
 
     if (status === "authenticated") {
       if (session?.user?.needsUsername) {
-        router.replace("/choose-username");
+        router.replace("/app/choose-username");
       } else if (session?.user?.role) {
-        router.replace("/");
+        router.replace("/app");
       }
     }
   }, [status, session, router]);
@@ -65,7 +65,7 @@ export function RolePicker() {
       }
 
       await update().catch(() => null);
-      router.replace("/?welcome=signup");
+      router.replace("/app?welcome=signup");
       router.refresh();
     } catch {
       setError("Something went wrong. Please try again.");

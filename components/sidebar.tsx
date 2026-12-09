@@ -15,21 +15,24 @@ import {
   LogoutIcon,
   SearchIcon,
 } from "@/components/icons";
+import { usePreferences } from "@/components/preferences";
+import { SettingsMenu } from "@/components/settings-menu";
 import { ROLE_META } from "@/lib/validation";
 
 const NAV_ITEMS = [
-  { href: "/", label: "Home", icon: HomeIcon },
-  { href: "/search", label: "Search", icon: SearchIcon },
-  { href: "/campaigns", label: "All campaigns", icon: CampaignsIcon },
-  { href: "/favourites", label: "Favourites", icon: HeartIcon },
-  { href: "/chats", label: "Chats", icon: ChatIcon },
-  { href: "/files", label: "Create file", icon: FileIcon },
+  { href: "/app", label: "home", icon: HomeIcon, exact: true },
+  { href: "/app/search", label: "search", icon: SearchIcon, exact: false },
+  { href: "/app/campaigns", label: "campaigns", icon: CampaignsIcon, exact: false },
+  { href: "/app/favourites", label: "favourites", icon: HeartIcon, exact: false },
+  { href: "/app/chats", label: "chats", icon: ChatIcon, exact: false },
+  { href: "/app/files", label: "files", icon: FileIcon, exact: false },
 ] as const;
 
 export function Sidebar() {
   const pathname = usePathname();
   const router = useRouter();
   const { data: session } = useSession();
+  const { t } = usePreferences();
   const [signingOut, setSigningOut] = useState(false);
 
   const user = session?.user;
@@ -41,23 +44,23 @@ export function Sidebar() {
     try {
       await signOut({ redirect: false });
     } finally {
-      router.replace("/login");
+      router.replace("/app/login");
     }
   }
 
   return (
     <aside className="fixed inset-y-4 left-4 z-40 flex w-[68px] flex-col rounded-[28px] border border-line/90 bg-white/85 px-2.5 py-4 shadow-soft backdrop-blur-xl lg:inset-y-6 lg:left-6 lg:w-[248px] lg:px-4 lg:py-6">
       <div className="flex items-center justify-center lg:justify-start lg:px-1.5">
-        <Brand compact />
+        <Brand compact href="/app" />
       </div>
 
       <nav aria-label="Main" className="mt-6 flex flex-1 flex-col gap-1.5 lg:mt-8">
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
-          const active =
-            item.href === "/"
-              ? pathname === "/"
-              : pathname.startsWith(item.href);
+          const active = item.exact
+            ? pathname === item.href
+            : pathname.startsWith(item.href);
+          const label = t.app[item.label];
 
           return (
             <Link
@@ -65,12 +68,12 @@ export function Sidebar() {
               href={item.href}
               className="nav-link"
               data-active={active}
-              title={item.label}
+              title={label}
             >
               <span className="nav-icon">
                 <Icon className="h-[18px] w-[18px]" />
               </span>
-              <span className="hidden truncate lg:inline">{item.label}</span>
+              <span className="hidden truncate lg:inline">{label}</span>
             </Link>
           );
         })}
@@ -85,19 +88,20 @@ export function Sidebar() {
           />
           <div className="hidden min-w-0 flex-1 lg:block">
             <p className="truncate text-[13px] font-medium text-ink">
-              {user?.username ?? "Member"}
+              {user?.username ?? t.app.member}
             </p>
             <p className="truncate text-[11px] text-ink-faint">
               {role?.label ?? "Collabo"}
             </p>
           </div>
+          <SettingsMenu placement="up" />
           <button
             type="button"
             className="icon-button"
             onClick={handleSignOut}
             disabled={signingOut}
-            aria-label="Sign out"
-            title="Sign out"
+            aria-label={t.app.signOut}
+            title={t.app.signOut}
           >
             <LogoutIcon className="h-4 w-4" />
           </button>
