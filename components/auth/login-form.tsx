@@ -3,7 +3,9 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { useEffect, useState } from "react";
+import { toast } from "react-toastify";
 import { ArrowRightIcon, GoogleIcon } from "@/components/icons";
+import { usePreferences } from "@/components/preferences";
 
 const OAUTH_ERRORS: Record<string, string> = {
   Configuration:
@@ -18,6 +20,7 @@ const OAUTH_ERRORS: Record<string, string> = {
 
 export function LoginForm() {
   const router = useRouter();
+  const { t } = usePreferences();
   const searchParams = useSearchParams();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -46,15 +49,18 @@ export function LoginForm() {
       });
 
       if (!result || result.error) {
-        setError("Email or password is incorrect.");
+        setError(t.toast.loginFailed);
+        toast.error(t.toast.loginFailed);
         setSubmitting(false);
         return;
       }
 
-      router.replace("/?welcome=login");
+      toast.success(t.toast.loginSuccess);
+      router.replace("/app?welcome=login");
       router.refresh();
     } catch {
       setError("Something went wrong. Please try again.");
+      toast.error("Something went wrong. Please try again.");
       setSubmitting(false);
     }
   }
@@ -67,7 +73,7 @@ export function LoginForm() {
         onClick={() => {
           setError(null);
           setGoogleLoading(true);
-          void signIn("google", { redirectTo: "/" });
+          void signIn("google", { redirectTo: "/app" });
         }}
         disabled={googleLoading || submitting}
       >

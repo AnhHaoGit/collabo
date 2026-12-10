@@ -2,6 +2,7 @@ const SIZES = {
   sm: "h-9 w-9 text-[11px]",
   md: "h-11 w-11 text-[13px]",
   lg: "h-16 w-16 text-lg",
+  xl: "h-24 w-24 text-2xl",
 } as const;
 
 type AvatarProps = {

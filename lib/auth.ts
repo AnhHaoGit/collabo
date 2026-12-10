@@ -2,13 +2,17 @@ import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import Google from "next-auth/providers/google";
 import { compare } from "bcryptjs";
-import { findUserByEmail, findUserCredentialsByEmail } from "@/lib/db/users";
+import {
+  findUserByEmail,
+  findUserCredentialsByEmail,
+  touchLastLogin,
+} from "@/lib/db/users";
 import { isUserRole, normalizeEmail } from "@/lib/validation";
 
 export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
   trustHost: true,
   session: { strategy: "jwt", maxAge: 60 * 60 * 24 * 30 },
-  pages: { signIn: "/login" },
+  pages: { signIn: "/app/login" },
   providers: [
     Google({
       clientId: process.env.AUTH_GOOGLE_ID,
@@ -53,6 +57,17 @@ export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
       },
     }),
   ],
+  events: {
+    async signIn({ user, account }) {
+      const email = normalizeEmail(user.email ?? "");
+      const existing = email ? await findUserByEmail(email) : null;
+      const id = existing?.id ?? (account?.provider === "credentials" ? user.id : "");
+
+      if (id) {
+        await touchLastLogin(id).catch(() => null);
+      }
+    },
+  },
   callbacks: {
     async jwt({ token, user, account, trigger, session }) {
       if (trigger === "update" && session?.user) {
