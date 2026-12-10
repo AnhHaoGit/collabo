@@ -14,8 +14,15 @@ import {
   STAFF_JOBS,
   STORE_PLATFORMS,
 } from "@/lib/profile";
+import {
+  CAMPAIGN_INDUSTRIES,
+  CAMPAIGN_PLATFORMS,
+  OBJECTIVES,
+  PARTNER_TYPES,
+  TARGET_LOCATIONS,
+} from "@/lib/campaign-types";
 
-export const SEARCH_KINDS = ["kol", "staff", "brand", "agency"] as const;
+export const SEARCH_KINDS = ["kol", "staff", "brand", "agency", "campaign"] as const;
 
 export type SearchKind = (typeof SEARCH_KINDS)[number];
 
@@ -50,6 +57,11 @@ export const SEARCH_KIND_META: Record<
     label: "Agencies",
     title: "Agencies",
     description: "Find agencies by service, pricing model, size and location.",
+  },
+  campaign: {
+    label: "Campaigns",
+    title: "Campaigns",
+    description: "Find published brand campaigns by goal, platform, budget and dates.",
   },
 };
 
@@ -119,6 +131,15 @@ export const SORT_OPTIONS: Record<SearchKind, readonly SortOption[]> = {
     { value: "foundedNew", label: "Founded: newest" },
     { value: "foundedOld", label: "Founded: oldest" },
     NEWEST,
+    NAME,
+  ],
+  campaign: [
+    BEST_MATCH,
+    { value: "deadline", label: "Deadline: soonest" },
+    { value: "start", label: "Starts: soonest" },
+    { value: "budget", label: "Largest budget" },
+    { value: "members", label: "Most members" },
+    { value: "newest", label: "Newest published" },
     NAME,
   ],
 };
@@ -296,6 +317,49 @@ export const FILTER_GROUPS: Record<SearchKind, FilterGroup[]> = {
         { key: "foundedAfter", label: "Founded after", type: "number", placeholder: "2015" },
         { key: "teamSizeMin", label: "Min team size", type: "number", placeholder: "5" },
         { key: "teamSizeMax", label: "Max team size", type: "number", placeholder: "200" },
+      ],
+    },
+  ],
+  campaign: [
+    {
+      title: "For you",
+      filters: [
+        {
+          key: "relation",
+          label: "Show",
+          type: "single",
+          options: [
+            { value: "open", label: "Open to apply" },
+            { value: "joined", label: "Joined" },
+            { value: "applied", label: "Applied, waiting" },
+          ],
+        },
+        { key: "partnerType", label: "Looking for", type: "single", options: labels(PARTNER_TYPES) },
+      ],
+    },
+    {
+      title: "Campaign",
+      filters: [
+        {
+          key: "status",
+          label: "Status",
+          type: "single",
+          options: [
+            { value: "recruiting", label: "Recruiting" },
+            { value: "active", label: "Running" },
+            { value: "completed", label: "Completed" },
+          ],
+        },
+        { key: "objective", label: "Main objective", type: "single", options: labels(OBJECTIVES) },
+        { key: "industries", label: "Industry", type: "multi", options: CAMPAIGN_INDUSTRIES },
+        { key: "platforms", label: "Platform", type: "multi", options: CAMPAIGN_PLATFORMS },
+      ],
+    },
+    {
+      title: "Budget and place",
+      filters: [
+        { key: "budgetMin", label: "Min budget (VND)", type: "number", placeholder: "50000000" },
+        { key: "locations", label: "Audience area", type: "multi", options: TARGET_LOCATIONS },
       ],
     },
   ],

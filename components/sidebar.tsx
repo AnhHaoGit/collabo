@@ -61,7 +61,7 @@ export function Sidebar() {
       </div>
 
       <nav aria-label="Main" className="mt-6 flex flex-1 flex-col gap-1.5 lg:mt-8">
-        {NAV_ITEMS.map((item) => {
+        {NAV_ITEMS.filter((item) => item.href !== "/app/campaigns" || user?.role === "brand").map((item) => {
           const Icon = item.icon;
           const active = item.exact
             ? pathname === item.href

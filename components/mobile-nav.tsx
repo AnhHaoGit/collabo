@@ -6,6 +6,7 @@ import { signOut, useSession } from "next-auth/react";
 import { useState } from "react";
 import { Brand } from "@/components/brand";
 import {
+  CampaignsIcon,
   ChatIcon,
   HeartIcon,
   HomeIcon,
@@ -19,6 +20,7 @@ import { SettingsMenu } from "@/components/settings-menu";
 const NAV_ITEMS = [
   { href: "/app", labelKey: "home", icon: HomeIcon, exact: true },
   { href: "/app/search", labelKey: "search", icon: SearchIcon, exact: false },
+  { href: "/app/campaigns", labelKey: "campaigns", icon: CampaignsIcon, exact: false },
   { href: "/app/favourites", labelKey: "favourites", icon: HeartIcon, exact: false },
   { href: "/app/chats", labelKey: "chats", icon: ChatIcon, exact: false },
   { href: "/app/profile", labelKey: "profile", icon: UserIcon, exact: false },
@@ -63,14 +65,19 @@ export function MobileTopBar() {
 export function MobileBottomNav() {
   const pathname = usePathname();
   const { t } = usePreferences();
+  const { data: session } = useSession();
+  /* All campaigns is a brand page. */
+  const items = NAV_ITEMS.filter(
+    (item) => item.href !== "/app/campaigns" || session?.user?.role === "brand",
+  );
 
   return (
     <nav
       aria-label="Main"
       className="fixed inset-x-0 bottom-0 z-40 border-t border-line/80 bg-ivory/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden"
     >
-      <ul className="grid grid-cols-5">
-        {NAV_ITEMS.map((item) => {
+      <ul className={`grid ${items.length > 5 ? "grid-cols-6" : "grid-cols-5"}`}>
+        {items.map((item) => {
           const Icon = item.icon;
           const active = item.exact
             ? pathname === item.href

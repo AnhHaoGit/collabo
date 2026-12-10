@@ -16,6 +16,7 @@ import {
 } from "@/components/platform-icon";
 import { Tabs } from "@/components/tabs";
 import {
+  CampaignsIcon,
   ArrowLeftIcon,
   ArrowUpRightIcon,
   BriefcaseIcon,
@@ -362,6 +363,15 @@ export function ProfileView({
                   >
                     <PlusIcon className="h-3.5 w-3.5" />
                     {companyProfileLabel}
+                  </Link>
+                ) : null}
+                {profile.role === "brand" ? (
+                  <Link
+                    href="/app/campaigns/new"
+                    className="btn btn-secondary btn-sm"
+                  >
+                    <CampaignsIcon className="h-3.5 w-3.5" />
+                    New campaign
                   </Link>
                 ) : null}
               </div>

@@ -6,6 +6,10 @@ const VIDEO_LIMIT = 60 * 1024 * 1024;
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif"];
 const VIDEO_TYPES = ["video/mp4", "video/quicktime", "video/webm"];
 
+/* Campaign briefs and guidelines. Sent with purpose=document. */
+const DOCUMENT_LIMIT = 20 * 1024 * 1024;
+const DOCUMENT_EXTENSIONS = ["pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "csv", "zip"];
+
 function missingConfig() {
   const values = [
     process.env.CLOUDINARY_CLOUD_NAME,
@@ -39,6 +43,10 @@ export async function POST(request: Request) {
 
   if (!(file instanceof File)) {
     return Response.json({ error: "Choose a file first." }, { status: 422 });
+  }
+
+  if (form.get("purpose") === "document") {
+    return uploadDocument(file);
   }
 
   const isVideo = file.type.startsWith("video/");
@@ -116,6 +124,67 @@ export async function POST(request: Request) {
     }
 
     return Response.json({ url: data.secure_url });
+  } catch {
+    return Response.json(
+      { error: "The upload failed. Check your connection and try again." },
+      { status: 502 },
+    );
+  }
+}
+
+async function uploadDocument(file: File) {
+  const extension = (file.name.split(".").pop() ?? "").toLowerCase();
+
+  if (!DOCUMENT_EXTENSIONS.includes(extension)) {
+    return Response.json(
+      { error: "Use a PDF, Word, Excel, PowerPoint, TXT, CSV or ZIP file." },
+      { status: 415 },
+    );
+  }
+
+  if (file.size > DOCUMENT_LIMIT) {
+    return Response.json(
+      { error: "The file is larger than 20 MB. Please use a smaller file." },
+      { status: 413 },
+    );
+  }
+
+  const cloud = process.env.CLOUDINARY_CLOUD_NAME as string;
+  const apiKey = process.env.CLOUDINARY_API_KEY as string;
+  const apiSecret = process.env.CLOUDINARY_API_SECRET as string;
+
+  const timestamp = Math.floor(Date.now() / 1000).toString();
+  /* Raw files keep their extension in the public id so links download correctly. */
+  const publicId = `collabo/documents/${randomUUID()}.${extension}`;
+  const signature = createHash("sha1")
+    .update(`public_id=${publicId}&timestamp=${timestamp}${apiSecret}`)
+    .digest("hex");
+
+  const upload = new FormData();
+  upload.append("file", file);
+  upload.append("api_key", apiKey);
+  upload.append("timestamp", timestamp);
+  upload.append("public_id", publicId);
+  upload.append("signature", signature);
+
+  try {
+    const response = await fetch(`https://api.cloudinary.com/v1_1/${cloud}/raw/upload`, {
+      method: "POST",
+      body: upload,
+    });
+    const data = (await response.json().catch(() => ({}))) as {
+      secure_url?: string;
+      error?: { message?: string };
+    };
+
+    if (!response.ok || !data.secure_url) {
+      return Response.json(
+        { error: data.error?.message ?? "Cloudinary rejected this file." },
+        { status: 502 },
+      );
+    }
+
+    return Response.json({ url: data.secure_url, name: file.name, size: file.size, type: file.type });
   } catch {
     return Response.json(
       { error: "The upload failed. Check your connection and try again." },

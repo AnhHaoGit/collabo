@@ -1,8 +1,9 @@
 import { jsonError } from "@/lib/api-response";
+import { findCampaign, listPublicCampaigns } from "@/lib/db/campaigns";
 import { listCompanies } from "@/lib/db/companies";
 import { getFavouriteIds, listFavourites, toggleFavourite } from "@/lib/db/favourites";
 import { findUserProfileById, listProfiles } from "@/lib/db/users";
-import { companyCard, profileCard, publicCard } from "@/lib/search";
+import { campaignCard, companyCard, profileCard, publicCard } from "@/lib/search";
 import {
   SEARCH_KINDS,
   isSearchKind,
@@ -27,11 +28,12 @@ export async function GET() {
     return Response.json({ groups: [] as Group[], total: 0 });
   }
 
-  const [kols, staffs, brands, agencies] = await Promise.all([
+  const [kols, staffs, brands, agencies, campaigns] = await Promise.all([
     listProfiles(["kol"]),
     listProfiles(["brand", "agency"]),
     listCompanies("brand"),
     listCompanies("agency"),
+    listPublicCampaigns(),
   ]);
 
   const pools: Record<SearchKind, Map<string, SearchCard>> = {
@@ -39,6 +41,7 @@ export async function GET() {
     staff: new Map(staffs.map((profile) => [profile.id, profileCard(profile)])),
     brand: new Map(brands.map((company) => [company.id, companyCard(company)])),
     agency: new Map(agencies.map((company) => [company.id, companyCard(company)])),
+    campaign: new Map(campaigns.map((document) => [document._id!.toString(), campaignCard(document)])),
   };
 
   const groups: Group[] = [];
@@ -90,9 +93,11 @@ export async function POST(request: Request) {
 
   /* Accept only a profile that exists. */
   const exists =
-    kind === "brand" || kind === "agency"
-      ? (await listCompanies(kind)).some((company) => company.id === targetId)
-      : Boolean(await findUserProfileById(targetId));
+    kind === "campaign"
+      ? Boolean(await findCampaign(targetId))
+      : kind === "brand" || kind === "agency"
+        ? (await listCompanies(kind)).some((company) => company.id === targetId)
+        : Boolean(await findUserProfileById(targetId));
 
   if (!exists) {
     return jsonError("We couldn't find this profile.", 404);

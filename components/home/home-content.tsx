@@ -55,6 +55,23 @@ export function HomeContent() {
   const role = session?.user?.role;
   const roleMeta = role ? ROLE_META[role] : null;
 
+  const isBrand = role === "brand";
+  /* Only brands create campaigns; everyone else finds one to join. */
+  const campaignAction = isBrand
+    ? { href: "/app/campaigns/new", title: "Create a campaign" }
+    : { href: "/app/search/campaign", title: "Find campaigns" };
+  const quickActions = QUICK_ACTIONS.map((action) =>
+    action.icon === CampaignsIcon
+      ? {
+          ...action,
+          ...campaignAction,
+          description: isBrand
+            ? action.description
+            : "Browse published brand campaigns, read the brief and apply to the ones that fit you.",
+        }
+      : action,
+  );
+
   const heading = isNewAccount
     ? `Welcome to Collabo, ${username}`
     : isReturning
@@ -104,8 +121,8 @@ export function HomeContent() {
               Explore creators
               <ArrowRightIcon className="h-4 w-4" />
             </Link>
-            <Link href="/app/campaigns" className="btn btn-outline-light">
-              Create a campaign
+            <Link href={campaignAction.href} className="btn btn-outline-light">
+              {campaignAction.title}
             </Link>
           </div>
         </div>
@@ -122,7 +139,7 @@ export function HomeContent() {
         </div>
 
         <div className="mt-4 grid gap-4 sm:grid-cols-3">
-          {QUICK_ACTIONS.map((action) => {
+          {quickActions.map((action) => {
             const Icon = action.icon;
 
             return (

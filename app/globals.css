@@ -175,6 +175,12 @@
     --accent-ink: #6d28d9;
   }
 
+  .accent-campaign {
+    --accent: #f59e0b;
+    --accent-2: #ea580c;
+    --accent-ink: #b45309;
+  }
+
   .accent-gradient {
     background-image: linear-gradient(
       135deg,
@@ -1054,6 +1060,10 @@ html[data-theme="dark"] .accent-brand {
 
 html[data-theme="dark"] .accent-agency {
   --accent-ink: #d8b4fe;
+}
+
+html[data-theme="dark"] .accent-campaign {
+  --accent-ink: #fcd34d;
 }
 
 html[data-theme="dark"] .info-tile {

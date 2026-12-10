@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { HeartIcon, MapPinIcon, SparklesIcon } from "@/components/icons";
+import { BuildingIcon, HeartIcon, MapPinIcon, SparklesIcon } from "@/components/icons";
 import type { SearchCard } from "@/lib/search-types";
 
 /** One search result. The whole card opens the profile; the heart saves it. */
@@ -14,7 +14,8 @@ export function ProfileCard({
   busy?: boolean;
   onToggleFavourite: (card: SearchCard) => void;
 }) {
-  const isCompany = card.kind === "brand" || card.kind === "agency";
+  const isCompany = card.kind === "brand" || card.kind === "agency" || card.kind === "campaign";
+  const PlaceIcon = card.kind === "campaign" ? BuildingIcon : MapPinIcon;
   const initials = card.title.slice(0, 2).toUpperCase() || "C";
 
   return (
@@ -100,7 +101,7 @@ export function ProfileCard({
 
         {card.location ? (
           <p className="mt-2 flex items-center gap-1 truncate text-[12px] font-medium text-ink-faint">
-            <MapPinIcon className="accent-text h-3.5 w-3.5 shrink-0" />
+            <PlaceIcon className="accent-text h-3.5 w-3.5 shrink-0" />
             {card.location}
           </p>
         ) : null}

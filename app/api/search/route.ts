@@ -1,11 +1,14 @@
 import { jsonError } from "@/lib/api-response";
 import { MAX_AI_CANDIDATES, isAiConfigured, rankWithAi } from "@/lib/ai-search";
+import { appliedCampaignIds, listPublicCampaigns } from "@/lib/db/campaigns";
 import { listCompanies } from "@/lib/db/companies";
 import { getFavouriteIds } from "@/lib/db/favourites";
 import { listProfiles } from "@/lib/db/users";
 import {
+  campaignCard,
   companyCard,
   keywordScore,
+  matchesCampaignFilters,
   matchesCompanyFilters,
   matchesProfileFilters,
   profileCard,
@@ -65,7 +68,11 @@ function readFilters(raw: unknown): SearchFilters {
   return result;
 }
 
-async function loadCards(kind: SearchKind, filters: SearchFilters): Promise<SearchCard[]> {
+async function loadCards(
+  kind: SearchKind,
+  filters: SearchFilters,
+  viewerId: string,
+): Promise<SearchCard[]> {
   if (kind === "kol" || kind === "staff") {
     const roles = kind === "kol" ? (["kol"] as const) : (["brand", "agency"] as const);
     const profiles = await listProfiles([...roles]);
@@ -74,6 +81,22 @@ async function loadCards(kind: SearchKind, filters: SearchFilters): Promise<Sear
       .filter((profile) => profile.status !== "inactive" || filters.status === "inactive")
       .filter((profile) => matchesProfileFilters(profile, filters))
       .map(profileCard);
+  }
+
+  if (kind === "campaign") {
+    const [documents, applied] = await Promise.all([
+      listPublicCampaigns(),
+      appliedCampaignIds(viewerId),
+    ]);
+    const joined = new Set(
+      documents
+        .filter((document) => document.members.some((member) => member.userId === viewerId))
+        .map((document) => document._id!.toString()),
+    );
+
+    return documents
+      .filter((document) => matchesCampaignFilters(document, filters, { joined, applied }))
+      .map(campaignCard);
   }
 
   const companies = await listCompanies(kind);
@@ -109,7 +132,7 @@ export async function POST(request: Request) {
   const sort = isSortFor(kind, payload.sort) ? payload.sort : "relevance";
 
   /* 1. Filters run first, on the database result. */
-  let cards = await loadCards(kind, filters);
+  let cards = await loadCards(kind, filters, current.id);
 
   let ai: SearchResult["ai"] = "off";
   let note = "";
@@ -139,7 +162,7 @@ export async function POST(request: Request) {
 
         ai = "on";
         summary = ranked.summary;
-        note = `AI ranked ${Math.min(prepared.length, MAX_AI_CANDIDATES)} profile(s) that pass your filters.`;
+        note = `AI ranked ${Math.min(prepared.length, MAX_AI_CANDIDATES)} ${kind === "campaign" ? "campaign(s)" : "profile(s)"} that pass your filters.`;
       } else {
         ai = "fallback";
       }

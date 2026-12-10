@@ -9,6 +9,7 @@ import {
   ArrowRightIcon,
   BuildingIcon,
   CameraIcon,
+  CampaignsIcon,
   SearchIcon,
   ShoppingBagIcon,
   SparklesIcon,
@@ -35,6 +36,7 @@ const KIND_ICON: Record<SearchKind, typeof SearchIcon> = {
   staff: UsersIcon,
   brand: ShoppingBagIcon,
   agency: BuildingIcon,
+  campaign: CampaignsIcon,
 };
 
 const AI_HINT =
@@ -234,7 +236,7 @@ export function SearchExplorer({ kind }: { kind: SearchKind }) {
 
       <nav
         aria-label="Profile types"
-        className="grid grid-cols-2 gap-2 sm:grid-cols-4"
+        className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5"
       >
         {SEARCH_KINDS.map((item) => {
           const Icon = KIND_ICON[item];
@@ -291,7 +293,7 @@ export function SearchExplorer({ kind }: { kind: SearchKind }) {
         </div>
         <p className="mt-2.5 flex items-start gap-1.5 text-[11.5px] leading-relaxed text-ink-soft">
           <SparklesIcon className="accent-text mt-0.5 h-3 w-3 shrink-0" />
-          {result?.note ? result.note : AI_HINT}
+          {result?.note ? result.note : kind === "campaign" ? AI_HINT.replace("profiles", "campaigns") : AI_HINT}
         </p>
       </section>
 
@@ -364,7 +366,9 @@ export function SearchExplorer({ kind }: { kind: SearchKind }) {
                   <span className="accent-text text-[15px] font-semibold">
                     {result?.total ?? 0}
                   </span>{" "}
-                  {(result?.total ?? 0) === 1 ? "profile" : "profiles"}
+                  {kind === "campaign"
+                    ? (result?.total ?? 0) === 1 ? "campaign" : "campaigns"
+                    : (result?.total ?? 0) === 1 ? "profile" : "profiles"}
                 </>
               )}
               {result?.summary ? ` · ${result.summary}` : ""}
@@ -420,8 +424,12 @@ export function SearchExplorer({ kind }: { kind: SearchKind }) {
             <div className="mt-4">
               <EmptyState
                 icon={<SearchIcon className="h-[18px] w-[18px]" />}
-                title="No profile matches yet"
-                description="Try a wider follower range, one less filter, or describe the profile in another way."
+                title={kind === "campaign" ? "No campaign matches yet" : "No profile matches yet"}
+                description={
+                  kind === "campaign"
+                    ? "Try one less filter, a lower budget, or describe the campaign in another way."
+                    : "Try a wider follower range, one less filter, or describe the profile in another way."
+                }
               />
             </div>
           ) : null}

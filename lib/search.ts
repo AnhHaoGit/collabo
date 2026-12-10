@@ -1,4 +1,13 @@
+import {
+  OBJECTIVES,
+  STATUS_META,
+  budgetLabel,
+  daysUntil,
+  formatDate,
+  labelOf,
+} from "@/lib/campaign-types";
 import type { CompanyView } from "@/lib/company-types";
+import type { CampaignDocument } from "@/lib/db/campaigns";
 import type { ProfileUser } from "@/lib/profile";
 import type { SearchCard, SearchFilters } from "@/lib/search-types";
 
@@ -352,6 +361,127 @@ export function companyCard(company: CompanyView): SearchCard {
       foundedNew: company.foundedYear ?? 0,
       foundedOld: company.foundedYear ? -company.foundedYear : -Infinity,
       newest: Date.parse(company.createdAt) || 0,
+    },
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Campaigns                                                           */
+/* ------------------------------------------------------------------ */
+
+export type CampaignFilterContext = {
+  joined: Set<string>;
+  applied: Set<string>;
+};
+
+/** Budget a partner may see. Hidden budgets never match a budget filter. */
+function visibleBudget(document: CampaignDocument): number | null {
+  const budget = document.fields.budget;
+  return budget.visibility === "hidden" ? null : budget.total;
+}
+
+function isOpen(document: CampaignDocument): boolean {
+  const f = document.fields;
+  const deadline = daysUntil(f.timeline.applicationDeadline);
+  return (
+    (document.status === "recruiting" || document.status === "active") &&
+    f.resources.acceptingApplications &&
+    (deadline === null || deadline >= 0)
+  );
+}
+
+export function matchesCampaignFilters(
+  document: CampaignDocument,
+  filters: SearchFilters,
+  context: CampaignFilterContext,
+): boolean {
+  const f = document.fields;
+  const id = document._id ? document._id.toString() : "";
+
+  const relation = text(filters, "relation");
+  if (relation === "open" && !isOpen(document)) return false;
+  if (relation === "joined" && !context.joined.has(id)) return false;
+  if (relation === "applied" && !context.applied.has(id)) return false;
+
+  const partner = text(filters, "partnerType");
+  if (partner && f.requirements.partnerTypes.length && !f.requirements.partnerTypes.includes(partner)) {
+    return false;
+  }
+
+  const status = text(filters, "status");
+  if (status && document.status !== status) return false;
+
+  const objective = text(filters, "objective");
+  if (objective && f.overview.objective !== objective) return false;
+
+  const industries = values(filters, "industries");
+  if (industries.length && !hasAny(f.overview.industries, industries)) return false;
+
+  const platforms = values(filters, "platforms");
+  if (platforms.length && !hasAny(f.content.platforms, platforms)) return false;
+
+  const locations = values(filters, "locations");
+  if (locations.length && !hasAny(f.audience.locations, locations)) return false;
+
+  const budgetMin = number(filters, "budgetMin");
+  if (budgetMin !== null) {
+    const budget = visibleBudget(document);
+    if (budget === null || budget < budgetMin) return false;
+  }
+
+  return true;
+}
+
+export function campaignCard(document: CampaignDocument): SearchCard {
+  const f = document.fields;
+  const deadline = daysUntil(f.timeline.applicationDeadline);
+  const far = 8.64e15;
+  const deadlineBadge =
+    document.status === "recruiting" && deadline !== null && deadline >= 0 && deadline <= 7
+      ? deadline === 0
+        ? "Closes today"
+        : `Closes in ${deadline}d`
+      : STATUS_META[document.status].label;
+
+  return {
+    ...baseCard("campaign"),
+    id: document._id ? document._id.toString() : "",
+    kind: "campaign",
+    title: f.overview.name,
+    subtitle: f.overview.headline,
+    imageUrl: document.brandSnapshot.logoUrl,
+    coverUrl: f.overview.coverUrl,
+    location: document.brandSnapshot.name,
+    tags: [
+      f.overview.objective ? labelOf(OBJECTIVES, f.overview.objective) : "",
+      ...f.content.platforms,
+    ]
+      .filter(Boolean)
+      .slice(0, 3),
+    stats: [
+      { label: "Budget", value: budgetLabel(f.budget.total, f.budget.visibility).replace("Budget ", "") },
+      { label: "Starts", value: f.timeline.startDate ? formatDate(f.timeline.startDate) : "—" },
+      { label: "Members", value: String(document.members.length) },
+    ],
+    badge: deadlineBadge,
+    context: [
+      `Brand: ${document.brandSnapshot.name}`,
+      f.overview.description,
+      `Objective: ${f.overview.objective}. Industries: ${f.overview.industries.join(", ")}`,
+      `Platforms: ${f.content.platforms.join(", ")}. Formats: ${f.content.deliverables.map((d) => d.format).join(", ")}`,
+      `Looking for: ${f.requirements.partnerTypes.join(", ")}. Niches: ${f.requirements.niches.join(", ")}`,
+      `Audience: ${f.audience.ageMin}-${f.audience.ageMax}, ${f.audience.locations.join(", ")}`,
+      `Products: ${f.products.items.map((item) => item.name).join(", ")}`,
+    ]
+      .filter(Boolean)
+      .join(". ")
+      .slice(0, 700),
+    sortKeys: {
+      deadline: f.timeline.applicationDeadline ? -Date.parse(f.timeline.applicationDeadline) : -far,
+      start: f.timeline.startDate ? -Date.parse(f.timeline.startDate) : -far,
+      budget: visibleBudget(document) ?? 0,
+      members: document.members.length,
+      newest: document.publishedAt ? document.publishedAt.getTime() : 0,
     },
   };
 }

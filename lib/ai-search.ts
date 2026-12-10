@@ -50,7 +50,9 @@ function prompt(kind: SearchKind, query: string, cards: SearchCard[]): string {
     `- Match meaning, not exact words: "skincare" fits "beauty", "đồ ăn" fits "Food & Drink", "HCM"/"Sài Gòn" fits "TP. Hồ Chí Minh".`,
     `- Numbers in the request ("over 100k followers", "team > 20") are hard limits when the stats can prove them.`,
     ``,
-    `Candidates (JSON). Fields: id, name, headline, location, tags, stats, about.`,
+    kind === "campaign"
+      ? `Candidates are brand campaigns (JSON). Fields: id, name, headline, location (the brand running it), tags, stats, about.`
+      : `Candidates (JSON). Fields: id, name, headline, location, tags, stats, about.`,
     JSON.stringify(
       cards.map((card) => ({
         id: card.id,

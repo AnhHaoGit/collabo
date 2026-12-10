@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { CampaignDetail } from "@/components/campaigns/campaign-detail";
 import { CompanyDetailPage } from "@/components/company/company-detail";
 import { ProfileView } from "@/components/profile/profile-view";
 import { SEARCH_KIND_META, isSearchKind } from "@/lib/search-types";
@@ -19,6 +20,17 @@ export default async function SearchDetailPage({ params }: Params) {
   }
 
   const backHref = `/app/search/${kind}`;
+
+  if (kind === "campaign") {
+    return (
+      <CampaignDetail
+        key={id}
+        campaignId={id}
+        backHref={backHref}
+        backLabel={`Back to ${SEARCH_KIND_META[kind].label}`}
+      />
+    );
+  }
 
   if (kind === "brand" || kind === "agency") {
     return (

@@ -7,6 +7,7 @@ import {
   removeCompanyMember,
   setCompanyMemberRole,
 } from "@/lib/db/companies";
+import { removeUserFromBrandCampaigns } from "@/lib/db/campaigns";
 import { findUserByEmail, findUserByUsername } from "@/lib/db/users";
 import { getCurrentUser } from "@/lib/session";
 
@@ -176,6 +177,11 @@ export async function DELETE(request: Request, context: RouteContext) {
   }
 
   const status = await removeCompanyMember(id, userId);
+
+  /* Leaving a brand also means leaving its campaigns. */
+  if (status === "removed" && document.kind === "brand") {
+    await removeUserFromBrandCampaigns(id, userId);
+  }
 
   if (status === "missing") {
     return jsonError("We couldn't find this company.", 404);
