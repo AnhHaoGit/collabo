@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { signOut, useSession } from "next-auth/react";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { Avatar } from "@/components/avatar";
 import { Brand } from "@/components/brand";
 import {
@@ -18,6 +18,10 @@ import {
 } from "@/components/icons";
 import { usePreferences } from "@/components/preferences";
 import { SettingsMenu } from "@/components/settings-menu";
+import {
+  SEARCH_KINDS,
+  SEARCH_KIND_META,
+} from "@/lib/search-types";
 import { ROLE_META } from "@/lib/validation";
 
 const NAV_ITEMS = [
@@ -51,7 +55,7 @@ export function Sidebar() {
   }
 
   return (
-    <aside className="fixed inset-y-4 left-4 z-40 flex w-[68px] flex-col rounded-[28px] border border-line/90 bg-white/85 px-2.5 py-4 shadow-soft backdrop-blur-xl lg:inset-y-6 lg:left-6 lg:w-[248px] lg:px-4 lg:py-6">
+    <aside className="fixed inset-y-6 left-6 z-40 hidden w-[248px] flex-col rounded-[28px] border border-line/90 bg-white/85 px-4 py-6 shadow-soft backdrop-blur-xl lg:flex">
       <div className="flex items-center justify-center lg:justify-start lg:px-1.5">
         <Brand compact href="/app" />
       </div>
@@ -65,18 +69,43 @@ export function Sidebar() {
           const label = t.app[item.label];
 
           return (
-            <Link
-              key={item.href}
-              href={item.href}
-              className="nav-link"
-              data-active={active}
-              title={label}
-            >
-              <span className="nav-icon">
-                <Icon className="h-[18px] w-[18px]" />
-              </span>
-              <span className="hidden truncate lg:inline">{label}</span>
-            </Link>
+            <Fragment key={item.href}>
+              <Link
+                href={item.href}
+                className="nav-link"
+                data-active={active}
+                title={label}
+              >
+                <span className="nav-icon">
+                  <Icon className="h-[18px] w-[18px]" />
+                </span>
+                <span className="truncate">{label}</span>
+              </Link>
+
+              {/* The four search sections open under Search on wide screens. */}
+              {item.href === "/app/search" && active ? (
+                <div className="flex flex-col gap-0.5 pl-[3.1rem]">
+                  {SEARCH_KINDS.map((kind) => {
+                    const current = pathname === `/app/search/${kind}`;
+
+                    return (
+                      <Link
+                        key={kind}
+                        href={`/app/search/${kind}`}
+                        className={`rounded-lg px-2 py-1 text-[12px] transition-colors ${
+                          current
+                            ? "bg-mist font-medium text-sage-dark"
+                            : "text-ink-faint hover:bg-mist/60 hover:text-sage-dark"
+                        }`}
+                        aria-current={current ? "page" : undefined}
+                      >
+                        {SEARCH_KIND_META[kind].label}
+                      </Link>
+                    );
+                  })}
+                </div>
+              ) : null}
+            </Fragment>
           );
         })}
       </nav>

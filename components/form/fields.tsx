@@ -174,7 +174,7 @@ export function SectionCard({
     <section className={`card p-6 sm:p-7 ${className}`}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-[14.5px] font-medium text-ink">{title}</h2>
+          <h2 className="section-title">{title}</h2>
           {description ? (
             <p className="mt-1 text-[12.5px] leading-relaxed text-ink-soft">
               {description}

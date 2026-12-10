@@ -5,15 +5,16 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import { Avatar } from "@/components/avatar";
+import { FavouriteButton } from "@/components/favourite-button";
 import { Chips } from "@/components/form/chip-select";
 import { SectionCard } from "@/components/form/fields";
 import { Gallery } from "@/components/gallery";
-import { PlatformIcon } from "@/components/platform-icon";
+import { PlatformLink } from "@/components/platform-icon";
 import { Tabs } from "@/components/tabs";
 import {
   ArrowLeftIcon,
-  ArrowUpRightIcon,
   BuildingIcon,
+  CalendarIcon,
   ClockIcon,
   GlobeIcon,
   MailIcon,
@@ -21,14 +22,34 @@ import {
   PencilIcon,
   PhoneIcon,
   TrashIcon,
+  UserIcon,
   UsersIcon,
 } from "@/components/icons";
 import { usePreferences } from "@/components/preferences";
-import { PageShell } from "@/components/ui";
+import {
+  InfoList,
+  InfoRow,
+  MetaEmpty,
+  PageShell,
+  StatTile,
+} from "@/components/ui";
 import type { CompanyDetail } from "@/lib/company-types";
+import type { SearchKind } from "@/lib/search-types";
 import { countryByCode } from "@/lib/profile";
 
-export function CompanyDetailPage({ companyId }: { companyId: string }) {
+export function CompanyDetailPage({
+  companyId,
+  backHref = "/app/profile",
+  backLabel,
+  favouriteKind,
+}: {
+  companyId: string;
+  /** Where the back link goes. Search results point back to their own list. */
+  backHref?: string;
+  backLabel?: string;
+  /** Shows a favourite button when the page is opened from search. */
+  favouriteKind?: SearchKind;
+}) {
   const router = useRouter();
   const { t } = usePreferences();
   const copy = t.company;
@@ -132,8 +153,8 @@ export function CompanyDetailPage({ companyId }: { companyId: string }) {
         <p role="alert" className="alert alert-error">
           {error ?? t.toast.loadFailed}
         </p>
-        <Link href="/app/profile" className="btn btn-secondary mt-4">
-          {t.profile.back}
+        <Link href={backHref} className="btn btn-secondary mt-4">
+          {backLabel ?? t.profile.back}
         </Link>
       </PageShell>
     );
@@ -165,11 +186,11 @@ export function CompanyDetailPage({ companyId }: { companyId: string }) {
   return (
     <PageShell>
       <Link
-        href="/app/profile"
+        href={backHref}
         className="inline-flex items-center gap-1.5 text-[12.5px] text-ink-soft transition-colors hover:text-sage-dark"
       >
         <ArrowLeftIcon className="h-3.5 w-3.5" />
-        {t.profile.back}
+        {backLabel ?? t.profile.back}
       </Link>
 
       <section className="mt-4 overflow-hidden rounded-panel border border-line bg-white shadow-soft">
@@ -216,6 +237,9 @@ export function CompanyDetailPage({ companyId }: { companyId: string }) {
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
+              {favouriteKind && !company.myRole ? (
+                <FavouriteButton kind={favouriteKind} targetId={company.id} />
+              ) : null}
               {isAdmin ? (
                 <>
                   <Link
@@ -238,41 +262,36 @@ export function CompanyDetailPage({ companyId }: { companyId: string }) {
           </div>
 
           {company.socials.length ? (
-            <ul className="mt-4 flex flex-wrap gap-2">
+            <ul className="mt-5 grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
               {company.socials.map((item) => (
                 <li key={`${item.platform}-${item.url}`}>
-                  <a
-                    href={item.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-2 rounded-full border border-line bg-cream py-1 pl-1 pr-3 text-[12px] text-ink-soft transition-colors hover:border-moss hover:text-sage-dark"
-                  >
-                    <PlatformIcon
-                      platform={item.platform}
-                      className="h-6 w-6 rounded-[8px]"
-                    />
-                    {item.platform}
-                    <ArrowUpRightIcon className="h-3 w-3 text-ink-faint" />
-                  </a>
+                  <PlatformLink platform={item.platform} url={item.url} />
                 </li>
               ))}
             </ul>
           ) : null}
 
-          <div className="mt-5 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-            <Stat
+          <div className="mt-5 grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+            <StatTile
+              icon={<CalendarIcon className="h-[18px] w-[18px]" />}
               label={copy.fields.foundedYear}
               value={company.foundedYear ? String(company.foundedYear) : "—"}
             />
-            <Stat
+            <StatTile
+              icon={<UsersIcon className="h-[18px] w-[18px]" />}
               label={copy.fields.teamSize}
               value={company.teamSize ? String(company.teamSize) : "—"}
             />
-            <Stat
+            <StatTile
+              icon={<UserIcon className="h-[18px] w-[18px]" />}
               label={copy.fields.memberCount}
               value={String(company.memberCount)}
             />
-            <Stat label={copy.fields.kind} value={typeLabel} />
+            <StatTile
+              icon={<BuildingIcon className="h-[18px] w-[18px]" />}
+              label={copy.fields.kind}
+              value={typeLabel}
+            />
           </div>
         </div>
       </section>
@@ -281,11 +300,11 @@ export function CompanyDetailPage({ companyId }: { companyId: string }) {
         <Tabs items={tabs} active={activeTab} onChange={setTab} />
       </div>
 
-      <div className="mt-5 grid items-start gap-5 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
+      <div className="mt-5 grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
         <div className="space-y-5">
           {activeTab === "overview" ? (
             <SectionCard title={copy.sections.about}>
-              <p className="whitespace-pre-line text-[13.5px] leading-relaxed text-ink-soft">
+              <p className="whitespace-pre-line text-[14px] leading-[1.7] text-ink-soft">
                 {company.description || copy.empty.description}
               </p>
             </SectionCard>
@@ -293,55 +312,35 @@ export function CompanyDetailPage({ companyId }: { companyId: string }) {
 
           {activeTab === "details" && isBrand ? (
             <SectionCard title={copy.sections.brand}>
-              <div className="space-y-5">
-                <div>
-                  <p className="field-label">{copy.fields.industries}</p>
+              <div className="grid gap-2.5">
+                <div className="info-tile">
+                  <p className="meta-label mb-2.5">{copy.fields.industries}</p>
                   {company.industries.length ? (
                     <Chips items={company.industries} />
                   ) : (
-                    <p className="text-[12.5px] text-ink-faint">
-                      {copy.empty.industries}
-                    </p>
+                    <MetaEmpty>{copy.empty.industries}</MetaEmpty>
                   )}
                 </div>
 
-                <div>
-                  <p className="field-label">{copy.fields.targetAudience}</p>
-                  <p className="whitespace-pre-line text-[13px] leading-relaxed text-ink-soft">
+                <div className="info-tile">
+                  <p className="meta-label mb-2.5">{copy.fields.targetAudience}</p>
+                  <p className="meta-value whitespace-pre-line">
                     {company.targetAudience || copy.empty.audience}
                   </p>
                 </div>
 
-                <div>
-                  <p className="field-label">{copy.fields.storeLinks}</p>
+                <div className="info-tile">
+                  <p className="meta-label mb-2.5">{copy.fields.storeLinks}</p>
                   {company.storeLinks.length ? (
-                    <ul className="grid gap-2 sm:grid-cols-2">
+                    <ul className="grid gap-2.5 sm:grid-cols-2">
                       {company.storeLinks.map((item) => (
                         <li key={`${item.platform}-${item.url}`}>
-                          <a
-                            href={item.url}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="flex items-center gap-3 rounded-2xl border border-line bg-cream px-3 py-2.5 transition-colors hover:border-moss"
-                          >
-                            <PlatformIcon platform={item.platform} />
-                            <span className="min-w-0 flex-1">
-                              <span className="block text-[12.5px] font-medium text-ink">
-                                {item.platform}
-                              </span>
-                              <span className="block truncate text-[11.5px] text-ink-faint">
-                                {item.url.replace(/^https?:\/\//, "")}
-                              </span>
-                            </span>
-                            <ArrowUpRightIcon className="h-3.5 w-3.5 text-ink-faint" />
-                          </a>
+                          <PlatformLink platform={item.platform} url={item.url} />
                         </li>
                       ))}
                     </ul>
                   ) : (
-                    <p className="text-[12.5px] text-ink-faint">
-                      {copy.empty.storeLinks}
-                    </p>
+                    <MetaEmpty>{copy.empty.storeLinks}</MetaEmpty>
                   )}
                 </div>
               </div>
@@ -350,25 +349,21 @@ export function CompanyDetailPage({ companyId }: { companyId: string }) {
 
           {activeTab === "details" && !isBrand ? (
             <SectionCard title={copy.sections.agency}>
-              <div className="space-y-5">
-                <div>
-                  <p className="field-label">{copy.fields.services}</p>
+              <div className="grid gap-2.5">
+                <div className="info-tile">
+                  <p className="meta-label mb-2.5">{copy.fields.services}</p>
                   {company.services.length ? (
                     <Chips items={company.services} />
                   ) : (
-                    <p className="text-[12.5px] text-ink-faint">
-                      {copy.empty.services}
-                    </p>
+                    <MetaEmpty>{copy.empty.services}</MetaEmpty>
                   )}
                 </div>
-                <div>
-                  <p className="field-label">{copy.fields.pricingModels}</p>
+                <div className="info-tile">
+                  <p className="meta-label mb-2.5">{copy.fields.pricingModels}</p>
                   {company.pricingModels.length ? (
                     <Chips items={company.pricingModels} />
                   ) : (
-                    <p className="text-[12.5px] text-ink-faint">
-                      {copy.empty.pricing}
-                    </p>
+                    <MetaEmpty>{copy.empty.pricing}</MetaEmpty>
                   )}
                 </div>
               </div>
@@ -412,7 +407,7 @@ export function CompanyDetailPage({ companyId }: { companyId: string }) {
                         size="sm"
                       />
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-[12.5px] font-medium text-ink">
+                        <p className="truncate text-[13.5px] font-semibold text-ink">
                           {member.username}
                         </p>
                         <p className="truncate text-[11.5px] text-ink-faint">
@@ -426,7 +421,7 @@ export function CompanyDetailPage({ companyId }: { companyId: string }) {
                   ))}
                 </ul>
               ) : (
-                <p className="text-[12.5px] text-ink-faint">{copy.empty.team}</p>
+                <MetaEmpty>{copy.empty.team}</MetaEmpty>
               )}
             </SectionCard>
           ) : null}
@@ -434,13 +429,13 @@ export function CompanyDetailPage({ companyId }: { companyId: string }) {
 
         <aside className="space-y-5">
           <SectionCard title={copy.sections.contact}>
-            <div className="space-y-4">
+            <InfoList>
               {company.email ? (
                 <InfoRow
                   icon={<MailIcon className="h-4 w-4" />}
                   label={copy.fields.email}
                 >
-                  <a className="link" href={`mailto:${company.email}`}>
+                  <a className="transition-colors hover:text-sage" href={`mailto:${company.email}`}>
                     {company.email}
                   </a>
                 </InfoRow>
@@ -450,7 +445,7 @@ export function CompanyDetailPage({ companyId }: { companyId: string }) {
                   icon={<PhoneIcon className="h-4 w-4" />}
                   label={copy.fields.phone}
                 >
-                  <a className="link" href={`tel:${company.phone}`}>
+                  <a className="transition-colors hover:text-sage" href={`tel:${company.phone}`}>
                     {country.flag} {company.phone}
                   </a>
                 </InfoRow>
@@ -461,7 +456,7 @@ export function CompanyDetailPage({ companyId }: { companyId: string }) {
                   label={copy.fields.website}
                 >
                   <a
-                    className="link"
+                    className="transition-colors hover:text-sage"
                     href={company.website}
                     target="_blank"
                     rel="noreferrer"
@@ -486,12 +481,12 @@ export function CompanyDetailPage({ companyId }: { companyId: string }) {
                   {copy.empty.contact}
                 </p>
               ) : null}
-            </div>
+            </InfoList>
           </SectionCard>
 
           <section className="card-soft p-6">
-            <p className="eyebrow">{copy.sections.permissions}</p>
-            <p className="mt-2 text-[12.5px] leading-relaxed text-ink-soft">
+            <h2 className="section-title">{copy.sections.permissions}</h2>
+            <p className="mt-3 text-[12.5px] leading-relaxed text-ink-soft">
               Only admins can edit this profile, manage the team or delete the
               company.
             </p>
@@ -505,17 +500,22 @@ export function CompanyDetailPage({ companyId }: { companyId: string }) {
                 <TrashIcon className="h-3.5 w-3.5" />
                 {deleting ? "Deleting…" : copy.actions.deleteCompany}
               </button>
-            ) : (
+            ) : company.myRole ? (
               <p className="mt-4 inline-flex items-center gap-1.5 text-[12px] text-ink-faint">
                 <BuildingIcon className="h-3.5 w-3.5" />
                 You are a member of this profile.
+              </p>
+            ) : (
+              <p className="mt-4 inline-flex items-center gap-1.5 text-[12px] text-ink-faint">
+                <BuildingIcon className="h-3.5 w-3.5" />
+                Public profile. Only its admins can edit it.
               </p>
             )}
           </section>
 
           <section className="card-soft p-6">
-            <p className="eyebrow">{t.profile.lastActive}</p>
-            <p className="mt-2 inline-flex items-center gap-2 text-[12.5px] text-ink-soft">
+            <h2 className="section-title">{t.profile.lastActive}</h2>
+            <p className="meta-value mt-3 inline-flex items-center gap-2">
               <ClockIcon className="h-4 w-4 text-sage" />
               {new Date(company.updatedAt).toLocaleDateString("en", {
                 day: "numeric",
@@ -527,42 +527,5 @@ export function CompanyDetailPage({ companyId }: { companyId: string }) {
         </aside>
       </div>
     </PageShell>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex min-w-0 flex-col justify-between rounded-2xl border border-line bg-cream px-4 py-3">
-      <p className="text-[10px] uppercase leading-tight tracking-[0.14em] text-ink-faint">
-        {label}
-      </p>
-      <p className="mt-1 truncate text-[1rem] font-light leading-tight text-ink">
-        {value}
-      </p>
-    </div>
-  );
-}
-
-function InfoRow({
-  icon,
-  label,
-  children,
-}: {
-  icon: React.ReactNode;
-  label: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="flex items-start gap-3">
-      <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-mist text-sage-dark">
-        {icon}
-      </span>
-      <div className="min-w-0">
-        <p className="text-[10.5px] uppercase tracking-[0.14em] text-ink-faint">
-          {label}
-        </p>
-        <div className="mt-0.5 break-words text-[13px] text-ink">{children}</div>
-      </div>
-    </div>
   );
 }

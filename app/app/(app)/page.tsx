@@ -11,7 +11,7 @@ export default function HomePage() {
   return (
     <Suspense
       fallback={
-        <div className="mx-auto w-full max-w-6xl px-6 py-10 sm:px-8 lg:px-12 lg:py-14">
+        <div className="mx-auto w-full max-w-[1600px] px-4 py-8 sm:px-6 sm:py-10 lg:px-8 lg:py-12">
           <div className="h-64 animate-pulse rounded-panel bg-white/50" />
         </div>
       }

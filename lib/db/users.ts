@@ -225,6 +225,18 @@ export async function createUser(input: CreateUserInput): Promise<PublicUser> {
   }
 }
 
+/** Every profile of the given roles. Used by search and favourites. */
+export async function listProfiles(roles: UserRole[]): Promise<ProfileUser[]> {
+  const collection = await getUsersCollection();
+  const documents = await collection
+    .find({ role: { $in: roles } })
+    .sort({ updatedAt: -1 })
+    .limit(1000)
+    .toArray();
+
+  return documents.map(toPublicProfile);
+}
+
 export async function findUserProfileById(
   id: string,
 ): Promise<ProfileUser | null> {

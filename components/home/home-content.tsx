@@ -68,7 +68,7 @@ export function HomeContent() {
       : "Here is where your collaborations stand today.";
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-6 py-10 sm:px-8 lg:px-12 lg:py-14">
+    <div className="mx-auto w-full max-w-[1600px] px-4 py-8 sm:px-6 sm:py-10 lg:px-8 lg:py-12">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="eyebrow">Your collaboration desk</p>
         <span className="tag">
@@ -113,7 +113,7 @@ export function HomeContent() {
 
       <section className="mt-10">
         <div className="flex items-end justify-between gap-4">
-          <h2 className="text-[15px] font-medium tracking-[-0.01em] text-ink">
+          <h2 className="section-title">
             Your next moves
           </h2>
           <p className="hidden text-[12px] text-ink-faint sm:block">
@@ -134,7 +134,7 @@ export function HomeContent() {
                 <span className="icon-chip">
                   <Icon className="h-[18px] w-[18px]" />
                 </span>
-                <h3 className="mt-5 text-[14.5px] font-medium text-ink">
+                <h3 className="mt-5 text-[15px] font-semibold text-ink">
                   {action.title}
                 </h3>
                 <p className="mt-1.5 text-[12.5px] leading-relaxed text-ink-soft">
@@ -153,7 +153,7 @@ export function HomeContent() {
       <div className="mt-6 grid gap-4 lg:grid-cols-[1.35fr_1fr]">
         <section className="card p-6 sm:p-7">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 className="text-[14.5px] font-medium text-ink">
+            <h2 className="section-title">
               Getting started
             </h2>
             <span className="text-[12px] text-ink-faint">1 of 4 complete</span>
@@ -197,7 +197,7 @@ export function HomeContent() {
 
         <section className="card-soft flex flex-col justify-between p-6 sm:p-7">
           <div>
-            <h2 className="text-[14.5px] font-medium text-ink">
+            <h2 className="section-title">
               Recent activity
             </h2>
             <p className="mt-2 text-[12.5px] leading-relaxed text-ink-soft">

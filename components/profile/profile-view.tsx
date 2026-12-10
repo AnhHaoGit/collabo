@@ -3,16 +3,25 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "react-toastify";
+import { useSession } from "next-auth/react";
 import { Avatar } from "@/components/avatar";
+import { FavouriteButton } from "@/components/favourite-button";
 import { Chips } from "@/components/form/chip-select";
 import { SectionCard } from "@/components/form/fields";
 import { Gallery } from "@/components/gallery";
-import { PlatformIcon } from "@/components/platform-icon";
+import {
+  PlatformIcon,
+  PlatformLink,
+  linkHandle,
+} from "@/components/platform-icon";
 import { Tabs } from "@/components/tabs";
 import {
+  ArrowLeftIcon,
   ArrowUpRightIcon,
   BriefcaseIcon,
   BuildingIcon,
+  CameraIcon,
+  ChartIcon,
   ClockIcon,
   GlobeIcon,
   LinkIcon,
@@ -21,12 +30,23 @@ import {
   PencilIcon,
   PhoneIcon,
   PlusIcon,
+  ShieldIcon,
+  SparklesIcon,
   TrashIcon,
   UserIcon,
+  UsersIcon,
 } from "@/components/icons";
 import { usePreferences } from "@/components/preferences";
-import { PageShell } from "@/components/ui";
+import {
+  DetailTile,
+  InfoList,
+  InfoRow,
+  MetaEmpty,
+  PageShell,
+  StatTile,
+} from "@/components/ui";
 import type { CompanyView } from "@/lib/company-types";
+import type { SearchKind } from "@/lib/search-types";
 import {
   countryByCode,
   type ProfileUser,
@@ -91,9 +111,23 @@ function pick(map: Record<string, string>, key: string, fallback: string) {
   return map[key] ?? fallback;
 }
 
-export function ProfileView() {
+export function ProfileView({
+  userId,
+  backHref,
+  backLabel,
+  favouriteKind,
+}: {
+  /** When set, the page shows another member's public profile. */
+  userId?: string;
+  backHref?: string;
+  backLabel?: string;
+  /** Shows a favourite button for this search kind on public profiles. */
+  favouriteKind?: SearchKind;
+} = {}) {
   const { t } = usePreferences();
+  const { data: session } = useSession();
   const copy = t.profile;
+  const isPublic = Boolean(userId);
   const [state, setState] = useState<ProfileState>({
     loading: true,
     error: null,
@@ -106,7 +140,10 @@ export function ProfileView() {
 
   const load = useCallback(async () => {
     try {
-      const response = await fetch("/api/profile", { cache: "no-store" });
+      const response = await fetch(
+        userId ? `/api/profiles/${userId}` : "/api/profile",
+        { cache: "no-store" },
+      );
       const data = (await response.json().catch(() => ({}))) as {
         profile?: ProfileUser;
         companies?: CompanyView[];
@@ -141,7 +178,7 @@ export function ProfileView() {
         agencies: [],
       });
     }
-  }, [t.toast.loadFailed]);
+  }, [userId, t.toast.loadFailed]);
 
   useEffect(() => {
     void load();
@@ -245,8 +282,18 @@ export function ProfileView() {
 
   return (
     <PageShell>
+      {backHref ? (
+        <Link
+          href={backHref}
+          className="inline-flex items-center gap-1.5 text-[12.5px] text-ink-soft transition-colors hover:text-sage-dark"
+        >
+          <ArrowLeftIcon className="h-3.5 w-3.5" />
+          {backLabel ?? "Back"}
+        </Link>
+      ) : null}
+
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="eyebrow">{copy.eyebrow}</p>
+        <p className="eyebrow">{isPublic ? "Public profile" : copy.eyebrow}</p>
         <p className="inline-flex items-center gap-1.5 text-[11.5px] text-ink-faint">
           <UserIcon className="h-3.5 w-3.5" />
           {copy.joined} {monthYear(profile.createdAt)}
@@ -302,83 +349,91 @@ export function ProfileView() {
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <Link href="/app/profile/edit" className="btn btn-primary btn-sm">
-                <PencilIcon className="h-3.5 w-3.5" />
-                {copy.edit}
-              </Link>
-              {isStaff ? (
-                <Link
-                  href="/app/companies/new"
-                  className="btn btn-secondary btn-sm"
-                >
-                  <PlusIcon className="h-3.5 w-3.5" />
-                  {companyProfileLabel}
+            {!isPublic ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <Link href="/app/profile/edit" className="btn btn-primary btn-sm">
+                  <PencilIcon className="h-3.5 w-3.5" />
+                  {copy.edit}
                 </Link>
-              ) : null}
-            </div>
+                {isStaff ? (
+                  <Link
+                    href="/app/companies/new"
+                    className="btn btn-secondary btn-sm"
+                  >
+                    <PlusIcon className="h-3.5 w-3.5" />
+                    {companyProfileLabel}
+                  </Link>
+                ) : null}
+              </div>
+            ) : favouriteKind && session?.user?.id !== profile.id ? (
+              <FavouriteButton kind={favouriteKind} targetId={profile.id} />
+            ) : null}
           </div>
 
-          <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-[12px] text-ink-soft">
+          <div className="mt-4 flex flex-wrap items-center gap-2">
             {profile.location ? (
-              <span className="inline-flex items-center gap-1.5">
-                <MapPinIcon className="h-3.5 w-3.5" />
+              <MetaPill icon={<MapPinIcon className="h-3.5 w-3.5" />}>
                 {profile.location}
-              </span>
+              </MetaPill>
             ) : null}
-            <span className="inline-flex items-center gap-1.5">
-              <ClockIcon className="h-3.5 w-3.5" />
+            <MetaPill icon={<ClockIcon className="h-3.5 w-3.5" />}>
               {profile.timezone}
-            </span>
+            </MetaPill>
             {kol?.languages.length ? (
-              <span className="inline-flex items-center gap-1.5">
-                <GlobeIcon className="h-3.5 w-3.5" />
+              <MetaPill icon={<GlobeIcon className="h-3.5 w-3.5" />}>
                 {kol.languages.slice(0, 4).join(" · ")}
-              </span>
+              </MetaPill>
             ) : null}
             {agencyName ? (
-              <span className="inline-flex items-center gap-1.5">
-                <BuildingIcon className="h-3.5 w-3.5" />
+              <MetaPill icon={<BuildingIcon className="h-3.5 w-3.5" />}>
                 {agencyName}
-              </span>
+              </MetaPill>
             ) : null}
           </div>
 
-          <div className="mt-5 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+          <div className="mt-5 grid grid-cols-2 gap-2.5 lg:grid-cols-4">
             {isKol ? (
               <>
-                <Stat
+                <StatTile
+                  icon={<UsersIcon className="h-[18px] w-[18px]" />}
                   label={copy.stats.followers}
                   value={totalFollowers ? compact(totalFollowers) : "—"}
                 />
-                <Stat
+                <StatTile
+                  icon={<ChartIcon className="h-[18px] w-[18px]" />}
                   label={copy.stats.platforms}
                   value={String(kol?.platforms.length ?? 0)}
                 />
-                <Stat
+                <StatTile
+                  icon={<SparklesIcon className="h-[18px] w-[18px]" />}
                   label={copy.stats.niches}
                   value={String(kol?.niches.length ?? 0)}
                 />
-                <Stat
+                <StatTile
+                  icon={<CameraIcon className="h-[18px] w-[18px]" />}
                   label={copy.stats.contributions}
                   value={String(kol?.featured.length ?? 0)}
                 />
               </>
             ) : (
               <>
-                <Stat
+                <StatTile
+                  icon={<BuildingIcon className="h-[18px] w-[18px]" />}
                   label={copy.stats.companies}
                   value={String(staff?.companyIds.length ?? 0)}
                 />
-                <Stat
+                <StatTile
+                  icon={<BriefcaseIcon className="h-[18px] w-[18px]" />}
                   label={copy.sections.workHistory}
                   value={String(staff?.workHistory.length ?? 0)}
                 />
-                <Stat
+                <StatTile
+                  icon={<UserIcon className="h-[18px] w-[18px]" />}
                   label={copy.fields.jobTitle}
                   value={staff?.jobs.length ? staff.jobs.join(", ") : copy.notSet}
                 />
-                <Stat
+                <StatTile
+                  icon={<ClockIcon className="h-[18px] w-[18px]" />}
                   label={copy.fields.timezone}
                   value={profile.timezone.split("/").pop() ?? profile.timezone}
                 />
@@ -392,17 +447,17 @@ export function ProfileView() {
         <Tabs items={tabs} active={activeTab} onChange={setTab} />
       </div>
 
-      <div className="mt-5 grid items-start gap-5 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
+      <div className="mt-5 grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
         <div className="space-y-5">
           {activeTab === "overview" ? (
             <>
               <SectionCard title={copy.sections.about}>
-                <p className="whitespace-pre-line text-[13.5px] leading-relaxed text-ink-soft">
+                <p className="whitespace-pre-line text-[14px] leading-[1.7] text-ink-soft">
                   {bio}
                 </p>
                 {isKol && kol?.niches.length ? (
-                  <div className="mt-4">
-                    <p className="field-label">{copy.fields.niches}</p>
+                  <div className="info-tile mt-5">
+                    <span className="meta-label mb-2.5">{copy.fields.niches}</span>
                     <Chips items={kol.niches} />
                   </div>
                 ) : null}
@@ -412,13 +467,15 @@ export function ProfileView() {
                 <SectionCard
                   title={copy.sections.platforms}
                   action={
-                    <Link
-                      href="/app/profile/edit"
-                      className="btn btn-secondary btn-sm"
-                    >
-                      <PencilIcon className="h-3.5 w-3.5" />
-                      {copy.edit}
-                    </Link>
+                    isPublic ? undefined : (
+                      <Link
+                        href="/app/profile/edit"
+                        className="btn btn-secondary btn-sm"
+                      >
+                        <PencilIcon className="h-3.5 w-3.5" />
+                        {copy.edit}
+                      </Link>
+                    )
                   }
                 >
                   {kol?.platforms.length ? (
@@ -438,13 +495,15 @@ export function ProfileView() {
                 <SectionCard
                   title={copy.sections.workHistory}
                   action={
-                    <Link
-                      href="/app/profile/edit"
-                      className="btn btn-secondary btn-sm"
-                    >
-                      <PencilIcon className="h-3.5 w-3.5" />
-                      {copy.edit}
-                    </Link>
+                    isPublic ? undefined : (
+                      <Link
+                        href="/app/profile/edit"
+                        className="btn btn-secondary btn-sm"
+                      >
+                        <PencilIcon className="h-3.5 w-3.5" />
+                        {copy.edit}
+                      </Link>
+                    )
                   }
                 >
                   <WorkHistory
@@ -458,22 +517,29 @@ export function ProfileView() {
               {isKol ? (
                 <SectionCard title={copy.sections.cv}>
                   {kol?.cvLinks.length ? (
-                    <ul className="space-y-2">
+                    <ul className="space-y-2.5">
                       {kol.cvLinks.map((url) => (
                         <li key={url}>
                           <a
                             href={url}
                             target="_blank"
                             rel="noreferrer"
-                            className="flex items-center gap-3 rounded-2xl border border-line bg-cream px-4 py-3 transition-colors hover:border-moss"
+                            className="group flex items-center gap-3 rounded-2xl border border-line bg-white p-3 transition-all hover:-translate-y-0.5 hover:border-moss hover:shadow-lift"
                           >
-                            <span className="icon-chip h-8 w-8 rounded-xl">
+                            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-mist text-sage-dark">
                               <LinkIcon className="h-4 w-4" />
                             </span>
-                            <span className="min-w-0 flex-1 truncate text-[12.5px] text-ink">
-                              {url}
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate text-[13.5px] font-semibold text-ink">
+                                {hostOf(url)}
+                              </span>
+                              <span className="mt-0.5 block truncate text-[12px] text-ink-faint">
+                                {url.replace(/^https?:\/\//, "")}
+                              </span>
                             </span>
-                            <ArrowUpRightIcon className="h-4 w-4 text-ink-faint" />
+                            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-cream text-ink-faint ring-1 ring-line transition-colors group-hover:bg-sage group-hover:text-white group-hover:ring-sage">
+                              <ArrowUpRightIcon className="h-3.5 w-3.5" />
+                            </span>
                           </a>
                         </li>
                       ))}
@@ -489,70 +555,78 @@ export function ProfileView() {
           {activeTab === "creator" ? (
             <>
               <SectionCard title={copy.sections.creator}>
-                <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
-                  <Detail label={copy.fields.gender}>
+                <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
+                  <DetailTile
+                    icon={<UserIcon className="h-3.5 w-3.5" />}
+                    label={copy.fields.gender}
+                  >
                     {pick(
                       copy.gender as unknown as Record<string, string>,
                       kol?.gender ?? "hidden",
                       copy.gender.hidden,
                     )}
-                  </Detail>
-                  <Detail label={copy.fields.paymentType}>
+                  </DetailTile>
+                  <DetailTile
+                    icon={<BriefcaseIcon className="h-3.5 w-3.5" />}
+                    label={copy.fields.paymentType}
+                  >
                     {pick(
                       copy.payment as unknown as Record<string, string>,
                       kol?.paymentType ?? "negotiable",
                       copy.payment.negotiable,
                     )}
-                  </Detail>
-                  <Detail label={copy.fields.availability}>
+                  </DetailTile>
+                  <DetailTile
+                    icon={<SparklesIcon className="h-3.5 w-3.5" />}
+                    label={copy.fields.availability}
+                  >
                     {pick(
                       copy.availability as unknown as Record<string, string>,
                       kol?.availability ?? "open",
                       copy.availability.open,
                     )}
-                  </Detail>
-                  <Detail label={copy.fields.leadTime}>
+                  </DetailTile>
+                  <DetailTile
+                    icon={<ClockIcon className="h-3.5 w-3.5" />}
+                    label={copy.fields.leadTime}
+                  >
                     {kol?.leadTimeDays === null || kol?.leadTimeDays === undefined
                       ? copy.notSet
                       : `${kol.leadTimeDays} days`}
-                  </Detail>
-                  <Detail label={copy.fields.languages}>
+                  </DetailTile>
+                  <DetailTile
+                    icon={<GlobeIcon className="h-3.5 w-3.5" />}
+                    label={copy.fields.languages}
+                  >
                     {kol?.languages.length ? kol.languages.join(", ") : copy.notSet}
-                  </Detail>
+                  </DetailTile>
                   {agencyName ? (
-                    <Detail label={copy.fields.agency}>{agencyName}</Detail>
+                    <DetailTile
+                      icon={<BuildingIcon className="h-3.5 w-3.5" />}
+                      label={copy.fields.agency}
+                    >
+                      {agencyName}
+                    </DetailTile>
                   ) : null}
-                </dl>
+                </div>
 
-                <div className="mt-5 grid gap-5 sm:grid-cols-2">
-                  <div>
-                    <p className="field-label">{copy.fields.contentFormats}</p>
-                    {kol?.contentFormats.length ? (
-                      <Chips items={kol.contentFormats} />
-                    ) : (
-                      <p className="text-[12.5px] text-ink-faint">{copy.notSet}</p>
-                    )}
-                  </div>
-                  <div>
-                    <p className="field-label">{copy.fields.audienceAges}</p>
-                    {kol?.audienceAges.length ? (
-                      <Chips items={kol.audienceAges} />
-                    ) : (
-                      <p className="text-[12.5px] text-ink-faint">
-                        {copy.empty.audience}
-                      </p>
-                    )}
-                  </div>
-                  <div className="sm:col-span-2">
-                    <p className="field-label">
-                      {copy.fields.rejectedIndustries}
-                    </p>
-                    {kol?.rejectedIndustries.length ? (
-                      <Chips items={kol.rejectedIndustries} />
-                    ) : (
-                      <p className="text-[12.5px] text-ink-faint">{copy.notSet}</p>
-                    )}
-                  </div>
+                <div className="mt-2.5 grid gap-2.5 sm:grid-cols-2">
+                  <ChipGroup
+                    label={copy.fields.contentFormats}
+                    items={kol?.contentFormats ?? []}
+                    empty={copy.notSet}
+                  />
+                  <ChipGroup
+                    label={copy.fields.audienceAges}
+                    items={kol?.audienceAges ?? []}
+                    empty={copy.empty.audience}
+                  />
+                  <ChipGroup
+                    className="sm:col-span-2"
+                    label={copy.fields.rejectedIndustries}
+                    items={kol?.rejectedIndustries ?? []}
+                    empty={copy.notSet}
+                  />
                 </div>
               </SectionCard>
             </>
@@ -611,19 +685,27 @@ export function ProfileView() {
 
           {activeTab === "career" ? (
             <SectionCard title={copy.sections.workHistory}>
-              <dl className="mb-5 grid gap-x-6 gap-y-4 sm:grid-cols-2">
-                <Detail label={copy.fields.jobTitle}>
+              <div className="mb-2.5 grid gap-2.5 sm:grid-cols-2">
+                <DetailTile
+                  icon={<BriefcaseIcon className="h-3.5 w-3.5" />}
+                  label={copy.fields.jobTitle}
+                >
                   {staff?.jobs.length ? (
                     <Chips items={staff.jobs} />
                   ) : (
-                    copy.notSet
+                    <MetaEmpty>{copy.notSet}</MetaEmpty>
                   )}
-                </Detail>
-                <Detail label={copy.fields.timezone}>{profile.timezone}</Detail>
-              </dl>
+                </DetailTile>
+                <DetailTile
+                  icon={<ClockIcon className="h-3.5 w-3.5" />}
+                  label={copy.fields.timezone}
+                >
+                  {profile.timezone}
+                </DetailTile>
+              </div>
 
-              <div className="mb-5">
-                <p className="field-label">{copy.sections.companies}</p>
+              <div className="info-tile mb-6">
+                <span className="meta-label mb-2.5">{copy.sections.companies}</span>
                 {state.companies.length ? (
                   <ul className="flex flex-wrap gap-1.5">
                     {state.companies.map((company) => (
@@ -639,11 +721,9 @@ export function ProfileView() {
                     ))}
                   </ul>
                 ) : (
-                  <p className="text-[12.5px] text-ink-faint">
-                    {copy.empty.companiesMember}
-                  </p>
+                  <MetaEmpty>{copy.empty.companiesMember}</MetaEmpty>
                 )}
-                <p className="mt-2 text-[11.5px] leading-relaxed text-ink-faint">
+                <p className="mt-2.5 text-[11.5px] leading-relaxed text-ink-faint">
                   The system adds a profile here when a brand or agency adds you
                   to its team.
                 </p>
@@ -661,10 +741,12 @@ export function ProfileView() {
             <SectionCard
               title={copy.sections.companies}
               action={
-                <Link href="/app/companies/new" className="btn btn-secondary btn-sm">
-                  <PlusIcon className="h-3.5 w-3.5" />
-                  {companyProfileLabel}
-                </Link>
+                isPublic ? undefined : (
+                  <Link href="/app/companies/new" className="btn btn-secondary btn-sm">
+                    <PlusIcon className="h-3.5 w-3.5" />
+                    {companyProfileLabel}
+                  </Link>
+                )
               }
             >
               {state.companies.length ? (
@@ -674,7 +756,9 @@ export function ProfileView() {
                       key={company.id}
                       company={company}
                       busy={busyCompany === company.id}
-                      onDelete={() => void deleteCompany(company)}
+                      onDelete={
+                        isPublic ? undefined : () => void deleteCompany(company)
+                      }
                     />
                   ))}
                 </div>
@@ -689,13 +773,15 @@ export function ProfileView() {
                   <p className="mx-auto mt-1 max-w-sm text-[12px] leading-relaxed text-ink-soft">
                     {copy.hints.companiesStaff}
                   </p>
-                  <Link
-                    href="/app/companies/new"
-                    className="btn btn-primary btn-sm mx-auto mt-4"
-                  >
-                    <PlusIcon className="h-3.5 w-3.5" />
-                    {companyProfileLabel}
-                  </Link>
+                  {isPublic ? null : (
+                    <Link
+                      href="/app/companies/new"
+                      className="btn btn-primary btn-sm mx-auto mt-4"
+                    >
+                      <PlusIcon className="h-3.5 w-3.5" />
+                      {companyProfileLabel}
+                    </Link>
+                  )}
                 </div>
               )}
             </SectionCard>
@@ -705,13 +791,13 @@ export function ProfileView() {
         <aside className="space-y-5">
           <SectionCard title={copy.sections.contact}>
             {profile.contactEmail || profile.phone || profile.website || profile.linkedinUrl ? (
-              <div className="space-y-4">
+              <InfoList>
                 {profile.contactEmail ? (
                   <InfoRow
                     icon={<MailIcon className="h-4 w-4" />}
                     label={copy.fields.contactEmail}
                   >
-                    <a className="link" href={`mailto:${profile.contactEmail}`}>
+                    <a className="transition-colors hover:text-sage" href={`mailto:${profile.contactEmail}`}>
                       {profile.contactEmail}
                     </a>
                   </InfoRow>
@@ -721,7 +807,7 @@ export function ProfileView() {
                     icon={<PhoneIcon className="h-4 w-4" />}
                     label={copy.fields.phone}
                   >
-                    <a className="link" href={`tel:${profile.phone}`}>
+                    <a className="transition-colors hover:text-sage" href={`tel:${profile.phone}`}>
                       {country.flag} {profile.phone}
                     </a>
                   </InfoRow>
@@ -732,7 +818,7 @@ export function ProfileView() {
                     label={copy.fields.website}
                   >
                     <a
-                      className="link"
+                      className="transition-colors hover:text-sage"
                       href={profile.website}
                       target="_blank"
                       rel="noreferrer"
@@ -743,27 +829,27 @@ export function ProfileView() {
                 ) : null}
                 {profile.linkedinUrl ? (
                   <InfoRow
-                    icon={<LinkIcon className="h-4 w-4" />}
+                    icon={<PlatformIcon platform="LinkedIn" className="h-9 w-9" />}
                     label={copy.fields.linkedin}
                   >
                     <a
-                      className="link"
+                      className="transition-colors hover:text-sage"
                       href={profile.linkedinUrl}
                       target="_blank"
                       rel="noreferrer"
                     >
-                      {profile.linkedinUrl.replace(/^https?:\/\//, "")}
+                      {linkHandle(profile.linkedinUrl)}
                     </a>
                   </InfoRow>
                 ) : null}
-              </div>
+              </InfoList>
             ) : (
               <Empty text={copy.empty.contact} />
             )}
           </SectionCard>
 
           <SectionCard title={copy.sections.details}>
-            <div className="space-y-4">
+            <InfoList>
               <InfoRow
                 icon={<MapPinIcon className="h-4 w-4" />}
                 label={copy.fields.location}
@@ -777,16 +863,22 @@ export function ProfileView() {
                 {profile.timezone}
               </InfoRow>
               <InfoRow
-                icon={<BriefcaseIcon className="h-4 w-4" />}
+                icon={<ShieldIcon className="h-4 w-4" />}
                 label={copy.fields.status}
               >
-                {statusLabel}
+                <span
+                  className="status-pill"
+                  data-state={profile.status === "inactive" ? "off" : "on"}
+                >
+                  {statusLabel}
+                </span>
               </InfoRow>
-            </div>
+            </InfoList>
           </SectionCard>
 
+          {isPublic ? null : (
           <SectionCard title={copy.sections.account}>
-            <div className="space-y-4">
+            <InfoList>
               <InfoRow
                 icon={<UserIcon className="h-4 w-4" />}
                 label={copy.fields.username}
@@ -811,34 +903,55 @@ export function ProfileView() {
               >
                 {profile.lastLoginAt ? dayMonth(profile.lastLoginAt) : copy.never}
               </InfoRow>
-            </div>
+            </InfoList>
           </SectionCard>
+          )}
         </aside>
       </div>
     </PageShell>
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
+function MetaPill({
+  icon,
+  children,
+}: {
+  icon: React.ReactNode;
+  children: React.ReactNode;
+}) {
   return (
-    <div className="flex min-w-0 flex-col justify-between rounded-2xl border border-line bg-cream px-4 py-3">
-      <p className="text-[10px] uppercase leading-tight tracking-[0.14em] text-ink-faint">
-        {label}
-      </p>
-      <p className="mt-1 truncate text-[1rem] font-light leading-tight text-ink">
-        {value}
-      </p>
+    <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-cream px-3 py-1.5 text-[12px] font-medium text-ink-soft">
+      <span className="text-sage">{icon}</span>
+      {children}
+    </span>
+  );
+}
+
+function ChipGroup({
+  label,
+  items,
+  empty,
+  className = "",
+}: {
+  label: string;
+  items: string[];
+  empty: string;
+  className?: string;
+}) {
+  return (
+    <div className={`info-tile ${className}`}>
+      <span className="meta-label mb-2.5">{label}</span>
+      {items.length ? <Chips items={items} /> : <MetaEmpty>{empty}</MetaEmpty>}
     </div>
   );
 }
 
-function Detail({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div>
-      <dt className="field-label">{label}</dt>
-      <dd className="text-[13px] text-ink">{children}</dd>
-    </div>
-  );
+function hostOf(url: string) {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return url;
+  }
 }
 
 function WorkHistory({
@@ -855,19 +968,31 @@ function WorkHistory({
   }
 
   return (
-    <ol className="relative space-y-4 border-l border-line pl-5">
+    <ol className="relative space-y-3 before:absolute before:bottom-4 before:left-[19px] before:top-4 before:w-px before:bg-line">
       {items.map((item, index) => (
-        <li key={`${item.company}-${index}`} className="relative">
-          <span className="absolute -left-[26px] top-1.5 h-2.5 w-2.5 rounded-full bg-sage" />
-          <p className="text-[13px] font-medium text-ink">
-            {item.role || roleLabel}
-          </p>
-          <p className="text-[12px] text-ink-soft">{item.company}</p>
-          <p className="mt-0.5 text-[11.5px] text-ink-faint">
-            {[item.startYear, item.isCurrent ? "now" : item.endYear]
-              .filter(Boolean)
-              .join(" — ")}
-          </p>
+        <li key={`${item.company}-${index}`} className="relative flex gap-3.5">
+          <span
+            className={`relative z-10 grid h-10 w-10 shrink-0 place-items-center rounded-xl ring-4 ring-white ${
+              item.isCurrent ? "bg-sage text-white" : "bg-mist text-sage-dark"
+            }`}
+          >
+            <BriefcaseIcon className="h-4 w-4" />
+          </span>
+          <div className="info-tile flex-1">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-[14px] font-semibold leading-snug text-ink">
+                  {item.role || roleLabel}
+                </p>
+                <p className="mt-0.5 text-[12.5px] text-ink-soft">{item.company}</p>
+              </div>
+              <span className="tag shrink-0">
+                {[item.startYear, item.isCurrent ? "Now" : item.endYear]
+                  .filter(Boolean)
+                  .join(" — ")}
+              </span>
+            </div>
+          </div>
         </li>
       ))}
     </ol>
@@ -876,73 +1001,42 @@ function WorkHistory({
 
 function PlatformCard({ item }: { item: SocialStat }) {
   return (
-    <li className="rounded-2xl border border-line bg-cream p-4">
-      <div className="flex items-center gap-2.5">
-        <PlatformIcon platform={item.platform} />
-        <p className="min-w-0 flex-1 truncate text-[13px] font-medium text-ink">
-          {item.platform}
-        </p>
-        <a
-          href={item.url}
-          target="_blank"
-          rel="noreferrer"
-          className="text-ink-faint transition-colors hover:text-sage"
-          aria-label={item.platform}
-        >
-          <ArrowUpRightIcon className="h-4 w-4" />
-        </a>
-      </div>
-      <p className="mt-2 text-[1.4rem] font-light leading-none tracking-[-0.02em] text-ink">
-        {compact(item.followers)}
-        <span className="ml-1 text-[10.5px] uppercase tracking-[0.14em] text-ink-faint">
-          followers
+    <li>
+      <PlatformLink platform={item.platform} url={item.url}>
+        <span className="mt-3 flex items-end justify-between gap-2 border-t border-line pt-3">
+          <span>
+            <span className="block text-[1.45rem] font-semibold leading-none tracking-[-0.02em] text-ink">
+              {compact(item.followers)}
+            </span>
+            <span className="meta-label mt-1.5">Followers</span>
+          </span>
+          <span className="text-right text-[11.5px] leading-snug text-ink-faint">
+            {item.postsPerWeek ?? "—"} posts / week
+            {item.updatedAt ? (
+              <span className="block">Updated {dayMonth(item.updatedAt)}</span>
+            ) : null}
+          </span>
         </span>
-      </p>
-      <dl className="mt-3 grid grid-cols-3 gap-2 text-center">
-        <MiniStat label="Likes" value={compact(item.avgLikes)} />
-        <MiniStat label="Views" value={compact(item.avgViews)} />
-        <MiniStat label="Comments" value={compact(item.avgComments)} />
-      </dl>
-      <p className="mt-3 text-[11px] text-ink-faint">
-        {item.postsPerWeek ?? "—"} posts / week
-        {item.updatedAt ? ` · updated ${dayMonth(item.updatedAt)}` : ""}
-      </p>
+        <span className="mt-3 grid grid-cols-3 gap-1.5">
+          <MiniStat label="Likes" value={compact(item.avgLikes)} />
+          <MiniStat label="Views" value={compact(item.avgViews)} />
+          <MiniStat label="Comments" value={compact(item.avgComments)} />
+        </span>
+      </PlatformLink>
     </li>
   );
 }
 
 function MiniStat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-xl bg-white/70 px-2 py-1.5">
-      <dt className="text-[9.5px] uppercase tracking-[0.1em] text-ink-faint">
-        {label}
-      </dt>
-      <dd className="text-[12.5px] font-medium text-ink">{value}</dd>
-    </div>
-  );
-}
-
-function InfoRow({
-  icon,
-  label,
-  children,
-}: {
-  icon: React.ReactNode;
-  label: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="flex items-start gap-3">
-      <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-mist text-sage-dark">
-        {icon}
+    <span className="block rounded-xl bg-cream px-2.5 py-2 ring-1 ring-line">
+      <span className="block text-[13.5px] font-semibold leading-tight text-ink">
+        {value}
       </span>
-      <div className="min-w-0">
-        <p className="text-[10.5px] uppercase tracking-[0.14em] text-ink-faint">
-          {label}
-        </p>
-        <div className="mt-0.5 break-words text-[13px] text-ink">{children}</div>
-      </div>
-    </div>
+      <span className="mt-0.5 block text-[10px] font-semibold uppercase tracking-[0.1em] text-sage-deep">
+        {label}
+      </span>
+    </span>
   );
 }
 
@@ -961,7 +1055,8 @@ function CompanyCard({
 }: {
   company: CompanyView;
   busy: boolean;
-  onDelete: () => void;
+  /** Missing on another member's public profile: no edit or delete there. */
+  onDelete?: () => void;
 }) {
   const isAdmin = company.myRole === "admin";
 
@@ -1000,7 +1095,7 @@ function CompanyCard({
         >
           Open
         </Link>
-        {isAdmin ? (
+        {isAdmin && onDelete ? (
           <>
             <Link
               href={`/app/companies/${company.id}/edit`}

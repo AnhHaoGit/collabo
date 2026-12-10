@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 export function PageShell({ children }: { children: ReactNode }) {
   return (
-    <div className="mx-auto w-full max-w-6xl px-6 py-10 sm:px-8 lg:px-12 lg:py-14">
+    <div className="mx-auto w-full max-w-[1600px] px-4 py-8 sm:px-6 sm:py-10 lg:px-8 lg:py-12">
       {children}
     </div>
   );
@@ -57,7 +57,7 @@ export function EmptyState({
           {icon}
         </span>
       ) : null}
-      <h2 className="mt-5 text-[15px] font-medium text-ink">{title}</h2>
+      <h2 className="mt-5 text-[15px] font-semibold text-ink">{title}</h2>
       <p className="mx-auto mt-2 max-w-md text-[13px] leading-relaxed text-ink-soft">
         {description}
       </p>
@@ -72,4 +72,91 @@ export function EmptyState({
       ) : null}
     </div>
   );
+}
+
+/* ------------------------------------------------------------------ */
+/* Label → value pairs. Every page uses these so the pairs look alike. */
+/* ------------------------------------------------------------------ */
+
+/** A vertical list of icon rows split by hairlines (contact, details…). */
+export function InfoList({ children }: { children: ReactNode }) {
+  return (
+    <div className="-my-3 divide-y divide-line [&>*]:py-3">{children}</div>
+  );
+}
+
+export function InfoRow({
+  icon,
+  label,
+  children,
+}: {
+  icon: ReactNode;
+  label: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex items-center gap-3.5">
+      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-mist text-sage-dark">
+        {icon}
+      </span>
+      <div className="min-w-0 flex-1">
+        <span className="meta-label">{label}</span>
+        <div className="meta-value mt-0.5">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+/** A boxed pair for grids of facts (gender, payment, lead time…). */
+export function DetailTile({
+  icon,
+  label,
+  children,
+  className = "",
+}: {
+  icon?: ReactNode;
+  label: string;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <div className={`info-tile ${className}`}>
+      <div className="flex items-center gap-2">
+        {icon ? <span className="text-sage">{icon}</span> : null}
+        <span className="meta-label">{label}</span>
+      </div>
+      <div className="meta-value mt-1.5">{children}</div>
+    </div>
+  );
+}
+
+/** A headline number with its label underneath the hero of a profile. */
+export function StatTile({
+  icon,
+  label,
+  value,
+}: {
+  icon?: ReactNode;
+  label: string;
+  value: string;
+}) {
+  return (
+    <div className="flex min-w-0 items-center gap-3 rounded-2xl border border-line bg-cream px-4 py-3.5">
+      {icon ? (
+        <span className="hidden h-10 w-10 shrink-0 place-items-center rounded-xl bg-white text-sage-dark ring-1 ring-line sm:grid">
+          {icon}
+        </span>
+      ) : null}
+      <div className="min-w-0">
+        <p className="truncate text-[1.2rem] font-semibold leading-tight tracking-[-0.02em] text-ink">
+          {value}
+        </p>
+        <span className="meta-label mt-1">{label}</span>
+      </div>
+    </div>
+  );
+}
+
+export function MetaEmpty({ children }: { children: ReactNode }) {
+  return <p className="meta-empty">{children}</p>;
 }

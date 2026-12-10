@@ -290,6 +290,8 @@ const en = {
     companySaved: "Company profile saved.",
     companyCreated: "Company profile created.",
     companyDeleted: "Company profile deleted.",
+    favouriteAdded: "Saved to favourites.",
+    favouriteRemoved: "Removed from favourites.",
     memberAdded: "Team member added.",
     roleUpdated: "Role updated.",
     memberRemoved: "Team member removed.",

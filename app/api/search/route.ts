@@ -1,0 +1,188 @@
+import { jsonError } from "@/lib/api-response";
+import { MAX_AI_CANDIDATES, isAiConfigured, rankWithAi } from "@/lib/ai-search";
+import { listCompanies } from "@/lib/db/companies";
+import { getFavouriteIds } from "@/lib/db/favourites";
+import { listProfiles } from "@/lib/db/users";
+import {
+  companyCard,
+  keywordScore,
+  matchesCompanyFilters,
+  matchesProfileFilters,
+  profileCard,
+  publicCard,
+  sortCards,
+} from "@/lib/search";
+import {
+  SEARCH_PAGE_SIZE,
+  isSearchKind,
+  isSortFor,
+  type SearchCard,
+  type SearchFilters,
+  type SearchKind,
+  type SearchResult,
+} from "@/lib/search-types";
+import { getCurrentUser } from "@/lib/session";
+
+type Payload = {
+  kind?: unknown;
+  q?: unknown;
+  page?: unknown;
+  filters?: unknown;
+  sort?: unknown;
+};
+
+function readFilters(raw: unknown): SearchFilters {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return {};
+  }
+
+  const result: SearchFilters = {};
+
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (typeof value === "string") {
+      const trimmed = value.trim();
+
+      if (trimmed) {
+        result[key] = trimmed.slice(0, 120);
+      }
+
+      continue;
+    }
+
+    if (Array.isArray(value)) {
+      const list = value
+        .filter((item): item is string => typeof item === "string")
+        .map((item) => item.trim())
+        .filter(Boolean)
+        .slice(0, 24);
+
+      if (list.length) {
+        result[key] = list;
+      }
+    }
+  }
+
+  return result;
+}
+
+async function loadCards(kind: SearchKind, filters: SearchFilters): Promise<SearchCard[]> {
+  if (kind === "kol" || kind === "staff") {
+    const roles = kind === "kol" ? (["kol"] as const) : (["brand", "agency"] as const);
+    const profiles = await listProfiles([...roles]);
+
+    return profiles
+      .filter((profile) => profile.status !== "inactive" || filters.status === "inactive")
+      .filter((profile) => matchesProfileFilters(profile, filters))
+      .map(profileCard);
+  }
+
+  const companies = await listCompanies(kind);
+
+  return companies
+    .filter((company) => matchesCompanyFilters(company, filters))
+    .map(companyCard);
+}
+
+export async function POST(request: Request) {
+  const current = await getCurrentUser();
+
+  if (!current) {
+    return jsonError("You need to sign in first.", 401);
+  }
+
+  let payload: Payload;
+
+  try {
+    payload = (await request.json()) as Payload;
+  } catch {
+    return jsonError("Invalid request body.");
+  }
+
+  if (!isSearchKind(payload.kind)) {
+    return jsonError("Unknown profile type.");
+  }
+
+  const kind = payload.kind;
+  const query = typeof payload.q === "string" ? payload.q.trim().slice(0, 240) : "";
+  const filters = readFilters(payload.filters);
+  const requestedPage = Number(payload.page);
+  const sort = isSortFor(kind, payload.sort) ? payload.sort : "relevance";
+
+  /* 1. Filters run first, on the database result. */
+  let cards = await loadCards(kind, filters);
+
+  let ai: SearchResult["ai"] = "off";
+  let note = "";
+  let summary = "";
+
+  /* 2. Then the text query. AI orders the filtered list; keyword match is the fallback. */
+  if (query) {
+    /* A typo-tolerant keyword pass decides which profiles reach the model first. */
+    const prepared = cards
+      .map((card, index) => ({ card, index, score: keywordScore(card, query) }))
+      .sort((a, b) => b.score - a.score || a.index - b.index);
+
+    if (isAiConfigured()) {
+      const ranked = await rankWithAi(
+        kind,
+        query,
+        prepared.map((entry) => entry.card),
+      );
+
+      if (ranked) {
+        const byId = new Map(cards.map((card) => [card.id, card]));
+        cards = ranked.items.flatMap((item): SearchCard[] => {
+          const card = byId.get(item.id);
+
+          return card ? [{ ...card, score: item.score, reason: item.reason }] : [];
+        });
+
+        ai = "on";
+        summary = ranked.summary;
+        note = `AI ranked ${Math.min(prepared.length, MAX_AI_CANDIDATES)} profile(s) that pass your filters.`;
+      } else {
+        ai = "fallback";
+      }
+    }
+
+    if (ai !== "on") {
+      cards = prepared
+        .filter((entry) => entry.score > 0)
+        .map((entry) => ({ ...entry.card, score: entry.score }));
+
+      if (ai === "fallback") {
+        note = "The AI service did not answer. Results use keyword matching.";
+      } else {
+        note = "AI ranking needs GEMINI_API_KEY. Results use keyword matching.";
+      }
+    }
+  }
+
+  /* 3. The sort the member picked, then favourites, then the page. */
+  cards = sortCards(cards, sort);
+
+  const favouriteIds = await getFavouriteIds(current.id, kind);
+  const favouriteSet = new Set(favouriteIds);
+  cards = cards.map((card) => ({ ...card, favourite: favouriteSet.has(card.id) }));
+
+  const total = cards.length;
+  const pageCount = Math.max(1, Math.ceil(total / SEARCH_PAGE_SIZE));
+  const page = Number.isFinite(requestedPage)
+    ? Math.min(Math.max(1, Math.trunc(requestedPage)), pageCount)
+    : 1;
+  const start = (page - 1) * SEARCH_PAGE_SIZE;
+
+  const result: SearchResult = {
+    kind,
+    items: cards.slice(start, start + SEARCH_PAGE_SIZE).map(publicCard),
+    total,
+    page,
+    pageCount,
+    ai,
+    sort,
+    summary,
+    note,
+  };
+
+  return Response.json(result);
+}

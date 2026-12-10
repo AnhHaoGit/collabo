@@ -17,6 +17,7 @@ import {
   ArrowLeftIcon,
   BuildingIcon,
   PlusIcon,
+  ShoppingBagIcon,
   TrashIcon,
 } from "@/components/icons";
 import { PlatformIcon } from "@/components/platform-icon";
@@ -290,10 +291,13 @@ export function CompanyForm({ companyId }: { companyId?: string }) {
             <div>
               <span className="field-label">Profile type</span>
               <div className="field flex items-center gap-2.5">
-                <PlatformIcon
-                  platform={isBrand ? "Shopee" : "LinkedIn"}
-                  className="h-6 w-6 rounded-[8px]"
-                />
+                <span className="grid h-7 w-7 place-items-center rounded-lg bg-mist text-sage-dark">
+                  {isBrand ? (
+                    <ShoppingBagIcon className="h-3.5 w-3.5" />
+                  ) : (
+                    <BuildingIcon className="h-3.5 w-3.5" />
+                  )}
+                </span>
                 <span className="text-[13px] text-ink">
                   {isBrand ? copy.typeBrand : copy.typeAgency}
                 </span>

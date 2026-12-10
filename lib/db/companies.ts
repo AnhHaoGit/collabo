@@ -164,6 +164,14 @@ export async function listCompaniesForUser(
     .map((document) => toCompanyView(document, userId));
 }
 
+/** Every brand or agency profile, newest first. Used by search and favourites. */
+export async function listCompanies(kind: CompanyKind): Promise<CompanyView[]> {
+  const collection = await getCompaniesCollection(kind);
+  const documents = await collection.find({}).sort({ createdAt: -1 }).limit(1000).toArray();
+
+  return documents.map((document) => toCompanyView(document));
+}
+
 /** Search both collections; the document carries its own kind. */
 export async function findCompanyById(
   id: string,

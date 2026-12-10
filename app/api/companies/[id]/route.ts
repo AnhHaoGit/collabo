@@ -25,8 +25,12 @@ export async function GET(_request: Request, context: RouteContext) {
     return jsonError("We couldn't find this company.", 404);
   }
 
+  /* Anyone signed in can read a company profile. Team emails stay private. */
   if (!detail.company.myRole) {
-    return jsonError("Only members of this company can open it.", 403);
+    return Response.json({
+      company: detail.company,
+      members: detail.members.map((member) => ({ ...member, email: "" })),
+    });
   }
 
   return Response.json(detail);

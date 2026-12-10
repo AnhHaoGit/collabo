@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { useEffect } from "react";
+import { MobileBottomNav, MobileTopBar } from "@/components/mobile-nav";
 import { usePreferences } from "@/components/preferences";
 import { Sidebar } from "@/components/sidebar";
 
@@ -42,7 +43,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-dvh">
       <Sidebar />
-      <main className="min-h-dvh pl-[84px] lg:pl-[296px]">{children}</main>
+      <MobileTopBar />
+      <main className="min-h-dvh pb-24 lg:pb-0 lg:pl-[296px]">{children}</main>
+      <MobileBottomNav />
     </div>
   );
 }

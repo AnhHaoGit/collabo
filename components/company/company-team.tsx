@@ -215,7 +215,7 @@ export function CompanyTeamPage({ companyId }: { companyId: string }) {
 
       {isAdmin ? (
         <section className="card mb-5 p-6 sm:p-7">
-          <h2 className="text-[14.5px] font-medium text-ink">
+          <h2 className="section-title">
             {copy.team.addTitle}
           </h2>
           <p className="mt-1 text-[12.5px] text-ink-soft">
@@ -253,7 +253,7 @@ export function CompanyTeamPage({ companyId }: { companyId: string }) {
 
       <section className="card p-6 sm:p-7">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-[14.5px] font-medium text-ink">
+          <h2 className="section-title">
             {copy.sections.team}
           </h2>
           <span className="text-[12px] text-ink-faint">
@@ -273,7 +273,7 @@ export function CompanyTeamPage({ companyId }: { companyId: string }) {
                 size="sm"
               />
               <div className="min-w-0 flex-1">
-                <p className="truncate text-[13px] font-medium text-ink">
+                <p className="truncate text-[13.5px] font-semibold text-ink">
                   {member.username}
                 </p>
                 <p className="truncate text-[11.5px] text-ink-faint">

@@ -16,6 +16,7 @@ import {
 import { PhoneField } from "@/components/form/phone-field";
 import { MediaUploader, UploadField } from "@/components/form/upload";
 import { ArrowLeftIcon, PlusIcon, TrashIcon } from "@/components/icons";
+import { PlatformIcon } from "@/components/platform-icon";
 import { usePreferences } from "@/components/preferences";
 import { PageShell } from "@/components/ui";
 import type { CompanyView } from "@/lib/company-types";
@@ -512,7 +513,11 @@ export function ProfileForm() {
                       key={`platform-${index}`}
                       className="rounded-2xl border border-line bg-cream/60 p-4"
                     >
-                      <div className="grid gap-3 sm:grid-cols-[150px_1fr_auto]">
+                      <div className="grid gap-3 sm:grid-cols-[auto_150px_1fr_auto] sm:items-center">
+                        <PlatformIcon
+                          platform={item.platform}
+                          className="hidden h-10 w-10 sm:grid"
+                        />
                         <select
                           className="field"
                           value={item.platform}
@@ -926,7 +931,7 @@ function NumberInput({
 }) {
   return (
     <label className="block">
-      <span className="mb-1 block text-[10.5px] uppercase tracking-[0.1em] text-ink-faint">
+      <span className="meta-label mb-1.5">
         {label}
       </span>
       <input
