@@ -1,15 +1,20 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { usePreferences } from "@/components/preferences";
 import { SettingsIcon } from "@/components/icons";
-import { LOCALE_LABELS, LOCALES, type Locale } from "@/lib/i18n";
 import type { Theme } from "@/components/preferences";
 
 const THEMES: { value: Theme; key: "light" | "dark" }[] = [
   { value: "light", key: "light" },
   { value: "dark", key: "dark" },
 ];
+
+const PANEL_WIDTH = 288;
+const GAP = 10;
+const EDGE = 12;
+
+type Position = { top: number; left: number };
 
 export function SettingsMenu({
   placement = "down",
@@ -18,44 +23,95 @@ export function SettingsMenu({
   placement?: "down" | "up";
   className?: string;
 }) {
-  const { theme, locale, t, setTheme, setLocale } = usePreferences();
+  const { theme, t, setTheme } = usePreferences();
   const [open, setOpen] = useState(false);
+  const [position, setPosition] = useState<Position | null>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+
+  const place = useCallback(() => {
+    const button = wrapRef.current;
+    const panel = panelRef.current;
+
+    if (!button) {
+      return;
+    }
+
+    const rect = button.getBoundingClientRect();
+    const height = panel?.offsetHeight ?? 230;
+    const width = Math.min(PANEL_WIDTH, window.innerWidth - EDGE * 2);
+
+    let left = rect.right - width;
+    left = Math.max(EDGE, Math.min(left, window.innerWidth - width - EDGE));
+
+    let top =
+      placement === "up" ? rect.top - height - GAP : rect.bottom + GAP;
+
+    if (top + height > window.innerHeight - EDGE) {
+      top = Math.max(EDGE, window.innerHeight - height - EDGE);
+    }
+
+    if (top < EDGE) {
+      top = EDGE;
+    }
+
+    setPosition({ top, left });
+  }, [placement]);
+
+  const close = useCallback(() => {
+    setPosition(null);
+    setOpen(false);
+  }, []);
 
   useEffect(() => {
     if (!open) {
       return;
     }
 
+    place();
+
     function handlePointer(event: MouseEvent | TouchEvent) {
       if (!wrapRef.current?.contains(event.target as Node)) {
+        setPosition(null);
         setOpen(false);
       }
     }
 
     function handleKey(event: KeyboardEvent) {
       if (event.key === "Escape") {
+        setPosition(null);
         setOpen(false);
       }
     }
 
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", place, true);
     document.addEventListener("mousedown", handlePointer);
     document.addEventListener("touchstart", handlePointer);
     document.addEventListener("keydown", handleKey);
 
     return () => {
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", place, true);
       document.removeEventListener("mousedown", handlePointer);
       document.removeEventListener("touchstart", handlePointer);
       document.removeEventListener("keydown", handleKey);
     };
-  }, [open]);
+  }, [open, place, close]);
 
   return (
     <div ref={wrapRef} className={`relative ${className ?? ""}`}>
       <button
         type="button"
         className="icon-button"
-        onClick={() => setOpen((current) => !current)}
+        onClick={() => {
+          if (open) {
+            close();
+            return;
+          }
+
+          setOpen(true);
+        }}
         aria-expanded={open}
         aria-haspopup="dialog"
         aria-label={t.settings.open}
@@ -66,43 +122,27 @@ export function SettingsMenu({
 
       {open ? (
         <div
+          ref={panelRef}
           role="dialog"
           aria-label={t.settings.title}
-          className={`absolute right-0 z-50 w-[268px] rounded-[22px] border border-line bg-cream p-4 shadow-lift ${
-            placement === "up"
-              ? "bottom-[calc(100%+0.6rem)]"
-              : "top-[calc(100%+0.6rem)]"
-          }`}
+          className="fixed z-[70] rounded-[22px] border border-line bg-cream p-4 shadow-lift"
+          style={{
+            top: position?.top ?? -9999,
+            left: position?.left ?? -9999,
+            width: `min(${PANEL_WIDTH}px, calc(100vw - ${EDGE * 2}px))`,
+            visibility: position ? "visible" : "hidden",
+          }}
         >
           <div className="flex items-center justify-between">
             <p className="eyebrow">{t.settings.title}</p>
             <button
               type="button"
               className="text-[11px] uppercase tracking-[0.14em] text-ink-faint transition-colors hover:text-sage"
-              onClick={() => setOpen(false)}
+              onClick={close}
               aria-label={t.settings.close}
             >
               ✕
             </button>
-          </div>
-
-          <div className="mt-4">
-            <p className="text-[11px] font-medium tracking-[0.14em] text-ink-faint uppercase">
-              {t.settings.language}
-            </p>
-            <div className="seg-group mt-2">
-              {LOCALES.map((item: Locale) => (
-                <button
-                  key={item}
-                  type="button"
-                  className="seg"
-                  data-active={locale === item}
-                  onClick={() => setLocale(item)}
-                >
-                  {LOCALE_LABELS[item]}
-                </button>
-              ))}
-            </div>
           </div>
 
           <div className="mt-4">
@@ -118,11 +158,7 @@ export function SettingsMenu({
                   data-active={theme === item.value}
                   onClick={() => setTheme(item.value)}
                 >
-                  {item.value === "light" ? (
-                    <SunIcon />
-                  ) : (
-                    <MoonIcon />
-                  )}
+                  {item.value === "light" ? <SunIcon /> : <MoonIcon />}
                   {t.settings[item.key]}
                 </button>
               ))}

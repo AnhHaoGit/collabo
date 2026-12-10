@@ -1,11 +1,4 @@
-export type Locale = "en" | "vi";
-
-export const LOCALES: Locale[] = ["en", "vi"];
-
-export const LOCALE_LABELS: Record<Locale, string> = {
-  en: "English",
-  vi: "Tiếng Việt",
-};
+import { companyEn, profileEn } from "@/lib/i18n-app";
 
 const en = {
   nav: {
@@ -292,295 +285,30 @@ const en = {
     member: "Member",
     loading: "Loading your workspace…",
   },
+  toast: {
+    profileSaved: "Profile saved.",
+    companySaved: "Company profile saved.",
+    companyCreated: "Company profile created.",
+    companyDeleted: "Company profile deleted.",
+    memberAdded: "Team member added.",
+    roleUpdated: "Role updated.",
+    memberRemoved: "Team member removed.",
+    saved: "Saved.",
+    saveFailed: "Could not save. Please try again.",
+    loadFailed: "Could not load the data.",
+    uploadFailed: "The upload failed.",
+    loginSuccess: "Welcome back.",
+    loginFailed: "Email or password is incorrect.",
+    registerSuccess: "Account created. Now pick your side.",
+    registerFailed: "Could not create the account.",
+    logoutSuccess: "You are signed out.",
+    notConfigured: "Uploads are not set up yet. Ask the owner to add the Cloudinary keys.",
+    checkForm: "Check the fields marked in red.",
+  },
+  profile: profileEn,
+  company: companyEn,
 };
 
 export type Dictionary = typeof en;
 
-const vi: Dictionary = {
-  nav: {
-    why: "Vì sao Collabo",
-    how: "Cách hoạt động",
-    pricing: "Bảng giá",
-    faq: "Hỏi đáp",
-    signIn: "Đăng nhập",
-    openApp: "Mở Collabo",
-    settings: "Cài đặt",
-    menu: "Menu",
-  },
-  hero: {
-    badge: "Dành cho booking KOL & KOC tại Việt Nam",
-    titleA: "Khởi chạy chiến dịch creator trong ",
-    titleHi: "vài phút",
-    titleB: ".",
-    lead: "Collabo giữ brief, đoạn chat, thoả thuận, mẫu gửi, ngân sách và báo cáo doanh thu trong một luồng — thay cho Zalo, Messenger, Drive và file sheet không ai cập nhật.",
-    primary: "Mở Collabo",
-    secondary: "Xem cách hoạt động",
-    note: "Miễn phí bắt đầu · Không cần thẻ · Chạy trên trình duyệt",
-    cardLabel: "Chiến dịch đang chạy",
-    cardTitle: "Ra mắt serum dưỡng da",
-    cardMeta: "24 creator · 2 tuần · TikTok Shop",
-    floatOne: "Duyệt bản nháp",
-    floatTwo: "Còn 2 ngày tới mốc",
-    floatThree: "ROI 3,4×",
-  },
-  stats: [
-    { value: "12.400", label: "lượt hợp tác đã chốt" },
-    { value: "4.800", label: "creator trên nền tảng" },
-    { value: "320", label: "nhãn hàng và agency" },
-    { value: "96%", label: "mốc hoàn thành đúng hạn" },
-  ],
-  problem: {
-    eyebrow: "Vấn đề",
-    title: "Ba phía, một quy trình rời rạc.",
-    lead: "Một booking vẫn đi qua bảy lần bàn giao, bốn ứng dụng và một file sheet. Ai cũng đánh mất một thứ gì đó.",
-    brand: {
-      role: "Nhà bán",
-      title: "Trả tiền cho video không được đăng.",
-      points: [
-        "Số follower chỉ là ảnh chụp màn hình.",
-        "Không biết ai đã nhận mẫu.",
-        "Ngân sách nằm trong một đoạn chat.",
-      ],
-    },
-    agency: {
-      role: "Agency",
-      title: "Mười khách, một trăm booking.",
-      points: [
-        "Brief bị lẫn giữa các khách.",
-        "Báo cáo tiến độ mất cả buổi chiều.",
-        "Nhân viên nghỉ là mất lịch sử.",
-      ],
-    },
-    creator: {
-      role: "KOL/KOC",
-      title: "Làm tốt, trả chậm, không bằng chứng.",
-      points: [
-        "Lần nào cũng phải gửi lại bảng giá.",
-        "Hoa hồng chỉ là phỏng đoán.",
-        "Không có lịch sử để xây uy tín.",
-      ],
-    },
-  },
-  solution: {
-    eyebrow: "Giải pháp",
-    title: "Một luồng, từ brief đến báo cáo cuối.",
-    lead: "Mọi thứ một booking cần đều nằm trong chính booking. Không phải dựng lại từ ký ức.",
-    boardLabel: "Bảng chiến dịch",
-    features: [
-      {
-        title: "Tìm đúng creator",
-        copy: "Lọc theo ngách, nền tảng, lượng follower, tương tác, tăng trưởng, khu vực, giá và điểm đánh giá. Gõ câu tiếng Việt tự nhiên rồi xác nhận bộ lọc.",
-      },
-      {
-        title: "Chốt điều khoản một nơi",
-        copy: "Gửi thẻ điều khoản trong chat. Hai bên đồng ý là Collabo sinh thoả thuận có phiên bản, kèm ngân sách và lịch mốc.",
-      },
-      {
-        title: "Biết ai đang ở đâu",
-        copy: "Mỗi booking hiện đúng bước của nó: đã gửi mẫu, đã nộp nháp, đã duyệt, đã đăng. Nhắc việc trước mỗi hạn.",
-      },
-      {
-        title: "Duyệt nội dung một lần",
-        copy: "Bản nháp nằm trong booking kèm ghi chú và phiên bản. Chỉ bản đã duyệt mới được đăng.",
-      },
-      {
-        title: "Theo dõi dòng tiền",
-        copy: "Cọc, các đợt thanh toán, thưởng và hoàn tiền nằm trong một sổ. Nhà bán bấm đã chuyển, creator bấm đã nhận.",
-      },
-      {
-        title: "Chứng minh hiệu quả",
-        copy: "Tải CSV từ sàn, ghép đơn theo creator, loại đơn huỷ và ra thu nhập, chi phí mỗi đơn, ROI từng người.",
-      },
-    ],
-  },
-  how: {
-    eyebrow: "Cách hoạt động",
-    title: "Bốn bước để chiến dịch lên sóng.",
-    lead: "Đúng bốn bước Collabo chạy cho mọi booking, theo cùng thứ tự.",
-    steps: [
-      {
-        title: "Tạo chiến dịch",
-        copy: "Sản phẩm, mục tiêu, tổng ngân sách và thời gian. Một form, hai phút.",
-      },
-      {
-        title: "Mời hoặc đăng tin",
-        copy: "Gửi lời mời từ hồ sơ, hoặc mở bài đăng booking để creator ứng tuyển.",
-      },
-      {
-        title: "Ký và sản xuất",
-        copy: "Chốt điều khoản, xác nhận cọc, gửi mẫu, duyệt bản nháp.",
-      },
-      {
-        title: "Đối soát và đánh giá",
-        copy: "Nhập dữ liệu bán hàng, xác nhận số liệu, thanh toán, rồi đánh giá nhau một lần.",
-      },
-    ],
-  },
-  milestones: {
-    eyebrow: "Cột mốc",
-    title: "Chặng đường đã qua.",
-    lead: "Collabo bắt đầu từ một tuần hackathon và vẫn lớn lên cùng người dùng.",
-    items: [
-      {
-        period: "Q1 2026",
-        title: "Bản dựng đầu tiên",
-        copy: "Hồ sơ, tìm kiếm, chat, thoả thuận và bảng chiến dịch.",
-      },
-      {
-        period: "Q2 2026",
-        title: "Mười nhãn hàng thử",
-        copy: "Chiến dịch thật với shop nhỏ và micro-KOC ở Hà Nội và TP.HCM.",
-      },
-      {
-        period: "Q3 2026",
-        title: "Đối soát",
-        copy: "Nhập CSV, ROI từng creator và dashboard cho agency.",
-      },
-      {
-        period: "Q4 2026",
-        title: "Escrow và API",
-        copy: "Giữ tiền cọc, API sàn thương mại điện tử và hợp đồng điện tử.",
-      },
-    ],
-  },
-  achievements: {
-    eyebrow: "Thành tích",
-    title: "Làm trong một tuần. Thử bằng chiến dịch thật.",
-    lead: "Số liệu từ kế hoạch thử nghiệm và tuần hackathon.",
-    items: [
-      { value: "Top 3", label: "bảng SME3, GDG-HUST Hackathon 2026" },
-      { value: "10", label: "chiến dịch thử đã booking qua Collabo" },
-      { value: "7 ngày", label: "từ commit đầu tiên tới bản demo chạy được" },
-    ],
-    awards: [
-      {
-        title: "GDG-HUST Hackathon 2026",
-        copy: "Vào chung kết bảng SME3: hợp tác giữa nhà bán, booking agency và KOL/KOC.",
-      },
-      {
-        title: "Nhóm thử nghiệm",
-        copy: "Năm shop nhỏ và năm micro-creator đã chạy thử luồng và bảng đối soát.",
-      },
-      {
-        title: "Một workspace",
-        copy: "Chat, thoả thuận, mẫu, ngân sách và báo cáo trong cùng một booking.",
-      },
-    ],
-  },
-  pricing: {
-    eyebrow: "Bảng giá",
-    title: "Bắt đầu miễn phí. Trả khi chiến dịch sinh lời.",
-    lead: "Mọi gói đều có hồ sơ, chat, thoả thuận, mốc công việc và đánh giá hai chiều.",
-    popular: "Chọn nhiều nhất",
-    perMonth: "/tháng",
-    note: "Giá bằng VND, chưa gồm thuế. Huỷ bất cứ lúc nào. Collabo không giữ tiền hộ.",
-    plans: [
-      {
-        name: "Starter",
-        price: "0đ",
-        copy: "Cho shop đang thử booking đầu tiên.",
-        features: [
-          "3 chiến dịch",
-          "10 creator mỗi chiến dịch",
-          "Thoả thuận và mốc công việc",
-          "Đối soát CSV",
-        ],
-        cta: "Bắt đầu miễn phí",
-      },
-      {
-        name: "Growth",
-        price: "490.000đ",
-        copy: "Cho shop booking creator hằng tháng.",
-        features: [
-          "Không giới hạn chiến dịch",
-          "50 creator mỗi chiến dịch",
-          "ROI và chi phí mỗi đơn",
-          "Email nhắc việc",
-          "Hỗ trợ ưu tiên",
-        ],
-        cta: "Chọn Growth",
-      },
-      {
-        name: "Agency",
-        price: "1.490.000đ",
-        copy: "Cho agency có nhiều khách.",
-        features: [
-          "Mọi thứ trong Growth",
-          "Workspace riêng cho khách",
-          "Phân quyền nhân viên",
-          "Xuất báo cáo",
-          "Buổi hướng dẫn riêng",
-        ],
-        cta: "Liên hệ",
-      },
-    ],
-  },
-  faq: {
-    eyebrow: "Hỏi đáp",
-    title: "Những câu hỏi thường gặp.",
-    lead: "Câu trả lời ngắn về tiền, dữ liệu và file từ sàn.",
-    items: [
-      {
-        q: "Collabo có giữ tiền hộ không?",
-        a: "Không. Collabo ghi nhận và đối chiếu thanh toán giữa hai bên. Nền tảng chưa phải dịch vụ escrow.",
-      },
-      {
-        q: "Số follower được kiểm chứng thế nào?",
-        a: "Creator nhập số liệu kèm link và ảnh chụp, nguồn được lưu trên hồ sơ. Huy hiệu xác minh sẽ có khi nối API sàn.",
-      },
-      {
-        q: "Dùng được với sàn nào?",
-        a: "Mọi sàn xuất được CSV gồm đơn hàng, hoa hồng và mã creator. File TikTok Shop và Shopee dùng được ngay.",
-      },
-      {
-        q: "AI tìm kiếm có tự tạo creator không?",
-        a: "Không. Mô hình chỉ chuyển câu của bạn thành bộ lọc để bạn xác nhận. Danh sách luôn lấy từ cơ sở dữ liệu.",
-      },
-      {
-        q: "Hai bên có đánh giá được nhau không?",
-        a: "Có, khi booking đã hoàn tất. Đánh giá được ẩn tới khi cả hai gửi xong, và chỉ đánh giá được booking thật.",
-      },
-      {
-        q: "Cần cài gì không?",
-        a: "Không. Collabo chạy trên trình duyệt, cả máy tính và điện thoại.",
-      },
-    ],
-  },
-  cta: {
-    eyebrow: "Bắt đầu tối nay",
-    title: "Chiến dịch tiếp theo có thể bắt đầu tối nay.",
-    lead: "Tạo tài khoản, chọn phía bạn làm việc, workspace mở ra theo đó.",
-    primary: "Mở Collabo",
-    secondary: "Đọc hỏi đáp",
-  },
-  footer: {
-    tagline: "Nơi nhãn hàng, agency và creator cùng làm việc.",
-    product: "Sản phẩm",
-    workspace: "Workspace",
-    rights: "© 2026 Collabo. Xây tại GDG-HUST Hackathon.",
-    made: "Made in Việt Nam",
-  },
-  settings: {
-    title: "Cài đặt",
-    language: "Ngôn ngữ",
-    appearance: "Giao diện",
-    light: "Sáng",
-    dark: "Tối",
-    close: "Đóng cài đặt",
-    open: "Mở cài đặt",
-  },
-  app: {
-    home: "Trang chủ",
-    search: "Tìm kiếm",
-    campaigns: "Chiến dịch",
-    favourites: "Yêu thích",
-    chats: "Trò chuyện",
-    files: "Tạo tệp",
-    profile: "Hồ sơ",
-    signOut: "Đăng xuất",
-    member: "Thành viên",
-    loading: "Đang mở workspace…",
-  },
-};
-
-export const dictionaries: Record<Locale, Dictionary> = { en, vi };
+export const dictionary: Dictionary = en;

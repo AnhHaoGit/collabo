@@ -1,6 +1,13 @@
-import { ObjectId, type Collection } from "mongodb";
+import { ObjectId, type Collection, type UpdateFilter } from "mongodb";
 import { getDatabase } from "@/lib/mongodb";
-import type { KolFields, ProfileFields, ProfileUser } from "@/lib/profile";
+import {
+  createEmptyKol,
+  createEmptyStaff,
+  type KolFields,
+  type ProfileFields,
+  type ProfileUser,
+  type StaffFields,
+} from "@/lib/profile";
 import type { UserRole } from "@/lib/validation";
 
 export type UserProvider = "credentials" | "google";
@@ -15,18 +22,22 @@ export type UserDocument = {
   avatarUrl: string;
   provider: UserProvider;
   passwordHash?: string;
-  /** Profile fields, all optional until the member fills them in. */
-  displayName?: string;
-  headline?: string;
+  /* Personal profile */
   bio?: string;
+  headline?: string;
   location?: string;
   phone?: string;
+  phoneCountry?: string;
   contactEmail?: string;
   website?: string;
-  companyName?: string;
-  companyRole?: string;
-  /** Creator-only details, saved for KOL accounts. */
+  linkedinUrl?: string;
+  status?: string;
+  timezone?: string;
+  lastLoginAt?: Date;
+  /** Creator-only details. */
   kol?: KolFields;
+  /** Brand or agency staff details. */
+  staff?: StaffFields;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -83,20 +94,36 @@ async function getUsersCollection(): Promise<Collection<UserDocument>> {
   return collection;
 }
 
+function toIso(value: Date | string | undefined): string {
+  if (value instanceof Date) {
+    return value.toISOString();
+  }
+
+  if (typeof value === "string") {
+    return value;
+  }
+
+  return "";
+}
+
 export function toPublicProfile(document: UserDocument): ProfileUser {
   return {
     ...toPublicUser(document),
-    displayName: document.displayName ?? "",
-    headline: document.headline ?? "",
     bio: document.bio ?? "",
+    headline: document.headline ?? "",
     location: document.location ?? "",
     phone: document.phone ?? "",
+    phoneCountry: document.phoneCountry ?? "VN",
     contactEmail: document.contactEmail ?? "",
     website: document.website ?? "",
-    companyName: document.companyName ?? "",
-    companyRole: document.companyRole ?? "",
+    linkedinUrl: document.linkedinUrl ?? "",
+    status: document.status ?? "active",
+    timezone: document.timezone ?? "Asia/Ho_Chi_Minh",
     avatarUrl: document.avatarUrl ?? "",
-    kol: document.kol,
+    updatedAt: toIso(document.updatedAt),
+    lastLoginAt: toIso(document.lastLoginAt),
+    kol: document.kol ? { ...createEmptyKol(), ...document.kol } : undefined,
+    staff: document.staff ? { ...createEmptyStaff(), ...document.staff } : undefined,
   };
 }
 
@@ -168,6 +195,9 @@ export async function createUser(input: CreateUserInput): Promise<PublicUser> {
     email: input.email.trim().toLowerCase(),
     avatarUrl: input.avatarUrl?.trim() ?? "",
     provider: input.provider,
+    status: "active",
+    timezone: "Asia/Ho_Chi_Minh",
+    lastLoginAt: now,
     createdAt: now,
     updatedAt: now,
   };
@@ -216,16 +246,17 @@ export async function updateUserProfile(
   }
 
   const collection = await getUsersCollection();
-  const $set: Partial<UserDocument> = {
-    displayName: fields.displayName,
-    headline: fields.headline,
+  const $set: Record<string, unknown> = {
     bio: fields.bio,
+    headline: fields.headline,
     location: fields.location,
     phone: fields.phone,
+    phoneCountry: fields.phoneCountry,
     contactEmail: fields.contactEmail,
     website: fields.website,
-    companyName: fields.companyName,
-    companyRole: fields.companyRole,
+    linkedinUrl: fields.linkedinUrl,
+    status: fields.status,
+    timezone: fields.timezone,
     updatedAt: new Date(),
   };
 
@@ -237,13 +268,94 @@ export async function updateUserProfile(
     $set.kol = fields.kol;
   }
 
+  if (fields.staff) {
+    /* companyIds is owned by the system, so a profile save never rewrites it. */
+    $set["staff.jobs"] = fields.staff.jobs;
+    $set["staff.workHistory"] = fields.staff.workHistory;
+  }
+
+  const update = { $set } as UpdateFilter<UserDocument>;
   const document = await collection.findOneAndUpdate(
     { _id: new ObjectId(id) },
-    { $set },
+    update,
     { returnDocument: "after" },
   );
 
   return document ? toPublicProfile(document) : null;
+}
+
+/** Add a brand or agency profile id to the member's system-owned list. */
+export async function addCompanyToStaff(
+  userId: string,
+  companyId: string,
+): Promise<void> {
+  if (!ObjectId.isValid(userId) || !companyId) {
+    return;
+  }
+
+  const collection = await getUsersCollection();
+  await collection.updateOne(
+    { _id: new ObjectId(userId), role: { $in: ["brand", "agency"] } },
+    {
+      $addToSet: { "staff.companyIds": companyId },
+      $set: { updatedAt: new Date() },
+    } as UpdateFilter<UserDocument>,
+  );
+}
+
+/** Remove a brand or agency profile id from the member's list. */
+export async function removeCompanyFromStaff(
+  userId: string,
+  companyId: string,
+): Promise<void> {
+  if (!ObjectId.isValid(userId) || !companyId) {
+    return;
+  }
+
+  const collection = await getUsersCollection();
+  await collection.updateOne(
+    { _id: new ObjectId(userId) },
+    {
+      $pull: { "staff.companyIds": companyId },
+      $set: { updatedAt: new Date() },
+    } as UpdateFilter<UserDocument>,
+  );
+}
+
+/** Remove a deleted company id from the list of every former member. */
+export async function removeCompanyFromStaffForUsers(
+  userIds: string[],
+  companyId: string,
+): Promise<void> {
+  const objectIds = userIds
+    .filter((id) => ObjectId.isValid(id))
+    .map((id) => new ObjectId(id));
+
+  if (!objectIds.length || !companyId) {
+    return;
+  }
+
+  const collection = await getUsersCollection();
+  await collection.updateMany(
+    { _id: { $in: objectIds } },
+    {
+      $pull: { "staff.companyIds": companyId },
+      $set: { updatedAt: new Date() },
+    } as UpdateFilter<UserDocument>,
+  );
+}
+
+export async function touchLastLogin(id: string): Promise<void> {
+  if (!ObjectId.isValid(id)) {
+    return;
+  }
+
+  const collection = await getUsersCollection();
+  const now = new Date();
+  await collection.updateOne(
+    { _id: new ObjectId(id) },
+    { $set: { lastLoginAt: now, updatedAt: now } },
+  );
 }
 
 export async function findUsersByIds(ids: string[]): Promise<PublicUser[]> {

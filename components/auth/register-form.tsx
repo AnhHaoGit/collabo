@@ -3,7 +3,9 @@
 import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { useState } from "react";
+import { toast } from "react-toastify";
 import { ArrowRightIcon, GoogleIcon } from "@/components/icons";
+import { usePreferences } from "@/components/preferences";
 import {
   USERNAME_MAX_LENGTH,
   USERNAME_MIN_LENGTH,
@@ -22,6 +24,7 @@ type FieldErrors = Partial<Record<keyof FormState, string>>;
 
 export function RegisterForm() {
   const router = useRouter();
+  const { t } = usePreferences();
   const [form, setForm] = useState<FormState>({
     username: "",
     email: "",
@@ -59,6 +62,7 @@ export function RegisterForm() {
     setFormError(null);
 
     if (!validate()) {
+      toast.warning(t.toast.checkForm);
       return;
     }
 
@@ -80,7 +84,8 @@ export function RegisterForm() {
       };
 
       if (!response.ok) {
-        setFormError(data.error ?? "We couldn't create your account.");
+        setFormError(data.error ?? t.toast.registerFailed);
+        toast.error(data.error ?? t.toast.registerFailed);
         setSubmitting(false);
         return;
       }
@@ -92,14 +97,17 @@ export function RegisterForm() {
       });
 
       if (!result || result.error) {
+        toast.info(t.toast.registerSuccess);
         router.replace("/app/login");
         return;
       }
 
+      toast.success(t.toast.registerSuccess);
       router.replace("/app/choose-role");
       router.refresh();
     } catch {
       setFormError("Something went wrong. Please try again.");
+      toast.error("Something went wrong. Please try again.");
       setSubmitting(false);
     }
   }

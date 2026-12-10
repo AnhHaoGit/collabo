@@ -58,7 +58,7 @@ export const metadata: Metadata = {
 };
 
 // Reads the saved theme before paint so dark mode never flashes white.
-const themeBootScript = `try{var t=localStorage.getItem("collabo-theme");if(t!=="dark"&&t!=="light"){t="light";}document.documentElement.dataset.theme=t;var l=localStorage.getItem("collabo-locale");if(l==="vi"){document.documentElement.lang="vi";}}catch(e){}`;
+const themeBootScript = `try{var t=localStorage.getItem("collabo-theme");if(t!=="dark"&&t!=="light"){t="light";}document.documentElement.dataset.theme=t;}catch(e){}`;
 
 export default function RootLayout({
   children,

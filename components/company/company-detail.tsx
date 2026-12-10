@@ -3,11 +3,18 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { toast } from "react-toastify";
 import { Avatar } from "@/components/avatar";
+import { Chips } from "@/components/form/chip-select";
+import { SectionCard } from "@/components/form/fields";
+import { Gallery } from "@/components/gallery";
+import { PlatformIcon } from "@/components/platform-icon";
+import { Tabs } from "@/components/tabs";
 import {
   ArrowLeftIcon,
   ArrowUpRightIcon,
   BuildingIcon,
+  ClockIcon,
   GlobeIcon,
   MailIcon,
   MapPinIcon,
@@ -16,15 +23,21 @@ import {
   TrashIcon,
   UsersIcon,
 } from "@/components/icons";
+import { usePreferences } from "@/components/preferences";
 import { PageShell } from "@/components/ui";
 import type { CompanyDetail } from "@/lib/company-types";
+import { countryByCode } from "@/lib/profile";
 
 export function CompanyDetailPage({ companyId }: { companyId: string }) {
   const router = useRouter();
+  const { t } = usePreferences();
+  const copy = t.company;
+
   const [detail, setDetail] = useState<CompanyDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [deleting, setDeleting] = useState(false);
+  const [tab, setTab] = useState("overview");
 
   useEffect(() => {
     let active = true;
@@ -44,9 +57,7 @@ export function CompanyDetailPage({ companyId }: { companyId: string }) {
 
         if (!response.ok || !("company" in data)) {
           setError(
-            "error" in data && data.error
-              ? data.error
-              : "We couldn't load this company.",
+            "error" in data && data.error ? data.error : t.toast.loadFailed,
           );
           setLoading(false);
           return;
@@ -56,7 +67,7 @@ export function CompanyDetailPage({ companyId }: { companyId: string }) {
         setLoading(false);
       } catch {
         if (active) {
-          setError("Something went wrong. Please reload the page.");
+          setError(t.toast.loadFailed);
           setLoading(false);
         }
       }
@@ -67,7 +78,7 @@ export function CompanyDetailPage({ companyId }: { companyId: string }) {
     return () => {
       active = false;
     };
-  }, [companyId]);
+  }, [companyId, t.toast.loadFailed]);
 
   async function handleDelete() {
     if (!detail) {
@@ -83,7 +94,6 @@ export function CompanyDetailPage({ companyId }: { companyId: string }) {
     }
 
     setDeleting(true);
-    setError(null);
 
     try {
       const response = await fetch(`/api/companies/${companyId}`, {
@@ -94,15 +104,16 @@ export function CompanyDetailPage({ companyId }: { companyId: string }) {
         const data = (await response.json().catch(() => ({}))) as {
           error?: string;
         };
-        setError(data.error ?? "We couldn't delete this company.");
+        toast.error(data.error ?? t.toast.saveFailed);
         setDeleting(false);
         return;
       }
 
+      toast.success(t.toast.companyDeleted);
       router.push("/app/profile");
       router.refresh();
     } catch {
-      setError("Something went wrong. Please try again.");
+      toast.error(t.toast.saveFailed);
       setDeleting(false);
     }
   }
@@ -119,10 +130,10 @@ export function CompanyDetailPage({ companyId }: { companyId: string }) {
     return (
       <PageShell>
         <p role="alert" className="alert alert-error">
-          {error ?? "We couldn't load this company."}
+          {error ?? t.toast.loadFailed}
         </p>
         <Link href="/app/profile" className="btn btn-secondary mt-4">
-          Back to profile
+          {t.profile.back}
         </Link>
       </PageShell>
     );
@@ -130,6 +141,26 @@ export function CompanyDetailPage({ companyId }: { companyId: string }) {
 
   const { company, members } = detail;
   const isAdmin = company.myRole === "admin";
+  const isBrand = company.kind === "brand";
+  const typeLabel = isBrand ? copy.typeBrand : copy.typeAgency;
+  const country = countryByCode(company.phoneCountry);
+
+  const tabs = [
+    { id: "overview", label: "Overview" },
+    { id: "details", label: isBrand ? "Brand details" : "Agency details" },
+    ...(isBrand
+      ? [
+          {
+            id: "products",
+            label: "Products",
+            count: company.productMedia.length,
+          },
+        ]
+      : []),
+    { id: "team", label: "Team", count: members.length },
+  ];
+
+  const activeTab = tabs.some((item) => item.id === tab) ? tab : "overview";
 
   return (
     <PageShell>
@@ -138,192 +169,328 @@ export function CompanyDetailPage({ companyId }: { companyId: string }) {
         className="inline-flex items-center gap-1.5 text-[12.5px] text-ink-soft transition-colors hover:text-sage-dark"
       >
         <ArrowLeftIcon className="h-3.5 w-3.5" />
-        Back to profile
+        {t.profile.back}
       </Link>
 
-      {error ? (
-        <p role="alert" className="alert alert-error mt-4">
-          {error}
-        </p>
-      ) : null}
-
-      <section className="relative mt-5 overflow-hidden rounded-panel panel-deep px-6 py-8 text-cream shadow-soft sm:px-9 sm:py-10">
-        <div aria-hidden className="pointer-events-none absolute inset-0">
-          <div className="absolute -right-16 -top-24 h-64 w-64 rounded-full border border-cream/15" />
-          <div className="absolute -bottom-28 left-1/4 h-64 w-64 rounded-full bg-moss/15 blur-3xl" />
+      <section className="mt-4 overflow-hidden rounded-panel border border-line bg-white shadow-soft">
+        <div className="relative h-32 w-full sm:h-44">
+          {company.coverUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={company.coverUrl}
+              alt=""
+              className="h-full w-full object-cover"
+              referrerPolicy="no-referrer"
+            />
+          ) : (
+            <div className="panel-deep h-full w-full" />
+          )}
         </div>
 
-        <div className="relative flex flex-wrap items-start justify-between gap-6">
-          <div className="flex min-w-0 items-center gap-4">
-            <span className="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-2xl bg-cream/15 text-lg font-medium text-cream">
-              {company.logoUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={company.logoUrl}
-                  alt={company.name}
-                  className="h-full w-full object-cover"
-                  referrerPolicy="no-referrer"
-                />
-              ) : (
-                (company.name.slice(0, 2) || "C").toUpperCase()
-              )}
-            </span>
+        <div className="px-5 pb-6 sm:px-8 sm:pb-7">
+          <span className="relative z-10 -mt-11 grid h-20 w-20 shrink-0 place-items-center overflow-hidden rounded-3xl bg-cream text-lg font-medium text-sage-dark ring-4 ring-white sm:-mt-14 sm:h-24 sm:w-24">
+            {company.logoUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={company.logoUrl}
+                alt={company.name}
+                className="h-full w-full object-cover"
+                referrerPolicy="no-referrer"
+              />
+            ) : (
+              (company.name.slice(0, 2) || "C").toUpperCase()
+            )}
+          </span>
+
+          <div className="mt-5 flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
             <div className="min-w-0">
-              <p className="eyebrow eyebrow-light">
-                {company.kind === "brand" ? "Brand" : "Agency"}
-                {company.myRole ? ` · You are ${company.myRole}` : ""}
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                <h1 className="break-words text-[1.7rem] font-light leading-[1.15] tracking-[-0.03em] text-ink sm:text-[2.05rem]">
+                  {company.name}
+                </h1>
+                <span className="tag">{typeLabel}</span>
+              </div>
+              <p className="mt-1.5 max-w-2xl text-[13.5px] leading-relaxed text-ink-soft">
+                {company.tagline || copy.empty.tagline}
               </p>
-              <h1 className="mt-2 break-words text-[1.9rem] font-light leading-[1.1] tracking-[-0.03em] sm:text-[2.3rem]">
-                {company.name}
-              </h1>
-              <p className="mt-2 max-w-xl text-[13.5px] leading-relaxed text-cream/70">
-                {company.tagline ||
-                  company.description ||
-                  "No description yet."}
-              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {isAdmin ? (
+                <>
+                  <Link
+                    href={`/app/companies/${company.id}/edit`}
+                    className="btn btn-primary btn-sm"
+                  >
+                    <PencilIcon className="h-3.5 w-3.5" />
+                    {copy.actions.editProfile}
+                  </Link>
+                  <Link
+                    href={`/app/companies/${company.id}/team`}
+                    className="btn btn-secondary btn-sm"
+                  >
+                    <UsersIcon className="h-3.5 w-3.5" />
+                    {copy.actions.manageTeam}
+                  </Link>
+                </>
+              ) : null}
             </div>
           </div>
 
-          {isAdmin ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <Link
-                href={`/app/companies/${company.id}/edit`}
-                className="btn btn-cream btn-sm"
-              >
-                <PencilIcon className="h-3.5 w-3.5" />
-                Edit profile
-              </Link>
-              <Link
-                href={`/app/companies/${company.id}/team`}
-                className="btn btn-outline-light btn-sm"
-              >
-                <UsersIcon className="h-3.5 w-3.5" />
-                Manage team
-              </Link>
-            </div>
+          {company.socials.length ? (
+            <ul className="mt-4 flex flex-wrap gap-2">
+              {company.socials.map((item) => (
+                <li key={`${item.platform}-${item.url}`}>
+                  <a
+                    href={item.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-2 rounded-full border border-line bg-cream py-1 pl-1 pr-3 text-[12px] text-ink-soft transition-colors hover:border-moss hover:text-sage-dark"
+                  >
+                    <PlatformIcon
+                      platform={item.platform}
+                      className="h-6 w-6 rounded-[8px]"
+                    />
+                    {item.platform}
+                    <ArrowUpRightIcon className="h-3 w-3 text-ink-faint" />
+                  </a>
+                </li>
+              ))}
+            </ul>
           ) : null}
-        </div>
 
-        <div className="relative mt-7 grid gap-3 sm:grid-cols-3">
-          <Stat label="Members" value={String(company.memberCount)} />
-          <Stat
-            label="Industry"
-            value={company.industry || "Not set"}
-          />
-          <Stat label="Profile type" value={company.kind === "brand" ? "Brand" : "Agency"} />
+          <div className="mt-5 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+            <Stat
+              label={copy.fields.foundedYear}
+              value={company.foundedYear ? String(company.foundedYear) : "—"}
+            />
+            <Stat
+              label={copy.fields.teamSize}
+              value={company.teamSize ? String(company.teamSize) : "—"}
+            />
+            <Stat
+              label={copy.fields.memberCount}
+              value={String(company.memberCount)}
+            />
+            <Stat label={copy.fields.kind} value={typeLabel} />
+          </div>
         </div>
       </section>
 
-      <div className="mt-6 grid gap-5 lg:grid-cols-[1.6fr_1fr]">
+      <div className="mt-5">
+        <Tabs items={tabs} active={activeTab} onChange={setTab} />
+      </div>
+
+      <div className="mt-5 grid items-start gap-5 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
         <div className="space-y-5">
-          <section className="card p-6 sm:p-7">
-            <h2 className="text-[14.5px] font-medium text-ink">About</h2>
-            <p className="mt-3 whitespace-pre-line text-[13.5px] leading-relaxed text-ink-soft">
-              {company.description || "No description yet."}
-            </p>
-          </section>
-
-          <section className="card p-6 sm:p-7">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-[14.5px] font-medium text-ink">Team</h2>
-              {isAdmin ? (
-                <Link
-                  href={`/app/companies/${company.id}/team`}
-                  className="btn btn-secondary btn-sm"
-                >
-                  <UsersIcon className="h-3.5 w-3.5" />
-                  Manage team
-                </Link>
-              ) : null}
-            </div>
-
-            {members.length ? (
-              <ul className="mt-4 grid gap-2.5 sm:grid-cols-2">
-                {members.map((member) => (
-                  <li
-                    key={member.userId}
-                    className="flex items-center gap-3 rounded-2xl border border-line bg-white/70 px-4 py-3"
-                  >
-                    <Avatar
-                      src={member.avatarUrl}
-                      name={member.username}
-                      size="sm"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-[12.5px] font-medium text-ink">
-                        {member.username}
-                      </p>
-                      <p className="truncate text-[11.5px] text-ink-faint">
-                        {member.email}
-                      </p>
-                    </div>
-                    <span className="tag">
-                      {member.role === "admin" ? "Admin" : "Member"}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="mt-4 text-[12.5px] text-ink-faint">
-                No team members yet.
+          {activeTab === "overview" ? (
+            <SectionCard title={copy.sections.about}>
+              <p className="whitespace-pre-line text-[13.5px] leading-relaxed text-ink-soft">
+                {company.description || copy.empty.description}
               </p>
-            )}
-          </section>
+            </SectionCard>
+          ) : null}
+
+          {activeTab === "details" && isBrand ? (
+            <SectionCard title={copy.sections.brand}>
+              <div className="space-y-5">
+                <div>
+                  <p className="field-label">{copy.fields.industries}</p>
+                  {company.industries.length ? (
+                    <Chips items={company.industries} />
+                  ) : (
+                    <p className="text-[12.5px] text-ink-faint">
+                      {copy.empty.industries}
+                    </p>
+                  )}
+                </div>
+
+                <div>
+                  <p className="field-label">{copy.fields.targetAudience}</p>
+                  <p className="whitespace-pre-line text-[13px] leading-relaxed text-ink-soft">
+                    {company.targetAudience || copy.empty.audience}
+                  </p>
+                </div>
+
+                <div>
+                  <p className="field-label">{copy.fields.storeLinks}</p>
+                  {company.storeLinks.length ? (
+                    <ul className="grid gap-2 sm:grid-cols-2">
+                      {company.storeLinks.map((item) => (
+                        <li key={`${item.platform}-${item.url}`}>
+                          <a
+                            href={item.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="flex items-center gap-3 rounded-2xl border border-line bg-cream px-3 py-2.5 transition-colors hover:border-moss"
+                          >
+                            <PlatformIcon platform={item.platform} />
+                            <span className="min-w-0 flex-1">
+                              <span className="block text-[12.5px] font-medium text-ink">
+                                {item.platform}
+                              </span>
+                              <span className="block truncate text-[11.5px] text-ink-faint">
+                                {item.url.replace(/^https?:\/\//, "")}
+                              </span>
+                            </span>
+                            <ArrowUpRightIcon className="h-3.5 w-3.5 text-ink-faint" />
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="text-[12.5px] text-ink-faint">
+                      {copy.empty.storeLinks}
+                    </p>
+                  )}
+                </div>
+              </div>
+            </SectionCard>
+          ) : null}
+
+          {activeTab === "details" && !isBrand ? (
+            <SectionCard title={copy.sections.agency}>
+              <div className="space-y-5">
+                <div>
+                  <p className="field-label">{copy.fields.services}</p>
+                  {company.services.length ? (
+                    <Chips items={company.services} />
+                  ) : (
+                    <p className="text-[12.5px] text-ink-faint">
+                      {copy.empty.services}
+                    </p>
+                  )}
+                </div>
+                <div>
+                  <p className="field-label">{copy.fields.pricingModels}</p>
+                  {company.pricingModels.length ? (
+                    <Chips items={company.pricingModels} />
+                  ) : (
+                    <p className="text-[12.5px] text-ink-faint">
+                      {copy.empty.pricing}
+                    </p>
+                  )}
+                </div>
+              </div>
+            </SectionCard>
+          ) : null}
+
+          {activeTab === "products" && isBrand ? (
+            <SectionCard title={copy.sections.media}>
+              <Gallery
+                items={company.productMedia}
+                emptyText={copy.empty.media}
+              />
+            </SectionCard>
+          ) : null}
+
+          {activeTab === "team" ? (
+            <SectionCard
+              title={copy.sections.team}
+              action={
+                isAdmin ? (
+                  <Link
+                    href={`/app/companies/${company.id}/team`}
+                    className="btn btn-secondary btn-sm"
+                  >
+                    <UsersIcon className="h-3.5 w-3.5" />
+                    {copy.actions.manageTeam}
+                  </Link>
+                ) : null
+              }
+            >
+              {members.length ? (
+                <ul className="grid gap-2.5 sm:grid-cols-2">
+                  {members.map((member) => (
+                    <li
+                      key={member.userId}
+                      className="flex items-center gap-3 rounded-2xl border border-line bg-white/70 px-4 py-3"
+                    >
+                      <Avatar
+                        src={member.avatarUrl}
+                        name={member.username}
+                        size="sm"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-[12.5px] font-medium text-ink">
+                          {member.username}
+                        </p>
+                        <p className="truncate text-[11.5px] text-ink-faint">
+                          {member.email}
+                        </p>
+                      </div>
+                      <span className="tag">
+                        {member.role === "admin" ? copy.admin : copy.member}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-[12.5px] text-ink-faint">{copy.empty.team}</p>
+              )}
+            </SectionCard>
+          ) : null}
         </div>
 
         <aside className="space-y-5">
-          <section className="card p-6 sm:p-7">
-            <h2 className="text-[14.5px] font-medium text-ink">Contact</h2>
-            <div className="mt-4 space-y-4">
-              <ContactRow
-                icon={<MailIcon className="h-4 w-4" />}
-                label="Email"
-              >
-                {company.email ? (
+          <SectionCard title={copy.sections.contact}>
+            <div className="space-y-4">
+              {company.email ? (
+                <InfoRow
+                  icon={<MailIcon className="h-4 w-4" />}
+                  label={copy.fields.email}
+                >
                   <a className="link" href={`mailto:${company.email}`}>
                     {company.email}
                   </a>
-                ) : (
-                  "Not set"
-                )}
-              </ContactRow>
-              <ContactRow
-                icon={<PhoneIcon className="h-4 w-4" />}
-                label="Phone"
-              >
-                {company.phone || "Not set"}
-              </ContactRow>
-              <ContactRow
-                icon={<GlobeIcon className="h-4 w-4" />}
-                label="Website"
-              >
-                {company.website ? (
+                </InfoRow>
+              ) : null}
+              {company.phone ? (
+                <InfoRow
+                  icon={<PhoneIcon className="h-4 w-4" />}
+                  label={copy.fields.phone}
+                >
+                  <a className="link" href={`tel:${company.phone}`}>
+                    {country.flag} {company.phone}
+                  </a>
+                </InfoRow>
+              ) : null}
+              {company.website ? (
+                <InfoRow
+                  icon={<GlobeIcon className="h-4 w-4" />}
+                  label={copy.fields.website}
+                >
                   <a
-                    className="link inline-flex items-center gap-1"
+                    className="link"
                     href={company.website}
                     target="_blank"
                     rel="noreferrer"
                   >
-                    {company.website}
-                    <ArrowUpRightIcon className="h-3.5 w-3.5" />
+                    {company.website.replace(/^https?:\/\//, "")}
                   </a>
-                ) : (
-                  "Not set"
-                )}
-              </ContactRow>
-              <ContactRow
-                icon={<MapPinIcon className="h-4 w-4" />}
-                label="Address"
-              >
-                {company.address || "Not set"}
-              </ContactRow>
+                </InfoRow>
+              ) : null}
+              {company.address ? (
+                <InfoRow
+                  icon={<MapPinIcon className="h-4 w-4" />}
+                  label={copy.fields.address}
+                >
+                  {company.address}
+                </InfoRow>
+              ) : null}
+              {!company.email &&
+              !company.phone &&
+              !company.website &&
+              !company.address ? (
+                <p className="rounded-2xl border border-dashed border-sand/70 bg-cream/60 px-4 py-5 text-[12.5px] text-ink-soft">
+                  {copy.empty.contact}
+                </p>
+              ) : null}
             </div>
-          </section>
+          </SectionCard>
 
-          <section className="card p-6 sm:p-7">
-            <h2 className="text-[14.5px] font-medium text-ink">
-              Company admin
-            </h2>
+          <section className="card-soft p-6">
+            <p className="eyebrow">{copy.sections.permissions}</p>
             <p className="mt-2 text-[12.5px] leading-relaxed text-ink-soft">
               Only admins can edit this profile, manage the team or delete the
               company.
@@ -331,19 +498,31 @@ export function CompanyDetailPage({ companyId }: { companyId: string }) {
             {isAdmin ? (
               <button
                 type="button"
-                className="btn btn-secondary btn-sm mt-4 text-danger"
+                className="btn btn-secondary btn-sm mt-4 w-full text-danger"
                 onClick={handleDelete}
                 disabled={deleting}
               >
                 <TrashIcon className="h-3.5 w-3.5" />
-                {deleting ? "Deleting…" : "Delete company profile"}
+                {deleting ? "Deleting…" : copy.actions.deleteCompany}
               </button>
             ) : (
               <p className="mt-4 inline-flex items-center gap-1.5 text-[12px] text-ink-faint">
                 <BuildingIcon className="h-3.5 w-3.5" />
-                Ask an admin for changes.
+                You are a member of this profile.
               </p>
             )}
+          </section>
+
+          <section className="card-soft p-6">
+            <p className="eyebrow">{t.profile.lastActive}</p>
+            <p className="mt-2 inline-flex items-center gap-2 text-[12.5px] text-ink-soft">
+              <ClockIcon className="h-4 w-4 text-sage" />
+              {new Date(company.updatedAt).toLocaleDateString("en", {
+                day: "numeric",
+                month: "short",
+                year: "numeric",
+              })}
+            </p>
           </section>
         </aside>
       </div>
@@ -353,18 +532,18 @@ export function CompanyDetailPage({ companyId }: { companyId: string }) {
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-2xl border border-cream/15 bg-white/5 px-4 py-3">
-      <p className="text-[10.5px] uppercase tracking-[0.16em] text-cream/55">
+    <div className="flex min-w-0 flex-col justify-between rounded-2xl border border-line bg-cream px-4 py-3">
+      <p className="text-[10px] uppercase leading-tight tracking-[0.14em] text-ink-faint">
         {label}
       </p>
-      <p className="mt-1 truncate text-[1rem] font-light text-cream">
+      <p className="mt-1 truncate text-[1rem] font-light leading-tight text-ink">
         {value}
       </p>
     </div>
   );
 }
 
-function ContactRow({
+function InfoRow({
   icon,
   label,
   children,
@@ -382,9 +561,7 @@ function ContactRow({
         <p className="text-[10.5px] uppercase tracking-[0.14em] text-ink-faint">
           {label}
         </p>
-        <div className="mt-0.5 break-words text-[13px] text-ink">
-          {children}
-        </div>
+        <div className="mt-0.5 break-words text-[13px] text-ink">{children}</div>
       </div>
     </div>
   );

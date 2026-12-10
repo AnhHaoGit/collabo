@@ -1,7 +1,12 @@
 import { ObjectId, type Collection } from "mongodb";
 import { getDatabase } from "@/lib/mongodb";
-import { findUsersByIds } from "@/lib/db/users";
-import type { CompanyKind, CompanyFields } from "@/lib/profile";
+import {
+  addCompanyToStaff,
+  findUsersByIds,
+  removeCompanyFromStaff,
+  removeCompanyFromStaffForUsers,
+} from "@/lib/db/users";
+import type { CompanyFields, CompanyKind, SocialLink } from "@/lib/profile";
 import type {
   CompanyDetail,
   CompanyMemberRole,
@@ -19,39 +24,54 @@ export type CompanyDocument = {
   _id?: ObjectId;
   name: string;
   kind: CompanyKind;
-  industry: string;
   tagline: string;
   description: string;
+  logoUrl: string;
+  coverUrl: string;
   website: string;
   email: string;
   phone: string;
+  phoneCountry: string;
   address: string;
-  logoUrl: string;
+  socials: SocialLink[];
+  foundedYear: number | null;
+  teamSize: number | null;
+  industries: string[];
+  storeLinks: { platform: string; url: string }[];
+  targetAudience: string;
+  productMedia: { kind: "image" | "video"; url: string; caption: string }[];
+  services: string[];
+  pricingModels: string[];
   members: CompanyMember[];
   createdBy: string;
   createdAt: Date;
   updatedAt: Date;
 };
 
-const COMPANIES_COLLECTION = "companies";
+const COLLECTIONS: Record<CompanyKind, string> = {
+  brand: "brands",
+  agency: "agencies",
+};
 
-let indexesReady: Promise<void> | undefined;
+const indexesReady: Partial<Record<CompanyKind, Promise<void>>> = {};
 
-async function getCompaniesCollection(): Promise<Collection<CompanyDocument>> {
+async function getCompaniesCollection(
+  kind: CompanyKind,
+): Promise<Collection<CompanyDocument>> {
   const database = await getDatabase();
-  const collection = database.collection<CompanyDocument>(COMPANIES_COLLECTION);
+  const collection = database.collection<CompanyDocument>(COLLECTIONS[kind]);
 
-  if (!indexesReady) {
-    indexesReady = (async () => {
+  if (!indexesReady[kind]) {
+    indexesReady[kind] = (async () => {
       await collection.createIndex({ "members.userId": 1 });
       await collection.createIndex({ createdBy: 1 });
     })().catch((error) => {
-      indexesReady = undefined;
+      indexesReady[kind] = undefined;
       throw error;
     });
   }
 
-  await indexesReady;
+  await indexesReady[kind];
   return collection;
 }
 
@@ -67,15 +87,26 @@ export function toCompanyView(
     id: document._id ? document._id.toString() : "",
     name: document.name,
     kind: document.kind,
-    industry: document.industry ?? "",
     tagline: document.tagline ?? "",
     description: document.description ?? "",
+    logoUrl: document.logoUrl ?? "",
+    coverUrl: document.coverUrl ?? "",
     website: document.website ?? "",
     email: document.email ?? "",
     phone: document.phone ?? "",
+    phoneCountry: document.phoneCountry ?? "VN",
     address: document.address ?? "",
-    logoUrl: document.logoUrl ?? "",
+    socials: document.socials ?? [],
+    foundedYear: document.foundedYear ?? null,
+    teamSize: document.teamSize ?? null,
+    industries: document.industries ?? [],
+    storeLinks: document.storeLinks ?? [],
+    targetAudience: document.targetAudience ?? "",
+    productMedia: document.productMedia ?? [],
+    services: document.services ?? [],
+    pricingModels: document.pricingModels ?? [],
     createdAt: document.createdAt.toISOString(),
+    updatedAt: document.updatedAt.toISOString(),
     memberCount: document.members.length,
     myRole: membership?.role ?? null,
   };
@@ -94,11 +125,12 @@ export async function createCompany(
   fields: CompanyFields,
   creatorId: string,
 ): Promise<CompanyView> {
-  const collection = await getCompaniesCollection();
+  const collection = await getCompaniesCollection(fields.kind);
   const now = new Date();
 
   const document: CompanyDocument = {
     ...fields,
+    kind: fields.kind,
     members: [{ userId: creatorId, role: "admin", joinedAt: now }],
     createdBy: creatorId,
     createdAt: now,
@@ -106,6 +138,10 @@ export async function createCompany(
   };
 
   const result = await collection.insertOne(document);
+  const companyId = result.insertedId.toString();
+
+  /* The system records every company where a member is an admin or a member. */
+  await addCompanyToStaff(creatorId, companyId);
 
   return toCompanyView({ ...document, _id: result.insertedId }, creatorId);
 }
@@ -113,15 +149,22 @@ export async function createCompany(
 export async function listCompaniesForUser(
   userId: string,
 ): Promise<CompanyView[]> {
-  const collection = await getCompaniesCollection();
-  const documents = await collection
-    .find({ "members.userId": userId })
-    .sort({ createdAt: -1 })
-    .toArray();
+  const [brands, agencies] = await Promise.all([
+    getCompaniesCollection("brand"),
+    getCompaniesCollection("agency"),
+  ]);
 
-  return documents.map((document) => toCompanyView(document, userId));
+  const [brandDocs, agencyDocs] = await Promise.all([
+    brands.find({ "members.userId": userId }).sort({ createdAt: -1 }).toArray(),
+    agencies.find({ "members.userId": userId }).sort({ createdAt: -1 }).toArray(),
+  ]);
+
+  return [...brandDocs, ...agencyDocs]
+    .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+    .map((document) => toCompanyView(document, userId));
 }
 
+/** Search both collections; the document carries its own kind. */
 export async function findCompanyById(
   id: string,
 ): Promise<CompanyDocument | null> {
@@ -129,8 +172,18 @@ export async function findCompanyById(
     return null;
   }
 
-  const collection = await getCompaniesCollection();
-  return collection.findOne({ _id: new ObjectId(id) });
+  const [brands, agencies] = await Promise.all([
+    getCompaniesCollection("brand"),
+    getCompaniesCollection("agency"),
+  ]);
+
+  const brand = await brands.findOne({ _id: new ObjectId(id) });
+
+  if (brand) {
+    return brand;
+  }
+
+  return agencies.findOne({ _id: new ObjectId(id) });
 }
 
 export async function getCompanyDetail(
@@ -174,10 +227,19 @@ export async function updateCompany(
     return null;
   }
 
-  const collection = await getCompaniesCollection();
+  const existing = await findCompanyById(id);
+
+  if (!existing) {
+    return null;
+  }
+
+  const collection = await getCompaniesCollection(existing.kind);
+  const rest: Partial<CompanyFields> = { ...fields };
+  delete rest.kind;
+
   const document = await collection.findOneAndUpdate(
     { _id: new ObjectId(id) },
-    { $set: { ...fields, updatedAt: new Date() } },
+    { $set: { ...rest, updatedAt: new Date() } },
     { returnDocument: "after" },
   );
 
@@ -189,8 +251,19 @@ export async function deleteCompany(id: string): Promise<boolean> {
     return false;
   }
 
-  const collection = await getCompaniesCollection();
+  const existing = await findCompanyById(id);
+
+  if (!existing) {
+    return false;
+  }
+
+  const collection = await getCompaniesCollection(existing.kind);
+  const memberIds = existing.members.map((member) => member.userId);
   const result = await collection.deleteOne({ _id: new ObjectId(id) });
+
+  if (result.deletedCount === 1) {
+    await removeCompanyFromStaffForUsers(memberIds, id);
+  }
 
   return result.deletedCount === 1;
 }
@@ -203,14 +276,15 @@ export async function addCompanyMember(
     return "missing";
   }
 
-  const collection = await getCompaniesCollection();
-  const document = await collection.findOne({ _id: new ObjectId(id) });
+  const existing = await findCompanyById(id);
 
-  if (!document) {
+  if (!existing) {
     return "missing";
   }
 
-  if (document.members.some((member) => member.userId === userId)) {
+  const collection = await getCompaniesCollection(existing.kind);
+
+  if (existing.members.some((member) => member.userId === userId)) {
     return "exists";
   }
 
@@ -224,6 +298,8 @@ export async function addCompanyMember(
     },
   );
 
+  await addCompanyToStaff(userId, id);
+
   return "added";
 }
 
@@ -236,20 +312,19 @@ export async function setCompanyMemberRole(
     return "missing";
   }
 
-  const collection = await getCompaniesCollection();
-  const document = await collection.findOne({ _id: new ObjectId(id) });
+  const existing = await findCompanyById(id);
 
-  if (!document) {
+  if (!existing) {
     return "missing";
   }
 
-  const member = document.members.find((item) => item.userId === userId);
+  const member = existing.members.find((item) => item.userId === userId);
 
   if (!member) {
     return "not-member";
   }
 
-  const adminCount = document.members.filter(
+  const adminCount = existing.members.filter(
     (item) => item.role === "admin",
   ).length;
 
@@ -257,6 +332,7 @@ export async function setCompanyMemberRole(
     return "last-admin";
   }
 
+  const collection = await getCompaniesCollection(existing.kind);
   await collection.updateOne(
     { _id: new ObjectId(id), "members.userId": userId },
     {
@@ -275,20 +351,19 @@ export async function removeCompanyMember(
     return "missing";
   }
 
-  const collection = await getCompaniesCollection();
-  const document = await collection.findOne({ _id: new ObjectId(id) });
+  const existing = await findCompanyById(id);
 
-  if (!document) {
+  if (!existing) {
     return "missing";
   }
 
-  const member = document.members.find((item) => item.userId === userId);
+  const member = existing.members.find((item) => item.userId === userId);
 
   if (!member) {
     return "not-member";
   }
 
-  const adminCount = document.members.filter(
+  const adminCount = existing.members.filter(
     (item) => item.role === "admin",
   ).length;
 
@@ -296,6 +371,7 @@ export async function removeCompanyMember(
     return "last-admin";
   }
 
+  const collection = await getCompaniesCollection(existing.kind);
   await collection.updateOne(
     { _id: new ObjectId(id) },
     {
@@ -304,5 +380,22 @@ export async function removeCompanyMember(
     },
   );
 
+  await removeCompanyFromStaff(userId, id);
+
   return "removed";
+}
+
+/** Agencies the member can link a creator profile to. */
+export async function listAgencies(): Promise<{ id: string; name: string }[]> {
+  const collection = await getCompaniesCollection("agency");
+  const documents = await collection
+    .find({}, { projection: { name: 1 } })
+    .sort({ name: 1 })
+    .limit(200)
+    .toArray();
+
+  return documents.map((document) => ({
+    id: document._id ? document._id.toString() : "",
+    name: document.name,
+  }));
 }

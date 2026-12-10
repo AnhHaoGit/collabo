@@ -12,7 +12,7 @@ import { SettingsMenu } from "@/components/settings-menu";
 export const CONTAINER = "mx-auto w-full max-w-[1180px] px-5 sm:px-8";
 
 export function LandingPage() {
-  const { t, locale } = usePreferences();
+  const { t } = usePreferences();
 
   // One observer for the whole page: sections get data-reveal, then fade in.
   useEffect(() => {
@@ -42,8 +42,7 @@ export function LandingPage() {
     }
 
     return () => observer.disconnect();
-    // Re-run per language so cards re-keyed by their text are observed again.
-  }, [locale]);
+  }, []);
 
   return (
     <div className="min-h-dvh bg-ivory">

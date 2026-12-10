@@ -40,13 +40,15 @@ export async function POST(request: Request) {
     return jsonError("Invalid request body.");
   }
 
-  const result = parseCompanyFields(payload);
+  /* The account role decides the profile type: brands only make brands. */
+  const kind = current.role === "brand" ? "brand" : "agency";
+  const result = parseCompanyFields(payload, kind);
 
   if (!result.fields) {
     return jsonError(result.error ?? "The company data is not valid.", 422);
   }
 
-  const company = await createCompany(result.fields, current.id);
+  const company = await createCompany({ ...result.fields, kind }, current.id);
 
   return Response.json({ company }, { status: 201 });
 }

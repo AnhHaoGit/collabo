@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { toast } from "react-toastify";
 import { Avatar } from "@/components/avatar";
 import {
   ArrowLeftIcon,
@@ -10,13 +11,14 @@ import {
   TrashIcon,
   UsersIcon,
 } from "@/components/icons";
+import { usePreferences } from "@/components/preferences";
 import { PageShell } from "@/components/ui";
-import type {
-  CompanyDetail,
-  CompanyMemberRole,
-} from "@/lib/company-types";
+import type { CompanyDetail, CompanyMemberRole } from "@/lib/company-types";
 
 export function CompanyTeamPage({ companyId }: { companyId: string }) {
+  const { t } = usePreferences();
+  const copy = t.company;
+
   const [detail, setDetail] = useState<CompanyDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -35,9 +37,7 @@ export function CompanyTeamPage({ companyId }: { companyId: string }) {
 
       if (!response.ok || !("company" in data)) {
         setError(
-          "error" in data && data.error
-            ? data.error
-            : "We couldn't load this company.",
+          "error" in data && data.error ? data.error : t.toast.loadFailed,
         );
         setLoading(false);
         return;
@@ -47,10 +47,10 @@ export function CompanyTeamPage({ companyId }: { companyId: string }) {
       setError(null);
       setLoading(false);
     } catch {
-      setError("Something went wrong. Please reload the page.");
+      setError(t.toast.loadFailed);
       setLoading(false);
     }
-  }, [companyId]);
+  }, [companyId, t.toast.loadFailed]);
 
   useEffect(() => {
     void load();
@@ -64,7 +64,6 @@ export function CompanyTeamPage({ companyId }: { companyId: string }) {
     }
 
     setAdding(true);
-    setError(null);
 
     try {
       const response = await fetch(`/api/companies/${companyId}/members`, {
@@ -78,10 +77,8 @@ export function CompanyTeamPage({ companyId }: { companyId: string }) {
         | { error?: string };
 
       if (!response.ok || !("company" in data)) {
-        setError(
-          "error" in data && data.error
-            ? data.error
-            : "We couldn't add this member.",
+        toast.error(
+          "error" in data && data.error ? data.error : t.toast.saveFailed,
         );
         setAdding(false);
         return;
@@ -89,16 +86,16 @@ export function CompanyTeamPage({ companyId }: { companyId: string }) {
 
       setDetail(data as CompanyDetail);
       setIdentifier("");
+      toast.success(t.toast.memberAdded);
       setAdding(false);
     } catch {
-      setError("Something went wrong. Please try again.");
+      toast.error(t.toast.saveFailed);
       setAdding(false);
     }
   }
 
   async function changeRole(userId: string, role: CompanyMemberRole) {
     setBusyUserId(userId);
-    setError(null);
 
     try {
       const response = await fetch(`/api/companies/${companyId}/members`, {
@@ -112,32 +109,28 @@ export function CompanyTeamPage({ companyId }: { companyId: string }) {
         | { error?: string };
 
       if (!response.ok || !("company" in data)) {
-        setError(
-          "error" in data && data.error
-            ? data.error
-            : "We couldn't change this role.",
+        toast.error(
+          "error" in data && data.error ? data.error : t.toast.saveFailed,
         );
         setBusyUserId(null);
         return;
       }
 
       setDetail(data as CompanyDetail);
+      toast.success(t.toast.roleUpdated);
       setBusyUserId(null);
     } catch {
-      setError("Something went wrong. Please try again.");
+      toast.error(t.toast.saveFailed);
       setBusyUserId(null);
     }
   }
 
   async function removeMember(userId: string, username: string) {
-    if (
-      !window.confirm(`Remove ${username} from this company?`)
-    ) {
+    if (!window.confirm(`${copy.team.remove} ${username}?`)) {
       return;
     }
 
     setBusyUserId(userId);
-    setError(null);
 
     try {
       const response = await fetch(
@@ -150,19 +143,18 @@ export function CompanyTeamPage({ companyId }: { companyId: string }) {
         | { error?: string };
 
       if (!response.ok || !("company" in data)) {
-        setError(
-          "error" in data && data.error
-            ? data.error
-            : "We couldn't remove this member.",
+        toast.error(
+          "error" in data && data.error ? data.error : t.toast.saveFailed,
         );
         setBusyUserId(null);
         return;
       }
 
       setDetail(data as CompanyDetail);
+      toast.success(t.toast.memberRemoved);
       setBusyUserId(null);
     } catch {
-      setError("Something went wrong. Please try again.");
+      toast.error(t.toast.saveFailed);
       setBusyUserId(null);
     }
   }
@@ -179,10 +171,10 @@ export function CompanyTeamPage({ companyId }: { companyId: string }) {
     return (
       <PageShell>
         <p role="alert" className="alert alert-error">
-          {error ?? "We couldn't load this company."}
+          {error ?? t.toast.loadFailed}
         </p>
         <Link href="/app/profile" className="btn btn-secondary mt-4">
-          Back to profile
+          {t.profile.back}
         </Link>
       </PageShell>
     );
@@ -198,40 +190,36 @@ export function CompanyTeamPage({ companyId }: { companyId: string }) {
         className="inline-flex items-center gap-1.5 text-[12.5px] text-ink-soft transition-colors hover:text-sage-dark"
       >
         <ArrowLeftIcon className="h-3.5 w-3.5" />
-        Back to {company.name}
+        {t.profile.backToCompany}
       </Link>
 
-      <header className="mt-5 mb-6">
-        <p className="eyebrow">{company.kind === "brand" ? "Brand" : "Agency"} team</p>
+      <header className="mb-6 mt-5">
+        <p className="eyebrow">
+          {company.kind === "brand" ? copy.typeBrand : copy.typeAgency} ·{" "}
+          {copy.team.eyebrow}
+        </p>
         <div className="mt-3 flex items-center gap-3">
           <span className="icon-chip">
             <UsersIcon className="h-[18px] w-[18px]" />
           </span>
           <div>
             <h1 className="text-[1.85rem] font-light leading-tight tracking-[-0.03em] text-ink sm:text-[2.15rem]">
-              {company.name} team
+              {company.name} · {copy.team.title}
             </h1>
             <p className="mt-1 text-[13px] leading-relaxed text-ink-soft">
-              Admins add staff, promote them or return them to members.
+              {copy.team.lead}
             </p>
           </div>
         </div>
       </header>
 
-      {error ? (
-        <p role="alert" className="alert alert-error mb-5">
-          {error}
-        </p>
-      ) : null}
-
       {isAdmin ? (
         <section className="card mb-5 p-6 sm:p-7">
           <h2 className="text-[14.5px] font-medium text-ink">
-            Add a team member
+            {copy.team.addTitle}
           </h2>
           <p className="mt-1 text-[12.5px] text-ink-soft">
-            Enter the email or username of a member who already has a Collabo
-            account.
+            {copy.team.addLead}
           </p>
 
           <form
@@ -241,8 +229,9 @@ export function CompanyTeamPage({ companyId }: { companyId: string }) {
             <input
               className="field sm:flex-1"
               value={identifier}
-              placeholder="name@company.vn or username"
-              aria-label="Email or username"
+              type="email"
+              placeholder="name@company.vn"
+              aria-label={copy.team.identity}
               onChange={(event) => setIdentifier(event.target.value)}
             />
             <button
@@ -251,22 +240,24 @@ export function CompanyTeamPage({ companyId }: { companyId: string }) {
               disabled={adding || !identifier.trim()}
             >
               <PlusIcon className="h-4 w-4" />
-              {adding ? "Adding…" : "Add member"}
+              {adding ? copy.team.adding : copy.team.add}
             </button>
           </form>
         </section>
       ) : (
         <p className="alert mb-5 border border-line bg-cream text-ink-soft">
           <ShieldIcon className="h-4 w-4 shrink-0 text-sage" />
-          Only company admins can add or change team members.
+          {copy.team.onlyAdmins}
         </p>
       )}
 
       <section className="card p-6 sm:p-7">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-[14.5px] font-medium text-ink">Members</h2>
+          <h2 className="text-[14.5px] font-medium text-ink">
+            {copy.sections.team}
+          </h2>
           <span className="text-[12px] text-ink-faint">
-            {members.length} in total
+            {members.length} {copy.team.total}
           </span>
         </div>
 
@@ -286,7 +277,7 @@ export function CompanyTeamPage({ companyId }: { companyId: string }) {
                   {member.username}
                 </p>
                 <p className="truncate text-[11.5px] text-ink-faint">
-                  {member.email || "No email"}
+                  {member.email || "—"}
                 </p>
               </div>
 
@@ -304,24 +295,22 @@ export function CompanyTeamPage({ companyId }: { companyId: string }) {
                       )
                     }
                   >
-                    <option value="member">Member</option>
-                    <option value="admin">Admin</option>
+                    <option value="member">{copy.member}</option>
+                    <option value="admin">{copy.admin}</option>
                   </select>
                   <button
                     type="button"
                     className="icon-button"
-                    aria-label={`Remove ${member.username}`}
+                    aria-label={`${copy.team.remove} ${member.username}`}
                     disabled={busyUserId === member.userId}
-                    onClick={() =>
-                      removeMember(member.userId, member.username)
-                    }
+                    onClick={() => removeMember(member.userId, member.username)}
                   >
                     <TrashIcon className="h-4 w-4" />
                   </button>
                 </>
               ) : (
                 <span className="tag">
-                  {member.role === "admin" ? "Admin" : "Member"}
+                  {member.role === "admin" ? copy.admin : copy.member}
                 </span>
               )}
             </li>
@@ -330,7 +319,7 @@ export function CompanyTeamPage({ companyId }: { companyId: string }) {
 
         {!members.length ? (
           <p className="mt-4 text-[12.5px] text-ink-faint">
-            No team members yet.
+            {copy.team.noMembers}
           </p>
         ) : null}
       </section>

@@ -334,6 +334,33 @@ export function ArrowLeftIcon({ className }: IconProps) {
   );
 }
 
+export function ShoppingBagIcon({ className }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M5.6 8.4h12.8l-1 10.4a1.6 1.6 0 0 1-1.6 1.4H8.2a1.6 1.6 0 0 1-1.6-1.4l-1-10.4Z" />
+      <path d="M9 8.4V6.8a3 3 0 0 1 6 0v1.6" />
+    </Svg>
+  );
+}
+
+export function CameraIcon({ className }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M4.2 8.6h2.6l1.4-2h7.6l1.4 2h2.6a1.6 1.6 0 0 1 1.6 1.6v7.2a1.6 1.6 0 0 1-1.6 1.6H4.2a1.6 1.6 0 0 1-1.6-1.6v-7.2a1.6 1.6 0 0 1 1.6-1.6Z" />
+      <circle cx="12" cy="13.8" r="3.2" />
+    </Svg>
+  );
+}
+
+export function CheckCircleIcon({ className }: IconProps) {
+  return (
+    <Svg className={className}>
+      <circle cx="12" cy="12" r="8.2" />
+      <path d="m8.6 12.2 2.4 2.4 4.4-4.6" />
+    </Svg>
+  );
+}
+
 export function ArrowUpRightIcon({ className }: IconProps) {
   return (
     <Svg className={className}>

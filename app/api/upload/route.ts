@@ -1,0 +1,125 @@
+import { createHash, randomUUID } from "node:crypto";
+
+const IMAGE_LIMIT = 8 * 1024 * 1024;
+const VIDEO_LIMIT = 60 * 1024 * 1024;
+
+const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif"];
+const VIDEO_TYPES = ["video/mp4", "video/quicktime", "video/webm"];
+
+function missingConfig() {
+  const values = [
+    process.env.CLOUDINARY_CLOUD_NAME,
+    process.env.CLOUDINARY_API_KEY,
+    process.env.CLOUDINARY_API_SECRET,
+  ];
+
+  return values.some((value) => !value);
+}
+
+export async function POST(request: Request) {
+  if (missingConfig()) {
+    return Response.json(
+      {
+        error:
+          "Uploads are not set up yet. Add CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET to .env.local.",
+      },
+      { status: 503 },
+    );
+  }
+
+  let form: FormData;
+
+  try {
+    form = await request.formData();
+  } catch {
+    return Response.json({ error: "The upload was not readable." }, { status: 400 });
+  }
+
+  const file = form.get("file");
+
+  if (!(file instanceof File)) {
+    return Response.json({ error: "Choose a file first." }, { status: 422 });
+  }
+
+  const isVideo = file.type.startsWith("video/");
+  const isImage = file.type.startsWith("image/");
+
+  if (!isImage && !isVideo) {
+    return Response.json(
+      { error: "Only images and videos can be uploaded." },
+      { status: 415 },
+    );
+  }
+
+  if (isImage && !IMAGE_TYPES.includes(file.type)) {
+    return Response.json(
+      { error: "Use a JPEG, PNG, WebP, GIF or AVIF image." },
+      { status: 415 },
+    );
+  }
+
+  if (isVideo && !VIDEO_TYPES.includes(file.type)) {
+    return Response.json(
+      { error: "Use an MP4, MOV or WebM video." },
+      { status: 415 },
+    );
+  }
+
+  const limit = isVideo ? VIDEO_LIMIT : IMAGE_LIMIT;
+
+  if (file.size > limit) {
+    return Response.json(
+      {
+        error: isVideo
+          ? "The video is larger than 60 MB. Please use a smaller file."
+          : "The image is larger than 8 MB. Please use a smaller file.",
+      },
+      { status: 413 },
+    );
+  }
+
+  const cloud = process.env.CLOUDINARY_CLOUD_NAME as string;
+  const apiKey = process.env.CLOUDINARY_API_KEY as string;
+  const apiSecret = process.env.CLOUDINARY_API_SECRET as string;
+
+  const timestamp = Math.floor(Date.now() / 1000).toString();
+  const folder = `collabo/${isVideo ? "videos" : "images"}`;
+  const publicId = `${folder}/${randomUUID()}`;
+
+  const signature = createHash("sha1")
+    .update(`public_id=${publicId}&timestamp=${timestamp}${apiSecret}`)
+    .digest("hex");
+
+  const upload = new FormData();
+  upload.append("file", file);
+  upload.append("api_key", apiKey);
+  upload.append("timestamp", timestamp);
+  upload.append("public_id", publicId);
+  upload.append("signature", signature);
+
+  try {
+    const response = await fetch(
+      `https://api.cloudinary.com/v1_1/${cloud}/${isVideo ? "video" : "image"}/upload`,
+      { method: "POST", body: upload },
+    );
+
+    const data = (await response.json().catch(() => ({}))) as {
+      secure_url?: string;
+      error?: { message?: string };
+    };
+
+    if (!response.ok || !data.secure_url) {
+      return Response.json(
+        { error: data.error?.message ?? "Cloudinary rejected this file." },
+        { status: 502 },
+      );
+    }
+
+    return Response.json({ url: data.secure_url });
+  } catch {
+    return Response.json(
+      { error: "The upload failed. Check your connection and try again." },
+      { status: 502 },
+    );
+  }
+}

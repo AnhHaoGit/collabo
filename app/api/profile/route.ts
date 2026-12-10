@@ -1,5 +1,5 @@
 import { jsonError } from "@/lib/api-response";
-import { listCompaniesForUser } from "@/lib/db/companies";
+import { listAgencies, listCompaniesForUser } from "@/lib/db/companies";
 import { findUserProfileById, updateUserProfile } from "@/lib/db/users";
 import { parseProfileFields } from "@/lib/profile";
 import { getCurrentUser } from "@/lib/session";
@@ -17,9 +17,12 @@ export async function GET() {
     return jsonError("We couldn't find your profile.", 404);
   }
 
-  const companies = await listCompaniesForUser(current.id);
+  const [companies, agencies] = await Promise.all([
+    listCompaniesForUser(current.id),
+    profile.role === "kol" ? listAgencies() : Promise.resolve([]),
+  ]);
 
-  return Response.json({ profile, companies });
+  return Response.json({ profile, companies, agencies });
 }
 
 export async function PATCH(request: Request) {
@@ -45,9 +48,13 @@ export async function PATCH(request: Request) {
 
   const fields = result.fields;
 
-  // Creator details only belong on KOL accounts.
+  // Each role keeps only the block that belongs to it.
   if (current.role !== "kol") {
     delete fields.kol;
+  }
+
+  if (current.role !== "brand" && current.role !== "agency") {
+    delete fields.staff;
   }
 
   const profile = await updateUserProfile(current.id, fields);

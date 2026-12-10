@@ -58,7 +58,7 @@ export async function PATCH(request: Request, context: RouteContext) {
     return jsonError("Invalid request body.");
   }
 
-  const result = parseCompanyFields(payload);
+  const result = parseCompanyFields(payload, document.kind);
 
   if (!result.fields) {
     return jsonError(result.error ?? "The company data is not valid.", 422);
