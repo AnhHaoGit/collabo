@@ -21,7 +21,7 @@ export default function CampaignsPage() {
         </PageHeader>
 
         <Link
-          href="/campaigns/new"
+          href="/app/campaigns/new"
           className="inline-flex items-center gap-2 rounded-full bg-[#6B7F6E] px-4 py-2.5 text-sm font-medium text-[#F4EFE8] shadow-sm transition-colors hover:bg-[#5c6e5f]"
         >
           <span className="text-base leading-none">+</span>
