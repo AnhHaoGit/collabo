@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { LayoutDashboard } from "lucide-react";
 import { useSession } from "next-auth/react";
 import { useEffect, useState } from "react";
 import { toast } from "react-toastify";
@@ -385,7 +386,18 @@ export function CampaignCard({ card }: { card: CampaignSummaryCard }) {
             <BrandLogo brand={card.brand} />
           </span>
           {card.myRole ? (
-            <span className="tag mb-0.5">{CAMPAIGN_ROLE_META[card.myRole].label}</span>
+            <span className="flex items-center gap-1.5">
+              {card.status !== "draft" ? (
+                <Link
+                  href={`/app/campaigns/${card.id}/dashboard`}
+                  className="mb-0.5 inline-flex items-center gap-1 rounded-full border border-line bg-white px-2.5 py-1 text-[11px] font-semibold text-sage-dark transition-colors hover:border-moss"
+                  aria-label={`Open the dashboard of ${card.name}`}
+                >
+                  <LayoutDashboard className="h-3 w-3" /> Dashboard
+                </Link>
+              ) : null}
+              <span className="tag mb-0.5">{CAMPAIGN_ROLE_META[card.myRole].label}</span>
+            </span>
           ) : null}
         </div>
         <p className="mt-2 truncate text-[11.5px] font-medium text-ink-faint">{card.brand.name}</p>

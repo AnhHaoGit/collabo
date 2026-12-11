@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { LayoutDashboard } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { toast } from "react-toastify";
@@ -60,6 +61,7 @@ import {
   type CampaignStatus,
   type CampaignView,
 } from "@/lib/campaign-types";
+import { openFileHref } from "@/lib/chat-types";
 
 type Detail = { campaign: CampaignView; activity: ActivityEntry[] };
 
@@ -310,6 +312,11 @@ export function CampaignDetail({
                   {busy === "duplicate" ? "Copying…" : "Duplicate"}
                 </button>
               ) : null}
+              {isMember && campaign.status !== "draft" ? (
+                <Link href={`/app/campaigns/${campaign.id}/dashboard`} className="btn btn-secondary btn-sm">
+                  <LayoutDashboard className="h-3.5 w-3.5" /> Dashboard
+                </Link>
+              ) : null}
               {canSeeTeam ? (
                 <Link href={`/app/campaigns/${campaign.id}/members`} className="btn btn-primary btn-sm">
                   <UsersIcon className="h-3.5 w-3.5" /> Members
@@ -549,7 +556,7 @@ export function CampaignDetail({
                 <ul className="grid gap-2">
                   {f.resources.files.map((file) => (
                     <li key={file.id}>
-                      <a href={file.url} target="_blank" rel="noreferrer" className="flex items-center gap-3 rounded-2xl border border-line px-3.5 py-3 transition-colors hover:border-moss hover:bg-cream/60">
+                      <a href={openFileHref(file.url, file.name)} target="_blank" rel="noreferrer" className="flex items-center gap-3 rounded-2xl border border-line px-3.5 py-3 transition-colors hover:border-moss hover:bg-cream/60">
                         <span className="icon-chip h-9 w-9 shrink-0"><FileIcon className="h-4 w-4" /></span>
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-[13.5px] font-medium text-ink">{file.name}</span>

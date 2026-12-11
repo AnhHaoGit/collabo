@@ -5,6 +5,7 @@ import { useSession } from "next-auth/react";
 import { useEffect } from "react";
 import { LiveProvider } from "@/components/live/live-provider";
 import { MobileBottomNav, MobileTopBar } from "@/components/mobile-nav";
+import { NetworkStatus } from "@/components/network-status";
 import { useNavCollapsed, useViewportVars } from "@/components/nav-state";
 import { usePreferences } from "@/components/preferences";
 import { Sidebar } from "@/components/sidebar";
@@ -54,6 +55,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <MobileTopBar />
         <main className="app-main min-h-dvh">{children}</main>
         <MobileBottomNav />
+        <NetworkStatus />
       </div>
     </LiveProvider>
   );

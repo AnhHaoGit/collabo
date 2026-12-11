@@ -36,6 +36,15 @@ async function timezones(ids: string[]): Promise<Map<string, string>> {
 }
 
 async function run(): Promise<number> {
+  const { dispatchContractReminders } = await import("@/lib/db/documents");
+  const contractReminders = await dispatchContractReminders().catch((error) => {
+    console.error("[contracts]", error instanceof Error ? error.message : error);
+    return 0;
+  });
+  return contractReminders + (await runPlanner());
+}
+
+async function runPlanner(): Promise<number> {
   const claimed = await claimEmailReminders();
   if (!claimed.length) return 0;
 

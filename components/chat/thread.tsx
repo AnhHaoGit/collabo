@@ -3,15 +3,16 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { toast } from "react-toastify";
-import { ArrowDown, ArrowLeft, BellOff, Info, Loader2, Pin, Search, Upload, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, BellOff, ChevronDown, ChevronUp, Info, Loader2, Pin, Search, Upload, X } from "lucide-react";
 import { Avatar } from "@/components/avatar";
 import { Modal } from "@/components/campaigns/controls";
 import { useChatEvents, useLive } from "@/components/live/live-provider";
 import { Composer, type ComposerSend } from "@/components/chat/composer";
 import { PeopleModal, PollModal, QuickCreateModal, SaveShareModal, SHARE_META } from "@/components/chat/dialogs";
 import { GroupGlyph, InfoPanel } from "@/components/chat/info-panel";
+import { SendCollaboFileModal } from "@/components/chat/send-file-modal";
 import { MessageItem, type MessageActions } from "@/components/chat/message-item";
-import { dayLabel, lastSeenText, profileHref } from "@/components/chat/chat-utils";
+import { dayLabel, lastSeenText, profileHref, shortTime } from "@/components/chat/chat-utils";
 import { api, errorText } from "@/components/planner/shared";
 import { previewText, type ChatMessage, type ChatPerson, type ConversationDetail, type ShareKind } from "@/lib/chat-types";
 import type { Reminder } from "@/lib/planner-types";
@@ -42,7 +43,9 @@ export function Thread({
   const [editing, setEditing] = useState<ChatMessage | null>(null);
   const [typing, setTyping] = useState<Record<string, { name: string; until: number }>>({});
   const [infoOpen, setInfoOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const [pollOpen, setPollOpen] = useState(false);
+  const [fileOpen, setFileOpen] = useState(false);
   const [quickKind, setQuickKind] = useState<ShareKind | null>(null);
   const [saving, setSaving] = useState<ChatMessage | null>(null);
   const [confirmUnsend, setConfirmUnsend] = useState<ChatMessage | null>(null);
@@ -518,13 +521,24 @@ export function Thread({
           {detail && !isGroup && detail.peer ? (
             <Link href={profileHref(detail.peer)} className="btn btn-secondary btn-sm hidden md:inline-flex">Profile</Link>
           ) : null}
-          <button type="button" className="icon-button" aria-label="Search in chat" onClick={() => setInfoOpen(true)}>
+          <button type="button" className="icon-button" aria-label="Search in chat" aria-pressed={searchOpen} onClick={() => setSearchOpen((value) => !value)}>
             <Search className="h-4 w-4" />
           </button>
           <button type="button" className="icon-button" aria-label="Chat info" aria-pressed={infoOpen} onClick={() => setInfoOpen((value) => !value)}>
             <Info className="h-4 w-4" />
           </button>
         </header>
+
+        {searchOpen ? (
+          <ChatSearch
+            key={conversationId}
+            conversationId={conversationId}
+            me={me}
+            people={people}
+            onJump={(id) => void jumpTo(id)}
+            onClose={() => setSearchOpen(false)}
+          />
+        ) : null}
 
         {latestPin ? (
           <button
@@ -649,6 +663,7 @@ export function Thread({
             onEdit={(message, text) => patchMessage(message, { action: "edit", text }, "Message edited.")}
             onTyping={signalTyping}
             onPoll={() => setPollOpen(true)}
+            onCollaboFile={() => setFileOpen(true)}
             onQuick={setQuickKind}
             dropFiles={dropFiles}
             onDropHandled={() => setDropFiles(null)}
@@ -689,6 +704,7 @@ export function Thread({
         }}
       />
       <PollModal open={pollOpen} onClose={() => setPollOpen(false)} onSend={sendPoll} />
+      <SendCollaboFileModal open={fileOpen} onClose={() => setFileOpen(false)} conversationId={conversationId} />
       <QuickCreateModal kind={quickKind} onClose={() => setQuickKind(null)} onCreate={quickCreate} />
       <SaveShareModal key={saving?.id ?? "none"} share={saving?.share ?? null} onClose={() => setSaving(null)} onSave={saveShare} />
 
@@ -723,6 +739,123 @@ export function Thread({
             Open original
           </a>
         </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** Search bar under the chat header: type to find messages, arrows or Enter
+    step through matches, Esc closes. */
+function ChatSearch({
+  conversationId,
+  me,
+  people,
+  onJump,
+  onClose,
+}: {
+  conversationId: string;
+  me: string;
+  people: Map<string, ChatPerson>;
+  onJump: (messageId: string) => void;
+  onClose: () => void;
+}) {
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<ChatMessage[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [index, setIndex] = useState(-1);
+  const [listOpen, setListOpen] = useState(true);
+
+  useEffect(() => {
+    const needle = query.trim();
+    let active = true;
+    const timer = setTimeout(async () => {
+      if (!needle) {
+        if (active) {
+          setResults([]);
+          setIndex(-1);
+        }
+        return;
+      }
+      if (active) setLoading(true);
+      try {
+        const data = await api<{ items: ChatMessage[] }>(`/api/chats/${conversationId}/messages?q=${encodeURIComponent(needle)}`);
+        if (active) {
+          setResults(data.items);
+          setIndex(-1);
+          setListOpen(true);
+        }
+      } catch {
+        /* Keep the last results. */
+      }
+      if (active) setLoading(false);
+    }, 260);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [query, conversationId]);
+
+  function go(next: number) {
+    if (!results.length) return;
+    const wrapped = (next + results.length) % results.length;
+    setIndex(wrapped);
+    setListOpen(false);
+    onJump(results[wrapped].id);
+  }
+
+  return (
+    <div className="relative z-[5] border-b border-line bg-white/95 px-3 py-2 backdrop-blur sm:px-5">
+      <div className="flex items-center gap-2">
+        <div className="relative min-w-0 flex-1">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-faint" />
+          <input
+            className="field !h-9 !rounded-full !py-1.5 !pl-9 !pr-3 !text-[13px]"
+            autoFocus
+            placeholder="Search messages in this chat"
+            aria-label="Search messages in this chat"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            onFocus={() => setListOpen(true)}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") onClose();
+              if (event.key === "Enter") {
+                event.preventDefault();
+                go(event.shiftKey ? index - 1 : index + 1);
+              }
+            }}
+          />
+        </div>
+        <span className="hidden min-w-[3.5rem] text-center text-[11.5px] tabular-nums text-ink-faint sm:inline" aria-live="polite">
+          {loading ? <Loader2 className="mx-auto h-3.5 w-3.5 animate-spin" /> : query.trim() ? `${index >= 0 ? index + 1 : 0} / ${results.length}` : ""}
+        </span>
+        <button type="button" className="icon-button !h-8 !w-8" aria-label="Newer match" onClick={() => go(index - 1)} disabled={!results.length}>
+          <ChevronUp className="h-4 w-4" />
+        </button>
+        <button type="button" className="icon-button !h-8 !w-8" aria-label="Older match" onClick={() => go(index + 1)} disabled={!results.length}>
+          <ChevronDown className="h-4 w-4" />
+        </button>
+        <button type="button" className="icon-button !h-8 !w-8" aria-label="Close search" onClick={onClose}>
+          <X className="h-4 w-4" />
+        </button>
+      </div>
+      {listOpen && query.trim() && !loading ? (
+        <ul className="chat-scroll absolute inset-x-3 top-full mt-1 max-h-72 overflow-y-auto rounded-2xl border border-line bg-white p-1.5 shadow-lift sm:inset-x-5">
+          {results.map((message, position) => (
+            <li key={message.id}>
+              <button
+                type="button"
+                onClick={() => go(position)}
+                className="w-full rounded-xl px-3 py-2 text-left transition-colors hover:bg-mist/60"
+              >
+                <span className="block text-[11px] text-ink-faint">
+                  {message.senderId === me ? "You" : people.get(message.senderId)?.username ?? "Someone"} · {shortTime(message.createdAt)}
+                </span>
+                <span className="line-clamp-2 block text-[13px] text-ink">{message.text || previewText(message)}</span>
+              </button>
+            </li>
+          ))}
+          {!results.length ? <li className="px-3 py-5 text-center text-[12.5px] text-ink-faint">No messages match.</li> : null}
+        </ul>
       ) : null}
     </div>
   );

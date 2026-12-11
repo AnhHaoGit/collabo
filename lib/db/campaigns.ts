@@ -1,5 +1,6 @@
 import { ObjectId, type Collection } from "mongodb";
 import { getDatabase } from "@/lib/mongodb";
+import { releaseRemoved } from "@/lib/cloud-media";
 import { agencyOfUser, findCompanyById, listCompanies, listCompaniesForUser } from "@/lib/db/companies";
 import { findUserProfileById, findUsersByIds, type PublicUser } from "@/lib/db/users";
 import { stripPrivateFields } from "@/lib/campaign-parse";
@@ -287,6 +288,9 @@ export async function updateCampaignFields(
       },
     },
   );
+
+  /* Covers, product photos and files removed in this edit leave the cloud too. */
+  releaseRemoved(document.fields, fields);
 }
 
 export async function setCampaignStatus(
@@ -329,6 +333,7 @@ export async function deleteDraft(document: CampaignDocument): Promise<void> {
   await collection.deleteOne({ _id: document._id });
   const apps = await applications();
   await apps.deleteMany({ campaignId: idOf(document) });
+  releaseRemoved(document.fields, null);
 }
 
 /** Copy a campaign into a new draft for the same brand. */

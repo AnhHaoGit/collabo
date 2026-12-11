@@ -377,3 +377,32 @@ export function CalendarIcon({ className }: IconProps) {
     </Svg>
   );
 }
+
+export function TodoIcon({ className }: IconProps) {
+  return (
+    <Svg className={className}>
+      <rect x="4" y="4" width="16" height="16" rx="3" />
+      <path d="m7.6 9.4 1.5 1.5 2.6-2.8M13.6 9.6h3M7.6 15h3M13.6 15h3" />
+    </Svg>
+  );
+}
+
+export function NoteIcon({ className }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M20 13.6V6.4A2.4 2.4 0 0 0 17.6 4H6.4A2.4 2.4 0 0 0 4 6.4v11.2A2.4 2.4 0 0 0 6.4 20h7.2L20 13.6Z" />
+      <path d="M13.6 20v-4a2.4 2.4 0 0 1 2.4-2.4h4M8 8.6h8M8 12h4" />
+    </Svg>
+  );
+}
+
+export function MoreIcon({ className }: IconProps) {
+  return (
+    <Svg className={className}>
+      <circle cx="7.5" cy="7.5" r="2.4" />
+      <circle cx="16.5" cy="7.5" r="2.4" />
+      <circle cx="7.5" cy="16.5" r="2.4" />
+      <circle cx="16.5" cy="16.5" r="2.4" />
+    </Svg>
+  );
+}

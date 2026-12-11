@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { toast } from "react-toastify";
-import { BarChart3, CalendarDays, Check, ListTodo, MessageSquarePlus, Plus, Search, StickyNote, Users, X } from "lucide-react";
+import { BarChart3, CalendarDays, Check, FileText, ListTodo, MessageSquarePlus, Plus, Search, StickyNote, Users, X } from "lucide-react";
 import { Avatar } from "@/components/avatar";
 import { Modal } from "@/components/campaigns/controls";
 import { EventFields, draftForDay, draftToPayload, type EventDraft } from "@/components/planner/event-form";
@@ -348,6 +348,7 @@ export const SHARE_META: Record<ShareKind, { label: string; icon: typeof Calenda
   event: { label: "Event", icon: CalendarDays, where: "calendar", href: "/app/calendar" },
   todo: { label: "To-do", icon: ListTodo, where: "to-do list", href: "/app/todos" },
   note: { label: "Note", icon: StickyNote, where: "notes", href: "/app/notes" },
+  file: { label: "File", icon: FileText, where: "files", href: "/app/files" },
 };
 
 export function QuickCreateModal({

@@ -9,6 +9,7 @@ import {
   Copy,
   CornerUpLeft,
   Download,
+  FileSpreadsheet,
   FileText,
   Lock,
   MapPin,
@@ -25,7 +26,7 @@ import {
 import { Avatar } from "@/components/avatar";
 import { AppleEmoji, EmojiPicker, RichText, isEmojiOnly } from "@/components/chat/rich-text";
 import { SHARE_META } from "@/components/chat/dialogs";
-import { QUICK_REACTIONS, formatBytes, type ChatMessage, type ChatPerson } from "@/lib/chat-types";
+import { QUICK_REACTIONS, formatBytes, openFileHref, type ChatMessage, type ChatPerson } from "@/lib/chat-types";
 import { eventSwatch, formatTime, formatWhen } from "@/lib/planner-types";
 
 export type MessageActions = {
@@ -226,22 +227,32 @@ export function MessageItem({
                 </div>
               ) : null}
               {files.map((file) => (
-                <a
-                  key={file.url}
-                  href={file.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className={`mb-1.5 flex items-center gap-3 rounded-2xl px-3 py-2.5 ${mine ? "bg-[#ffffff]/15" : "bg-cream"}`}
-                >
-                  <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${mine ? "bg-[#ffffff]/20" : "bg-mist text-sage-dark"}`}>
-                    <FileText className="h-5 w-5" />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[13px] font-medium">{file.name}</span>
-                    <span className="block text-[11px] opacity-70">{formatBytes(file.size)}</span>
-                  </span>
-                  <Download className="h-4 w-4 shrink-0 opacity-70" />
-                </a>
+                <div key={file.url} className={`mb-1.5 flex items-center gap-1 rounded-2xl py-1.5 pl-1.5 pr-1.5 ${mine ? "bg-[#ffffff]/15" : "bg-cream"}`}>
+                  <a
+                    href={openFileHref(file.url, file.name)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex min-w-0 flex-1 items-center gap-3 rounded-xl px-1.5 py-1 transition-opacity hover:opacity-85"
+                    title={`Open ${file.name}`}
+                  >
+                    <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${mine ? "bg-[#ffffff]/20" : "bg-mist text-sage-dark"}`}>
+                      <FileText className="h-5 w-5" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[13px] font-medium">{file.name}</span>
+                      <span className="block text-[11px] opacity-70">{formatBytes(file.size)} · Open</span>
+                    </span>
+                  </a>
+                  <a
+                    href={openFileHref(file.url, file.name, true)}
+                    download={file.name}
+                    className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl transition-colors ${mine ? "hover:bg-[#ffffff]/20" : "hover:bg-mist"}`}
+                    aria-label={`Download ${file.name}`}
+                    title="Download"
+                  >
+                    <Download className="h-4 w-4 opacity-80" />
+                  </a>
+                </div>
               ))}
               {message.text ? (
                 <p className={`whitespace-pre-wrap break-words ${big ? "text-[2.4rem] leading-tight" : "text-[14px] leading-relaxed"}`}>
@@ -409,8 +420,37 @@ function PollCard({ message, me, people, actions }: { message: ChatMessage; me: 
   );
 }
 
+function FileShareCard({ message }: { message: ChatMessage }) {
+  const share = message.share!;
+  const file = share.data.file;
+  const sheet = file?.kind === "sheet";
+  return (
+    <div className="w-[300px] max-w-full overflow-hidden rounded-[22px] border border-line bg-white text-ink shadow-soft">
+      <div className="flex items-center gap-3 p-4">
+        <span className="kind-icon h-10 w-10" data-kind={sheet ? "sheet" : "doc"} aria-hidden>
+          {sheet ? <FileSpreadsheet className="h-5 w-5" /> : <FileText className="h-5 w-5" />}
+        </span>
+        <div className="min-w-0">
+          <p className="text-[11px] font-medium uppercase tracking-[0.1em] text-ink-faint">{sheet ? "Sheet" : "Doc"} · {file?.access === "edit" ? "can edit" : "can view"}</p>
+          <p className="mt-0.5 line-clamp-2 text-[14.5px] font-semibold leading-snug">{share.data.title || "Untitled"}</p>
+        </div>
+      </div>
+      <div className="flex justify-end border-t border-line px-4 py-2.5">
+        {file ? (
+          <Link href={`/app/files/${file.id}`} className="btn btn-primary btn-sm !px-3 !py-1.5 !text-[12px]">
+            Open
+          </Link>
+        ) : (
+          <span className="text-[12px] text-ink-faint">No longer available</span>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function ShareCard({ message, me, actions }: { message: ChatMessage; me: string; actions: MessageActions }) {
   const share = message.share!;
+  if (share.kind === "file") return <FileShareCard message={message} />;
   const meta = SHARE_META[share.kind];
   const Icon = meta.icon;
   const saved = share.savedBy.includes(me);

@@ -91,3 +91,26 @@ ${rows
 </div></div></body></html>`;
   return { subject, text, html };
 }
+
+/** Contract notices: sent for signature, reminders, fully signed. */
+export function contractEmail(input: {
+  headline: string;
+  title: string;
+  campaign: string;
+  body: string;
+  link: string;
+}): { subject: string; text: string; html: string } {
+  const subject = `${input.headline}: ${input.title}`;
+  const text = [input.headline, input.title, `Campaign: ${input.campaign}`, "", input.body, "", input.link].join("\n");
+  const html = `<!doctype html><html><body style="margin:0;background:#f4efe8;font-family:Arial,sans-serif;color:#232b25">
+<div style="max-width:520px;margin:0 auto;padding:32px 20px">
+<p style="margin:0 0 16px;font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:#6b7f6e">Collabo · Contracts</p>
+<div style="background:#ffffff;border:1px solid #e5ded2;border-radius:20px;padding:24px">
+<p style="margin:0 0 6px;font-size:13px;color:#8c948d">${escapeHtml(input.headline)}</p>
+<h1 style="margin:0 0 6px;font-size:20px;font-weight:600">${escapeHtml(input.title)}</h1>
+<p style="margin:0 0 16px;font-size:13px;color:#5c665f">Campaign: ${escapeHtml(input.campaign)}</p>
+<p style="margin:0;font-size:14px;line-height:1.55">${escapeHtml(input.body)}</p>
+<a href="${input.link}" style="display:inline-block;margin-top:18px;background:#6b7f6e;color:#fff;text-decoration:none;padding:10px 18px;border-radius:999px;font-size:14px">Open the contract</a>
+</div></div></body></html>`;
+  return { subject, text, html };
+}

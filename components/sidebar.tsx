@@ -4,17 +4,20 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { signOut, useSession } from "next-auth/react";
 import { Fragment, useState } from "react";
-import { CalendarDays, ChevronsLeft, ChevronsRight, ListTodo, StickyNote } from "lucide-react";
+import { ChevronsLeft, ChevronsRight } from "lucide-react";
 import { Avatar } from "@/components/avatar";
 import { Brand } from "@/components/brand";
 import {
+  CalendarIcon,
   CampaignsIcon,
   ChatIcon,
   FileIcon,
   HeartIcon,
   HomeIcon,
   LogoutIcon,
+  NoteIcon,
   SearchIcon,
+  TodoIcon,
   UserIcon,
 } from "@/components/icons";
 import { usePreferences } from "@/components/preferences";
@@ -34,9 +37,9 @@ const NAV_ITEMS = [
   { href: "/app/campaigns", label: "campaigns", icon: CampaignsIcon, exact: false },
   { href: "/app/favourites", label: "favourites", icon: HeartIcon, exact: false },
   { href: "/app/chats", label: "chats", icon: ChatIcon, exact: false },
-  { href: "/app/calendar", label: "calendar", icon: CalendarDays, exact: false },
-  { href: "/app/todos", label: "todos", icon: ListTodo, exact: false },
-  { href: "/app/notes", label: "notes", icon: StickyNote, exact: false },
+  { href: "/app/calendar", label: "calendar", icon: CalendarIcon, exact: false },
+  { href: "/app/todos", label: "todos", icon: TodoIcon, exact: false },
+  { href: "/app/notes", label: "notes", icon: NoteIcon, exact: false },
   { href: "/app/files", label: "files", icon: FileIcon, exact: false },
 ] as const;
 

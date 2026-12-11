@@ -13,7 +13,6 @@ import {
   LogOut,
   Pencil,
   Pin,
-  Search,
   Shield,
   UserMinus,
   UserPlus,
@@ -24,7 +23,7 @@ import { Modal } from "@/components/campaigns/controls";
 import { AddMembersModal } from "@/components/chat/dialogs";
 import { lastSeenText, profileHref, shortTime } from "@/components/chat/chat-utils";
 import { api, errorText } from "@/components/planner/shared";
-import { formatBytes, previewText, type ChatMessage, type ChatPerson, type ConversationDetail } from "@/lib/chat-types";
+import { formatBytes, openFileHref, previewText, type ChatMessage, type ChatPerson, type ConversationDetail } from "@/lib/chat-types";
 import { ROLE_META } from "@/lib/validation";
 
 const MUTE_OPTIONS = [
@@ -56,10 +55,8 @@ export function InfoPanel({
   onLeft: () => void;
   onOpenMedia: (url: string) => void;
 }) {
-  const [tab, setTab] = useState<"about" | "pinned" | "media" | "search">("about");
+  const [tab, setTab] = useState<"about" | "pinned" | "media">("about");
   const [media, setMedia] = useState<ChatMessage[] | null>(null);
-  const [query, setQuery] = useState("");
-  const [results, setResults] = useState<ChatMessage[]>([]);
   const [renaming, setRenaming] = useState(false);
   const [name, setName] = useState(detail.name);
   const [adding, setAdding] = useState(false);
@@ -85,28 +82,6 @@ export function InfoPanel({
       active = false;
     };
   }, [tab, media, detail.id]);
-
-  useEffect(() => {
-    if (tab !== "search") return;
-    const needle = query.trim();
-    let active = true;
-    const timer = setTimeout(async () => {
-      if (!needle) {
-        if (active) setResults([]);
-        return;
-      }
-      try {
-        const data = await api<{ items: ChatMessage[] }>(`/api/chats/${detail.id}/messages?q=${encodeURIComponent(needle)}`);
-        if (active) setResults(data.items);
-      } catch {
-        /* Keep old results. */
-      }
-    }, 280);
-    return () => {
-      active = false;
-      clearTimeout(timer);
-    };
-  }, [tab, query, detail.id]);
 
   async function patch(body: Record<string, unknown>, success: string) {
     try {
@@ -278,13 +253,12 @@ export function InfoPanel({
           ) : null}
         </div>
 
-        <div className="sticky top-0 z-[1] grid grid-cols-4 gap-1 border-y border-line bg-white px-3 py-2">
+        <div className="sticky top-0 z-[1] grid grid-cols-3 gap-1 border-y border-line bg-white px-3 py-2">
           {(
             [
               { value: "about", label: isGroup ? "Members" : "About" },
               { value: "pinned", label: `Pinned${pinned.length ? ` ${pinned.length}` : ""}` },
               { value: "media", label: "Files" },
-              { value: "search", label: "Search" },
             ] as const
           ).map((item) => (
             <button key={item.value} type="button" className="seg" data-active={tab === item.value} onClick={() => setTab(item.value)}>
@@ -392,7 +366,7 @@ export function InfoPanel({
                     <ul className="space-y-1.5">
                       {documents.map((item) => (
                         <li key={item.url}>
-                          <a href={item.url} target="_blank" rel="noreferrer" className="flex items-center gap-3 rounded-2xl px-2 py-2 hover:bg-mist/50">
+                          <a href={openFileHref(item.url, item.name)} target="_blank" rel="noreferrer" className="flex items-center gap-3 rounded-2xl px-2 py-2 hover:bg-mist/50">
                             <span className="grid h-9 w-9 place-items-center rounded-xl bg-mist text-sage-dark"><FileText className="h-4 w-4" /></span>
                             <span className="min-w-0 flex-1">
                               <span className="block truncate text-[12.5px] font-medium text-ink">{item.name}</span>
@@ -410,25 +384,6 @@ export function InfoPanel({
             )
           ) : null}
 
-          {tab === "search" ? (
-            <div>
-              <div className="relative">
-                <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-faint" />
-                <input className="field !h-10 !pl-10 !py-2 !text-[13px]" autoFocus placeholder="Search this chat" value={query} onChange={(event) => setQuery(event.target.value)} />
-              </div>
-              <ul className="mt-3 space-y-1.5">
-                {results.map((message) => (
-                  <li key={message.id}>
-                    <button type="button" onClick={() => onJump(message.id)} className="w-full rounded-2xl px-3 py-2 text-left hover:bg-mist/50">
-                      <span className="block text-[11px] text-ink-faint">{message.senderId === me ? "You" : people.get(message.senderId)?.username ?? "Someone"} · {shortTime(message.createdAt)}</span>
-                      <span className="line-clamp-2 block text-[13px] text-ink">{message.text}</span>
-                    </button>
-                  </li>
-                ))}
-                {query.trim() && !results.length ? <li className="py-6 text-center text-[12.5px] text-ink-faint">No messages match.</li> : null}
-              </ul>
-            </div>
-          ) : null}
         </div>
 
         {isGroup ? (

@@ -11,6 +11,7 @@ import {
   type CampaignStatus,
   type CompanyRef,
 } from "@/lib/campaign-types";
+import { openFileHref } from "@/lib/chat-types";
 
 /* ------------------------------------------------------------------ */
 /* Modal                                                               */
@@ -412,7 +413,7 @@ export function DocumentUploader({
               <span className="icon-chip h-9 w-9 shrink-0">
                 <FileIcon className="h-4 w-4" />
               </span>
-              <a href={file.url} target="_blank" rel="noreferrer" className="min-w-0 flex-1">
+              <a href={openFileHref(file.url, file.name)} target="_blank" rel="noreferrer" className="min-w-0 flex-1">
                 <span className="block truncate text-[13px] font-medium text-ink">{file.name}</span>
                 <span className="block text-[11.5px] text-ink-faint">{formatBytes(file.size)}</span>
               </a>

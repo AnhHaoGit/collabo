@@ -1,5 +1,6 @@
 import { ObjectId, type Collection, type UpdateFilter } from "mongodb";
 import { getDatabase } from "@/lib/mongodb";
+import { releaseRemoved } from "@/lib/cloud-media";
 import {
   createEmptyKol,
   createEmptyStaff,
@@ -287,11 +288,15 @@ export async function updateUserProfile(
   }
 
   const update = { $set } as UpdateFilter<UserDocument>;
+  const previous = await collection.findOne({ _id: new ObjectId(id) }, { projection: { avatarUrl: 1, kol: 1 } });
   const document = await collection.findOneAndUpdate(
     { _id: new ObjectId(id) },
     update,
     { returnDocument: "after" },
   );
+
+  /* Photos and videos taken off the profile are deleted from the cloud too. */
+  if (document && previous) releaseRemoved(previous, { avatarUrl: document.avatarUrl, kol: document.kol });
 
   return document ? toPublicProfile(document) : null;
 }

@@ -1,5 +1,6 @@
 import { ObjectId, type Collection, type Filter } from "mongodb";
 import { getDatabase } from "@/lib/mongodb";
+import { releaseRemoved } from "@/lib/cloud-media";
 import { presenceOf, publish } from "@/lib/chat-events";
 import {
   CHAT_LIMITS,
@@ -462,6 +463,7 @@ export async function updateGroup(
   }
   if (!notes.length) return { ok: true, value: null };
   await (await conversations()).updateOne({ _id: conversation._id }, { $set });
+  if (typeof $set.avatarUrl === "string") releaseRemoved(conversation.avatarUrl, $set.avatarUrl);
   const fresh = { ...conversation, ...$set };
   for (const note of notes) await systemMessage(fresh, viewerId, note);
   await touchConversation(fresh);
@@ -740,12 +742,20 @@ function cleanPoll(value: unknown): Poll | null {
   return { question, options, multiple: input.multiple === true, closed: false };
 }
 
-const SHARE_KINDS: ShareKind[] = ["event", "todo", "note"];
+const SHARE_KINDS: ShareKind[] = ["event", "todo", "note", "file"];
+
+function cleanFileRef(kind: unknown, value: unknown): NonNullable<SharedItem["data"]["file"]> | undefined {
+  if (kind !== "file" || !value || typeof value !== "object") return undefined;
+  const file = value as Record<string, unknown>;
+  if (typeof file.id !== "string" || !ObjectId.isValid(file.id)) return undefined;
+  return { id: file.id, kind: file.kind === "sheet" ? "sheet" : "doc", access: file.access === "edit" ? "edit" : "view" };
+}
 
 function cleanShare(value: unknown, senderId: string): SharedItem | null {
   const input = (value && typeof value === "object" ? value : null) as Record<string, unknown> | null;
   if (!input || !SHARE_KINDS.includes(input.kind as ShareKind)) return null;
   const data = (input.data && typeof input.data === "object" ? input.data : {}) as Record<string, unknown>;
+  if (input.kind === "file" && !cleanFileRef("file", data.file)) return null;
   const str = (key: string, max: number) => (typeof data[key] === "string" ? (data[key] as string).slice(0, max) : undefined);
   const title = str("title", 160)?.trim() ?? "";
   const body = str("body", 20000);
@@ -764,6 +774,7 @@ function cleanShare(value: unknown, senderId: string): SharedItem | null {
       body,
       color: str("color", 20),
       reminderMinutes: typeof data.reminderMinutes === "number" ? data.reminderMinutes : null,
+      file: cleanFileRef(input.kind, data.file),
     },
     savedBy: [senderId],
   };
@@ -929,6 +940,8 @@ export async function unsendMessage(conversation: ConversationDocument, viewerId
   if (doc.deletedAt) return fail("This message was already unsent.", 409);
   const deletedAt = new Date();
   await (await messages()).updateOne({ _id: doc._id }, { $set: { deletedAt, text: "", attachments: [], poll: null, share: null, reactions: [] } });
+  /* Unsent photos, videos and files are deleted from the cloud as well. */
+  releaseRemoved(doc.attachments, null);
   const coll = await conversations();
   if (conversation.pinned.some((pin) => pin.messageId === messageId)) {
     await coll.updateOne({ _id: conversation._id }, { $pull: { pinned: { messageId } } });

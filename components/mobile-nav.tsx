@@ -4,15 +4,20 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { signOut, useSession } from "next-auth/react";
 import { useState } from "react";
-import { CalendarDays, ChevronDown, LayoutGrid, ListTodo, Menu, StickyNote } from "lucide-react";
+import { ChevronDown, Menu } from "lucide-react";
 import { Brand } from "@/components/brand";
 import {
+  CalendarIcon,
   CampaignsIcon,
   ChatIcon,
+  FileIcon,
   HeartIcon,
   HomeIcon,
   LogoutIcon,
+  MoreIcon,
+  NoteIcon,
   SearchIcon,
+  TodoIcon,
   UserIcon,
 } from "@/components/icons";
 import { usePreferences } from "@/components/preferences";
@@ -28,9 +33,10 @@ const NAV_ITEMS = [
 ] as const;
 
 const MORE_ITEMS = [
-  { href: "/app/calendar", labelKey: "calendar", icon: CalendarDays },
-  { href: "/app/todos", labelKey: "todos", icon: ListTodo },
-  { href: "/app/notes", labelKey: "notes", icon: StickyNote },
+  { href: "/app/calendar", labelKey: "calendar", icon: CalendarIcon },
+  { href: "/app/todos", labelKey: "todos", icon: TodoIcon },
+  { href: "/app/notes", labelKey: "notes", icon: NoteIcon },
+  { href: "/app/files", labelKey: "files", icon: FileIcon },
   { href: "/app/favourites", labelKey: "favourites", icon: HeartIcon },
   { href: "/app/campaigns", labelKey: "campaigns", icon: CampaignsIcon },
 ] as const;
@@ -179,7 +185,7 @@ export function MobileBottomNav() {
               onClick={() => setMoreOpen((value) => !value)}
             >
               <span className={iconClass(moreActive || moreOpen)}>
-                <LayoutGrid className="h-[18px] w-[18px]" />
+                <MoreIcon className="h-[18px] w-[18px]" />
               </span>
               <span className="max-w-full truncate">{t.app.more}</span>
             </button>

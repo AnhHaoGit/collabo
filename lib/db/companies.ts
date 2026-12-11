@@ -1,5 +1,6 @@
 import { ObjectId, type Collection } from "mongodb";
 import { getDatabase } from "@/lib/mongodb";
+import { releaseRemoved } from "@/lib/cloud-media";
 import {
   addCompanyToStaff,
   findUsersByIds,
@@ -251,6 +252,11 @@ export async function updateCompany(
     { returnDocument: "after" },
   );
 
+  if (document) {
+    const media = (company: { logoUrl?: unknown; coverUrl?: unknown; productMedia?: unknown }) => [company.logoUrl, company.coverUrl, company.productMedia];
+    releaseRemoved(media(existing), media(document));
+  }
+
   return document ? toCompanyView(document, viewerId) : null;
 }
 
@@ -271,6 +277,7 @@ export async function deleteCompany(id: string): Promise<boolean> {
 
   if (result.deletedCount === 1) {
     await removeCompanyFromStaffForUsers(memberIds, id);
+    releaseRemoved([existing.logoUrl, existing.coverUrl, existing.productMedia], null);
   }
 
   return result.deletedCount === 1;

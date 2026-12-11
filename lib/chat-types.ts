@@ -59,7 +59,7 @@ export type Poll = {
   closed: boolean;
 };
 
-export type ShareKind = "event" | "todo" | "note";
+export type ShareKind = "event" | "todo" | "note" | "file";
 
 /** A calendar event, to-do or note posted in a chat. `data` is a snapshot. */
 export type SharedItem = {
@@ -76,6 +76,8 @@ export type SharedItem = {
     body?: string;
     color?: string;
     reminderMinutes?: number | null;
+    /** A doc or sheet from Files, opened with the given access. */
+    file?: { id: string; kind: "doc" | "sheet"; access: "view" | "edit" };
   };
   /** Members who saved it to their own planner. */
   savedBy: string[];
@@ -146,7 +148,8 @@ export function previewText(message: Pick<ChatMessage, "type" | "text" | "attach
   if (message.deletedAt) return "Message unsent";
   if (message.type === "poll") return `📊 Poll: ${message.poll?.question ?? ""}`;
   if (message.type === "share" && message.share) {
-    const label = message.share.kind === "event" ? "📅 Event" : message.share.kind === "todo" ? "✅ To-do" : "🗒️ Note";
+    const kind = message.share.kind;
+    const label = kind === "event" ? "📅 Event" : kind === "todo" ? "✅ To-do" : kind === "file" ? (message.share.data.file?.kind === "sheet" ? "📊 Sheet" : "📄 Doc") : "🗒️ Note";
     return `${label}: ${message.share.data.title || "Untitled"}`;
   }
   if (message.text) return message.text;
@@ -162,4 +165,13 @@ export function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
+
+/** Link that opens an uploaded file. Raw files (PDF, Word, ZIP…) go through
+    our server because Cloudinary may refuse to deliver them directly. */
+export function openFileHref(url: string, name = "", download = false): string {
+  if (!/^https:\/\/res\.cloudinary\.com\/[^/]+\/raw\/upload\//.test(url)) return url;
+  const query = new URLSearchParams({ url, name });
+  if (download) query.set("download", "1");
+  return `/api/media/open?${query}`;
 }

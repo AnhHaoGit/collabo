@@ -283,7 +283,7 @@ const en = {
     todos: "To-do list",
     notes: "Notes",
     more: "More",
-    files: "Create file",
+    files: "Files",
     profile: "Profile",
     signOut: "Sign out",
     member: "Member",

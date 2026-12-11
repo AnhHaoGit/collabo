@@ -25,6 +25,7 @@ export function Composer({
   onTyping,
   onPoll,
   onQuick,
+  onCollaboFile,
   dropFiles,
   onDropHandled,
   people,
@@ -41,6 +42,7 @@ export function Composer({
   onTyping: () => void;
   onPoll: () => void;
   onQuick: (kind: ShareKind) => void;
+  onCollaboFile: () => void;
   dropFiles: File[] | null;
   onDropHandled: () => void;
   people: Map<string, ChatPerson>;
@@ -339,7 +341,7 @@ export function Composer({
           <button
             type="button"
             className={`grid h-10 w-10 place-items-center rounded-full transition-colors ${plusOpen ? "bg-sage text-[#ffffff]" : "text-sage-dark hover:bg-mist"}`}
-            aria-label="Create a poll, event, to-do or note"
+            aria-label="Send a Collabo file, poll, event, to-do or note"
             aria-expanded={plusOpen}
             disabled={Boolean(editing)}
             onClick={() => {
@@ -352,6 +354,7 @@ export function Composer({
           {plusOpen ? (
             <div className="absolute bottom-full left-0 z-20 mb-2 w-56 overflow-hidden rounded-2xl border border-line bg-white py-1.5 shadow-lift">
               {[
+                { label: "Collabo file", hint: "Send a doc or sheet", icon: FileText, onClick: onCollaboFile },
                 { label: "Poll", hint: "Let the chat vote", icon: BarChart3, onClick: onPoll },
                 { label: "Event", hint: "Add to calendars", icon: CalendarDays, onClick: () => onQuick("event") },
                 { label: "To-do", hint: "A task with a deadline", icon: ListTodo, onClick: () => onQuick("todo") },
