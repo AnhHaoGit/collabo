@@ -9,6 +9,8 @@ const VIDEO_TYPES = ["video/mp4", "video/quicktime", "video/webm"];
 /* Campaign briefs and guidelines. Sent with purpose=document. */
 const DOCUMENT_LIMIT = 20 * 1024 * 1024;
 const DOCUMENT_EXTENSIONS = ["pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "csv", "zip"];
+/* Chat attachments that are not images or videos. Sent with purpose=chat. */
+const CHAT_EXTENSIONS = [...DOCUMENT_EXTENSIONS, "rar", "7z", "mp3", "wav", "m4a", "key", "numbers", "pages", "psd", "ai", "fig", "sketch", "json", "md", "rtf"];
 
 function missingConfig() {
   const values = [
@@ -47,6 +49,10 @@ export async function POST(request: Request) {
 
   if (form.get("purpose") === "document") {
     return uploadDocument(file);
+  }
+
+  if (form.get("purpose") === "chat" && !file.type.startsWith("image/") && !file.type.startsWith("video/")) {
+    return uploadDocument(file, CHAT_EXTENSIONS);
   }
 
   const isVideo = file.type.startsWith("video/");
@@ -132,12 +138,17 @@ export async function POST(request: Request) {
   }
 }
 
-async function uploadDocument(file: File) {
+async function uploadDocument(file: File, allowed: string[] = DOCUMENT_EXTENSIONS) {
   const extension = (file.name.split(".").pop() ?? "").toLowerCase();
 
-  if (!DOCUMENT_EXTENSIONS.includes(extension)) {
+  if (!allowed.includes(extension)) {
     return Response.json(
-      { error: "Use a PDF, Word, Excel, PowerPoint, TXT, CSV or ZIP file." },
+      {
+        error:
+          allowed === DOCUMENT_EXTENSIONS
+            ? "Use a PDF, Word, Excel, PowerPoint, TXT, CSV or ZIP file."
+            : "This file type can't be sent. Try a document, archive, audio or design file.",
+      },
       { status: 415 },
     );
   }

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { signOut, useSession } from "next-auth/react";
 import { Fragment, useState } from "react";
+import { CalendarDays, ListTodo, StickyNote } from "lucide-react";
 import { Avatar } from "@/components/avatar";
 import { Brand } from "@/components/brand";
 import {
@@ -18,6 +19,7 @@ import {
 } from "@/components/icons";
 import { usePreferences } from "@/components/preferences";
 import { SettingsMenu } from "@/components/settings-menu";
+import { useLive } from "@/components/live/live-provider";
 import {
   SEARCH_KINDS,
   SEARCH_KIND_META,
@@ -31,6 +33,9 @@ const NAV_ITEMS = [
   { href: "/app/campaigns", label: "campaigns", icon: CampaignsIcon, exact: false },
   { href: "/app/favourites", label: "favourites", icon: HeartIcon, exact: false },
   { href: "/app/chats", label: "chats", icon: ChatIcon, exact: false },
+  { href: "/app/calendar", label: "calendar", icon: CalendarDays, exact: false },
+  { href: "/app/todos", label: "todos", icon: ListTodo, exact: false },
+  { href: "/app/notes", label: "notes", icon: StickyNote, exact: false },
   { href: "/app/files", label: "files", icon: FileIcon, exact: false },
 ] as const;
 
@@ -39,6 +44,7 @@ export function Sidebar() {
   const router = useRouter();
   const { data: session } = useSession();
   const { t } = usePreferences();
+  const { unread } = useLive();
   const [signingOut, setSigningOut] = useState(false);
 
   const user = session?.user;
@@ -60,7 +66,7 @@ export function Sidebar() {
         <Brand compact href="/app" />
       </div>
 
-      <nav aria-label="Main" className="mt-6 flex flex-1 flex-col gap-1.5 lg:mt-8">
+      <nav aria-label="Main" className="chat-scroll -mx-1 mt-6 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-1 lg:mt-7">
         {NAV_ITEMS.filter((item) => item.href !== "/app/campaigns" || user?.role === "brand").map((item) => {
           const Icon = item.icon;
           const active = item.exact
@@ -80,6 +86,11 @@ export function Sidebar() {
                   <Icon className="h-[18px] w-[18px]" />
                 </span>
                 <span className="truncate">{label}</span>
+                {item.href === "/app/chats" && unread ? (
+                  <span className="ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-danger px-1.5 text-[10.5px] font-semibold text-[#ffffff]" aria-label={`${unread} unread`}>
+                    {unread > 99 ? "99+" : unread}
+                  </span>
+                ) : null}
               </Link>
 
               {/* The four search sections open under Search on wide screens. */}

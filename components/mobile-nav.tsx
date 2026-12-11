@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { signOut, useSession } from "next-auth/react";
 import { useState } from "react";
+import { CalendarDays, LayoutGrid, ListTodo, StickyNote } from "lucide-react";
 import { Brand } from "@/components/brand";
 import {
   CampaignsIcon,
@@ -16,14 +17,21 @@ import {
 } from "@/components/icons";
 import { usePreferences } from "@/components/preferences";
 import { SettingsMenu } from "@/components/settings-menu";
+import { useLive } from "@/components/live/live-provider";
 
 const NAV_ITEMS = [
   { href: "/app", labelKey: "home", icon: HomeIcon, exact: true },
   { href: "/app/search", labelKey: "search", icon: SearchIcon, exact: false },
-  { href: "/app/campaigns", labelKey: "campaigns", icon: CampaignsIcon, exact: false },
-  { href: "/app/favourites", labelKey: "favourites", icon: HeartIcon, exact: false },
   { href: "/app/chats", labelKey: "chats", icon: ChatIcon, exact: false },
   { href: "/app/profile", labelKey: "profile", icon: UserIcon, exact: false },
+] as const;
+
+const MORE_ITEMS = [
+  { href: "/app/calendar", labelKey: "calendar", icon: CalendarDays },
+  { href: "/app/todos", labelKey: "todos", icon: ListTodo },
+  { href: "/app/notes", labelKey: "notes", icon: StickyNote },
+  { href: "/app/favourites", labelKey: "favourites", icon: HeartIcon },
+  { href: "/app/campaigns", labelKey: "campaigns", icon: CampaignsIcon },
 ] as const;
 
 /** Small top bar: brand, settings and sign out. Phones only. */
@@ -61,50 +69,107 @@ export function MobileTopBar() {
   );
 }
 
-/** Bottom tab bar. Keeps the full width for content above it. */
+/** Bottom tab bar: four main tabs plus a "More" sheet for the rest. */
 export function MobileBottomNav() {
   const pathname = usePathname();
   const { t } = usePreferences();
   const { data: session } = useSession();
+  const { unread } = useLive();
+  const [moreOpen, setMoreOpen] = useState(false);
   /* All campaigns is a brand page. */
-  const items = NAV_ITEMS.filter(
+  const extra = MORE_ITEMS.filter(
     (item) => item.href !== "/app/campaigns" || session?.user?.role === "brand",
   );
+  const moreActive = extra.some((item) => pathname.startsWith(item.href));
+
+  const tabClass = (active: boolean) =>
+    `flex w-full flex-col items-center gap-1 px-1 py-2.5 text-[10px] transition-colors ${
+      active ? "text-sage-dark" : "text-ink-faint"
+    }`;
+  const iconClass = (active: boolean) =>
+    `relative grid h-9 w-9 place-items-center rounded-full transition-colors ${
+      active ? "bg-sage text-white" : "bg-mist/70 text-sage-dark"
+    }`;
 
   return (
-    <nav
-      aria-label="Main"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-line/80 bg-ivory/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden"
-    >
-      <ul className={`grid ${items.length > 5 ? "grid-cols-6" : "grid-cols-5"}`}>
-        {items.map((item) => {
-          const Icon = item.icon;
-          const active = item.exact
-            ? pathname === item.href
-            : pathname.startsWith(item.href);
+    <>
+      {moreOpen ? (
+        <div className="fixed inset-0 z-40 bg-black/30 backdrop-blur-[1px] lg:hidden" onClick={() => setMoreOpen(false)}>
+          <div
+            className="rise absolute inset-x-3 bottom-[calc(76px+env(safe-area-inset-bottom))] rounded-[24px] border border-line bg-white p-3 shadow-lift"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <ul className="grid grid-cols-3 gap-2">
+              {extra.map((item) => {
+                const Icon = item.icon;
+                const active = pathname.startsWith(item.href);
+                return (
+                  <li key={item.href}>
+                    <Link
+                      href={item.href}
+                      onClick={() => setMoreOpen(false)}
+                      className={`flex flex-col items-center gap-1.5 rounded-2xl px-2 py-3 text-[11px] transition-colors ${
+                        active ? "bg-sage text-white" : "bg-cream text-ink-soft hover:bg-mist"
+                      }`}
+                    >
+                      <Icon className="h-5 w-5" />
+                      <span className="truncate">{t.app[item.labelKey]}</span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        </div>
+      ) : null}
 
-          return (
-            <li key={item.href}>
-              <Link
-                href={item.href}
-                className={`flex flex-col items-center gap-1 px-1 py-2.5 text-[10px] transition-colors ${
-                  active ? "text-sage-dark" : "text-ink-faint"
-                }`}
-                aria-current={active ? "page" : undefined}
-              >
-                <span
-                  className={`grid h-9 w-9 place-items-center rounded-full transition-colors ${
-                    active ? "bg-sage text-white" : "bg-mist/70 text-sage-dark"
-                  }`}
+      <nav
+        aria-label="Main"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-line/80 bg-ivory/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden"
+      >
+        <ul className="grid grid-cols-5">
+          {NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const active = item.exact
+              ? pathname === item.href
+              : pathname.startsWith(item.href);
+
+            return (
+              <li key={item.href}>
+                <Link
+                  href={item.href}
+                  onClick={() => setMoreOpen(false)}
+                  className={tabClass(active)}
+                  aria-current={active ? "page" : undefined}
                 >
-                  <Icon className="h-[18px] w-[18px]" />
-                </span>
-                <span className="max-w-full truncate">{t.app[item.labelKey]}</span>
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
-    </nav>
+                  <span className={iconClass(active)}>
+                    <Icon className="h-[18px] w-[18px]" />
+                    {item.href === "/app/chats" && unread ? (
+                      <span className="absolute -right-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-danger px-1 text-[9px] font-semibold text-[#ffffff]">
+                        {unread > 99 ? "99+" : unread}
+                      </span>
+                    ) : null}
+                  </span>
+                  <span className="max-w-full truncate">{t.app[item.labelKey]}</span>
+                </Link>
+              </li>
+            );
+          })}
+          <li>
+            <button
+              type="button"
+              className={tabClass(moreActive || moreOpen)}
+              aria-expanded={moreOpen}
+              onClick={() => setMoreOpen((value) => !value)}
+            >
+              <span className={iconClass(moreActive || moreOpen)}>
+                <LayoutGrid className="h-[18px] w-[18px]" />
+              </span>
+              <span className="max-w-full truncate">{t.app.more}</span>
+            </button>
+          </li>
+        </ul>
+      </nav>
+    </>
   );
 }

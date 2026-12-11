@@ -6,6 +6,7 @@ import { toast } from "react-toastify";
 import { useSession } from "next-auth/react";
 import { Avatar } from "@/components/avatar";
 import { FavouriteButton } from "@/components/favourite-button";
+import { MessageButton } from "@/components/message-button";
 import { Chips } from "@/components/form/chip-select";
 import { SectionCard } from "@/components/form/fields";
 import { Gallery } from "@/components/gallery";
@@ -375,8 +376,11 @@ export function ProfileView({
                   </Link>
                 ) : null}
               </div>
-            ) : favouriteKind && session?.user?.id !== profile.id ? (
-              <FavouriteButton kind={favouriteKind} targetId={profile.id} />
+            ) : session?.user?.id !== profile.id ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <MessageButton userId={profile.id} name={profile.username} />
+                {favouriteKind ? <FavouriteButton kind={favouriteKind} targetId={profile.id} /> : null}
+              </div>
             ) : null}
           </div>
 

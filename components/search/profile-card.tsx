@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { BuildingIcon, HeartIcon, MapPinIcon, SparklesIcon } from "@/components/icons";
+import { MessageButton } from "@/components/message-button";
 import type { SearchCard } from "@/lib/search-types";
 
 /** One search result. The whole card opens the profile; the heart saves it. */
@@ -43,6 +44,13 @@ export function ProfileCard({
             <div className="absolute -bottom-12 left-10 h-24 w-24 rounded-full bg-white/15 blur-xl" />
           </div>
         )}
+
+        {/* People can be messaged; company and campaign pages can't. */}
+        {card.kind === "kol" || card.kind === "staff" ? (
+          <div className="absolute right-14 top-3 z-10">
+            <MessageButton userId={card.id} name={card.title} variant="icon" />
+          </div>
+        ) : null}
 
         <button
           type="button"
