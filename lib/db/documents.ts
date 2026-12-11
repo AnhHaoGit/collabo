@@ -224,7 +224,7 @@ function personRef(user: PublicUser): PersonRef {
   return { id: user.id, username: user.username, avatarUrl: user.avatarUrl, role: user.role ?? "" };
 }
 
-async function peopleMap(ids: string[]): Promise<Map<string, PersonRef>> {
+export async function peopleMap(ids: string[]): Promise<Map<string, PersonRef>> {
   const unique = [...new Set(ids.filter(Boolean))];
   if (!unique.length) return new Map();
   const users = await findUsersByIds(unique);
@@ -589,6 +589,7 @@ export async function createDocument(
     updatedAt: now,
     updatedBy: viewer.id,
   });
+  if (campaignId) await logToCampaign(campaignId, viewer.id, `created ${kind === "sheet" ? "sheet" : "doc"} “${title}”`);
   return { ok: true, value: String(result.insertedId) };
 }
 
@@ -812,6 +813,16 @@ export async function saveDocument(
 /* Sharing                                                             */
 /* ------------------------------------------------------------------ */
 
+/** Writes to the campaign dashboard's activity log (see lib/db/workspace.ts). */
+async function logToCampaign(campaignId: string, actorId: string, line: string, area: "file" | "contract" = "file") {
+  try {
+    const db = await getDatabase();
+    await db.collection("campaign_log").insertOne({ campaignId, area, actorId, text: line.slice(0, 400), tab: area === "file" ? "files" : "contracts", at: new Date() });
+  } catch (error) {
+    console.error("[documents] could not write the campaign log", error);
+  }
+}
+
 export async function updateSharing(id: string, viewer: Viewer, input: { campaignId: unknown; campaignAccess: unknown }): Promise<DocResult<null>> {
   const document = await findDoc(id);
   if (!document) return fail("We couldn't find this file.", 404);
@@ -826,6 +837,10 @@ export async function updateSharing(id: string, viewer: Viewer, input: { campaig
     campaignAccess = input.campaignAccess === "view" ? "view" : "edit";
   }
   await (await collection()).updateOne({ _id: document._id }, { $set: { campaignId, campaignAccess, updatedAt: new Date() }, $inc: { rev: 1 } });
+  const noun = document.kind === "sheet" ? "sheet" : "doc";
+  if (campaignId && campaignId !== document.campaignId) await logToCampaign(campaignId, viewer.id, `posted ${noun} “${document.title}” (${campaignAccess === "edit" ? "everyone can edit" : "view only"})`);
+  else if (campaignId && campaignAccess !== document.campaignAccess) await logToCampaign(campaignId, viewer.id, `changed ${noun} “${document.title}” to ${campaignAccess === "edit" ? "everyone can edit" : "view only"}`);
+  if (document.campaignId && document.campaignId !== campaignId) await logToCampaign(document.campaignId, viewer.id, `took ${noun} “${document.title}” off the dashboard`);
   return { ok: true, value: null };
 }
 
@@ -1159,7 +1174,7 @@ export async function campaignDashboard(campaign: CampaignDocument, viewerId: st
       startDate: campaign.fields.timeline?.startDate ?? "",
       endDate: campaign.fields.timeline?.endDate ?? "",
     },
-    me: { role: me.role, origin: me.origin, canContract: pairs.length > 0 },
+    me: { id: viewerId, role: me.role, origin: me.origin, canContract: pairs.length > 0, lead: me.role === "lead" },
     members: campaign.members
       .map((member) => ({ person: people.get(member.userId), role: member.role, origin: member.origin }))
       .filter((item): item is { person: PersonRef; role: typeof me.role; origin: typeof me.origin } => Boolean(item.person)),

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { toast } from "react-toastify";
 import { Avatar } from "@/components/avatar";
 import {
@@ -50,7 +50,12 @@ function profileHref(person: PersonRef): string {
   return person.role === "kol" ? `/app/search/kol/${person.id}` : `/app/search/staff/${person.id}`;
 }
 
-export function CampaignMembers({ campaignId }: { campaignId: string }) {
+/** Outside the dashboard the page has its own shell; inside, it is just the content. */
+function Frame({ embedded, children }: { embedded?: boolean; children: ReactNode }) {
+  return embedded ? <div className="min-w-0">{children}</div> : <PageShell>{children}</PageShell>;
+}
+
+export function CampaignMembers({ campaignId, embedded = false, onChanged }: { campaignId: string; embedded?: boolean; onChanged?: () => void }) {
   const { t } = usePreferences();
   const [data, setData] = useState<Snapshot | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -141,6 +146,7 @@ export function CampaignMembers({ campaignId }: { campaignId: string }) {
       return false;
     }
     setData((await response.json()) as Snapshot);
+    onChanged?.();
     return true;
   }
 
@@ -189,23 +195,24 @@ export function CampaignMembers({ campaignId }: { campaignId: string }) {
     setDecline(null);
     setReason("");
     await Promise.all([loadApplications(), load()]);
+    if (approve) onChanged?.();
   }
 
   if (loading) {
     return (
-      <PageShell>
+      <Frame embedded={embedded}>
         <div className="h-24 animate-pulse rounded-panel bg-white/50" />
         <div className="mt-5 h-96 animate-pulse rounded-panel bg-white/50" />
-      </PageShell>
+      </Frame>
     );
   }
 
   if (!data) {
     return (
-      <PageShell>
+      <Frame embedded={embedded}>
         <p role="alert" className="alert alert-error">{error ?? t.toast.loadFailed}</p>
         <Link href={`/app/campaigns/${campaignId}`} className="btn btn-secondary mt-4">Back to campaign</Link>
-      </PageShell>
+      </Frame>
     );
   }
 
@@ -222,7 +229,9 @@ export function CampaignMembers({ campaignId }: { campaignId: string }) {
   ];
 
   return (
-    <PageShell>
+    <Frame embedded={embedded}>
+      {embedded ? null : (
+        <>
       <Link href={`/app/campaigns/${campaignId}`} className="inline-flex items-center gap-1.5 text-[12.5px] text-ink-soft transition-colors hover:text-sage-dark">
         <ArrowLeftIcon className="h-3.5 w-3.5" />
         Back to campaign
@@ -238,6 +247,8 @@ export function CampaignMembers({ campaignId }: { campaignId: string }) {
         </div>
         <StatusBadge status={data.campaign.status} />
       </header>
+        </>
+      )}
 
       <Tabs items={tabs} active={tab} onChange={setTab} />
 
@@ -480,6 +491,6 @@ export function CampaignMembers({ campaignId }: { campaignId: string }) {
           </>
         }
       />
-    </PageShell>
+    </Frame>
   );
 }

@@ -38,6 +38,10 @@ export type EventDocument = ReminderState & {
   notes: string;
   color: EventColor;
   source: ItemSource;
+  /** Shown on a campaign dashboard. */
+  campaignId?: string | null;
+  /** Made on the dashboard, so it is not in the creator's own planner. */
+  campaignOnly?: boolean;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -52,6 +56,13 @@ export type TodoDocument = ReminderState & {
   done: boolean;
   doneAt: Date | null;
   source: ItemSource;
+  /** Shown on a campaign dashboard. */
+  campaignId?: string | null;
+  /** Made on the dashboard, so it is not in the creator's own planner. */
+  campaignOnly?: boolean;
+  /** Campaign to-dos: who should do it and who ticked it. */
+  assigneeId?: string | null;
+  doneBy?: string | null;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -64,6 +75,10 @@ export type NoteDocument = {
   color: NoteColor;
   pinned: boolean;
   source: ItemSource;
+  /** Shown on a campaign dashboard. */
+  campaignId?: string | null;
+  /** Made on the dashboard, so it is not in the creator's own planner. */
+  campaignOnly?: boolean;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -107,6 +122,12 @@ async function notes(): Promise<Collection<NoteDocument>> {
   await ensureIndexes();
   return (await getDatabase()).collection<NoteDocument>(NOTES);
 }
+
+/** For the campaign dashboard, which shares these collections. */
+export const plannerCollections = { events, todos, notes };
+
+/** Personal planner lists leave out items made only for a campaign. */
+const PERSONAL = { campaignOnly: { $ne: true } } as const;
 
 function objectId(id: string): ObjectId | null {
   return ObjectId.isValid(id) ? new ObjectId(id) : null;
@@ -270,6 +291,7 @@ export function eventView(doc: EventDocument): CalendarEvent {
     color: doc.color,
     reminder: doc.reminder,
     source: doc.source ?? null,
+    campaignId: doc.campaignId ?? null,
     createdAt: doc.createdAt.toISOString(),
     updatedAt: doc.updatedAt.toISOString(),
   };
@@ -286,6 +308,7 @@ export function todoView(doc: TodoDocument): TodoItem {
     doneAt: doc.doneAt ? doc.doneAt.toISOString() : null,
     reminder: doc.reminder,
     source: doc.source ?? null,
+    campaignId: doc.campaignId ?? null,
     createdAt: doc.createdAt.toISOString(),
     updatedAt: doc.updatedAt.toISOString(),
   };
@@ -299,6 +322,7 @@ export function noteView(doc: NoteDocument): NoteItem {
     color: doc.color,
     pinned: doc.pinned,
     source: doc.source ?? null,
+    campaignId: doc.campaignId ?? null,
     createdAt: doc.createdAt.toISOString(),
     updatedAt: doc.updatedAt.toISOString(),
   };
@@ -309,7 +333,7 @@ export function noteView(doc: NoteDocument): NoteItem {
 /* ------------------------------------------------------------------ */
 
 export async function listEvents(userId: string, from: Date | null, to: Date | null): Promise<CalendarEvent[]> {
-  const filter: Filter<EventDocument> = { userId };
+  const filter: Filter<EventDocument> = { userId, ...PERSONAL };
   if (from && to) {
     filter.start = { $lt: to };
     filter.end = { $gte: from };
@@ -320,7 +344,7 @@ export async function listEvents(userId: string, from: Date | null, to: Date | n
 
 export async function upcomingEvents(userId: string, limit = 6): Promise<CalendarEvent[]> {
   const docs = await (await events())
-    .find({ userId, end: { $gte: new Date() } })
+    .find({ userId, end: { $gte: new Date() }, ...PERSONAL })
     .sort({ start: 1 })
     .limit(limit)
     .toArray();
@@ -361,7 +385,7 @@ export async function deleteEvent(userId: string, id: string): Promise<boolean> 
 /* ------------------------------------------------------------------ */
 
 export async function listTodos(userId: string): Promise<TodoItem[]> {
-  const docs = await (await todos()).find({ userId }).sort({ createdAt: -1 }).limit(2000).toArray();
+  const docs = await (await todos()).find({ userId, ...PERSONAL }).sort({ createdAt: -1 }).limit(2000).toArray();
   return docs.map(todoView);
 }
 
@@ -395,7 +419,7 @@ export async function deleteTodo(userId: string, id: string): Promise<boolean> {
 }
 
 export async function clearCompletedTodos(userId: string): Promise<number> {
-  const result = await (await todos()).deleteMany({ userId, done: true });
+  const result = await (await todos()).deleteMany({ userId, done: true, ...PERSONAL });
   return result.deletedCount;
 }
 
@@ -404,7 +428,7 @@ export async function clearCompletedTodos(userId: string): Promise<number> {
 /* ------------------------------------------------------------------ */
 
 export async function listNotes(userId: string): Promise<NoteItem[]> {
-  const docs = await (await notes()).find({ userId }).sort({ pinned: -1, updatedAt: -1 }).limit(2000).toArray();
+  const docs = await (await notes()).find({ userId, ...PERSONAL }).sort({ pinned: -1, updatedAt: -1 }).limit(2000).toArray();
   return docs.map(noteView);
 }
 

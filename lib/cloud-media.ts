@@ -68,6 +68,8 @@ const REFERENCES: Record<string, string[]> = {
   campaigns: ["brandSnapshot.logoUrl", "fields.overview.coverUrl", "fields.products.items.media.url", "fields.resources.files.url"],
   conversations: ["avatarUrl"],
   messages: ["attachments.url"],
+  campaign_assets: ["url", "extras.url"],
+  campaign_deliverables: ["attachments.url"],
 };
 
 async function stillUsed(url: string) {

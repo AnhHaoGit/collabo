@@ -97,6 +97,8 @@ export type CalendarEvent = {
   color: EventColor;
   reminder: Reminder;
   source: ItemSource;
+  /** Posted to this campaign's dashboard. */
+  campaignId?: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -111,6 +113,8 @@ export type TodoItem = {
   doneAt: string | null;
   reminder: Reminder;
   source: ItemSource;
+  /** Posted to this campaign's dashboard. */
+  campaignId?: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -122,6 +126,8 @@ export type NoteItem = {
   color: NoteColor;
   pinned: boolean;
   source: ItemSource;
+  /** Posted to this campaign's dashboard. */
+  campaignId?: string | null;
   createdAt: string;
   updatedAt: string;
 };

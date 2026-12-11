@@ -1,39 +1,74 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
-import { toast } from "react-toastify";
-import { ArrowLeft, CalendarRange, FilePlus2, FileSignature, LayoutDashboard, Lock, PenLine, Sheet, Users } from "lucide-react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import {
+  Activity,
+  ArrowLeft,
+  BarChart3,
+  CalendarDays,
+  CalendarRange,
+  CheckSquare,
+  Clapperboard,
+  FileSignature,
+  FolderOpen,
+  Images,
+  Info,
+  LayoutDashboard,
+  Lock,
+  StickyNote,
+  Users,
+} from "lucide-react";
 import { Avatar } from "@/components/avatar";
 import { BrandLogo, StatusBadge } from "@/components/campaigns/controls";
+import { CampaignDetail } from "@/components/campaigns/campaign-detail";
+import { CampaignMembers } from "@/components/campaigns/campaign-members";
 import { api, errorText } from "@/components/planner/shared";
-import { FileCard, createFile } from "@/components/files/files-hub";
-import { NewContractModal } from "@/components/files/new-contract";
-import { ContractPill, KindIcon, timeAgo } from "@/components/files/shared";
 import { PageShell } from "@/components/ui";
-import { CAMPAIGN_ROLE_META, ORIGIN_LABEL, formatDate, type CampaignRole, type CampaignStatus, type CompanyRef, type MemberOrigin, type PersonRef } from "@/lib/campaign-types";
-import { PAIR_META, type DocumentSummary } from "@/lib/doc-types";
+import type { DashboardData } from "@/components/campaigns/workspace/shared";
+import { OverviewTab } from "@/components/campaigns/workspace/overview-tab";
+import { NotesTab } from "@/components/campaigns/workspace/notes-tab";
+import { TodosTab } from "@/components/campaigns/workspace/todos-tab";
+import { CalendarTab } from "@/components/campaigns/workspace/calendar-tab";
+import { FilesTab } from "@/components/campaigns/workspace/files-tab";
+import { MediaTab } from "@/components/campaigns/workspace/media-tab";
+import { DeliverablesTab } from "@/components/campaigns/workspace/deliverables-tab";
+import { ContractsTab } from "@/components/campaigns/workspace/contracts-tab";
+import { ChartsTab } from "@/components/campaigns/workspace/charts-tab";
+import { ActivityTab } from "@/components/campaigns/workspace/activity-tab";
+import { formatDate } from "@/lib/campaign-types";
+import { WORKSPACE_TABS, type WorkspaceTab } from "@/lib/workspace-types";
 
-type Dashboard = {
-  campaign: { id: string; name: string; status: CampaignStatus; brand: CompanyRef; agency: CompanyRef | null; startDate: string; endDate: string };
-  me: { role: CampaignRole; origin: MemberOrigin; canContract: boolean };
-  members: { person: PersonRef; role: CampaignRole; origin: MemberOrigin }[];
-  contracts: DocumentSummary[];
-  documents: DocumentSummary[];
-  stats: { signed: number; waiting: number; drafts: number; mine: number };
+const TAB_META: Record<WorkspaceTab, { label: string; icon: ReactNode }> = {
+  overview: { label: "Overview", icon: <LayoutDashboard className="h-4 w-4" /> },
+  info: { label: "Campaign info", icon: <Info className="h-4 w-4" /> },
+  members: { label: "Team & access", icon: <Users className="h-4 w-4" /> },
+  deliverables: { label: "Creator content", icon: <Clapperboard className="h-4 w-4" /> },
+  todos: { label: "To-dos", icon: <CheckSquare className="h-4 w-4" /> },
+  calendar: { label: "Calendar", icon: <CalendarDays className="h-4 w-4" /> },
+  notes: { label: "Notes", icon: <StickyNote className="h-4 w-4" /> },
+  files: { label: "Files", icon: <FolderOpen className="h-4 w-4" /> },
+  media: { label: "Media & payments", icon: <Images className="h-4 w-4" /> },
+  contracts: { label: "Contracts", icon: <FileSignature className="h-4 w-4" /> },
+  charts: { label: "Charts", icon: <BarChart3 className="h-4 w-4" /> },
+  activity: { label: "Activity log", icon: <Activity className="h-4 w-4" /> },
 };
 
+function tabFromUrl(): WorkspaceTab {
+  if (typeof window === "undefined") return "overview";
+  const value = new URLSearchParams(window.location.search).get("tab");
+  return (WORKSPACE_TABS as readonly string[]).includes(value ?? "") ? (value as WorkspaceTab) : "overview";
+}
+
+/** Campaign dashboard: everything one campaign works on. Only its members can open it. */
 export function CampaignDashboard({ campaignId }: { campaignId: string }) {
-  const router = useRouter();
-  const [data, setData] = useState<Dashboard | null>(null);
+  const [data, setData] = useState<DashboardData | null>(null);
   const [error, setError] = useState("");
-  const [contractOpen, setContractOpen] = useState(false);
-  const [creating, setCreating] = useState<"doc" | "sheet" | null>(null);
+  const [tab, setTab] = useState<WorkspaceTab>("overview");
 
   const load = useCallback(async () => {
     try {
-      setData(await api<Dashboard>(`/api/campaigns/${campaignId}/dashboard`));
+      setData(await api<DashboardData>(`/api/campaigns/${campaignId}/dashboard`));
     } catch (err) {
       setError(errorText(err, "Could not open the dashboard."));
     }
@@ -41,22 +76,30 @@ export function CampaignDashboard({ campaignId }: { campaignId: string }) {
 
   useEffect(() => {
     async function run() {
+      setTab(tabFromUrl());
       await load();
     }
     void run();
+    const onPop = () => setTab(tabFromUrl());
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
   }, [load]);
 
-  async function create(kind: "doc" | "sheet") {
-    setCreating(kind);
-    try {
-      const result = await createFile(kind, kind === "doc" ? "brief" : "content-plan", { campaignId });
-      toast.success(kind === "doc" ? "Doc created and posted here." : "Sheet created and posted here.");
-      router.push(`/app/files/${result.id}`);
-    } catch (err) {
-      toast.error(errorText(err));
-      setCreating(null);
-    }
-  }
+  useEffect(() => {
+    const selected = document.querySelector<HTMLElement>('.workspace-tabs [aria-selected="true"]');
+    selected?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [tab, data]);
+
+  const go = useCallback((next: string) => {
+    if (!(WORKSPACE_TABS as readonly string[]).includes(next)) return;
+    setTab(next as WorkspaceTab);
+    const url = new URL(window.location.href);
+    if (next === "overview") url.searchParams.delete("tab");
+    else url.searchParams.set("tab", next);
+    window.history.pushState(null, "", url);
+    const nav = document.querySelector<HTMLElement>(".workspace-tabs");
+    if (nav && nav.getBoundingClientRect().top < 0) nav.scrollIntoView({ block: "start" });
+  }, []);
 
   if (error) {
     return (
@@ -75,144 +118,79 @@ export function CampaignDashboard({ campaignId }: { campaignId: string }) {
   if (!data) {
     return (
       <PageShell>
-        <div className="h-32 animate-pulse rounded-panel bg-white/50" />
+        <div className="h-28 animate-pulse rounded-panel bg-white/50" />
+        <div className="mt-4 h-12 animate-pulse rounded-full bg-white/50" />
         <div className="mt-5 grid gap-4 sm:grid-cols-4">{Array.from({ length: 4 }, (_, i) => <div key={i} className="h-24 animate-pulse rounded-card bg-white/50" />)}</div>
       </PageShell>
     );
   }
 
-  const { campaign, stats } = data;
-  const tiles = [
-    { label: "Signed contracts", value: stats.signed, icon: <FileSignature className="h-4 w-4" />, tone: "ok" },
-    { label: "Waiting for signatures", value: stats.waiting, icon: <PenLine className="h-4 w-4" />, tone: "warn" },
-    { label: "Need your signature", value: stats.mine, icon: <PenLine className="h-4 w-4" />, tone: stats.mine ? "danger" : "muted" },
-    { label: "Shared docs & sheets", value: data.documents.length, icon: <FilePlus2 className="h-4 w-4" />, tone: "info" },
-  ];
+  const { campaign } = data;
+  const tabs = WORKSPACE_TABS.filter((item) => item !== "members" || data.me.lead);
+  const active = tabs.includes(tab) ? tab : "overview";
+  const props = { campaignId, data, refresh: load, go };
 
   return (
     <PageShell>
-      <Link href={`/app/campaigns/${campaign.id}`} className="inline-flex items-center gap-1.5 text-[12.5px] text-ink-soft transition-colors hover:text-sage-dark">
-        <ArrowLeft className="h-3.5 w-3.5" /> Back to campaign
+      <Link href="/app/campaigns" className="inline-flex items-center gap-1.5 text-[12.5px] text-ink-soft transition-colors hover:text-sage-dark">
+        <ArrowLeft className="h-3.5 w-3.5" /> All campaigns
       </Link>
 
-      <header className="mt-5 flex items-start gap-4">
+      <header className="mt-4 flex flex-wrap items-start gap-4">
         <BrandLogo brand={campaign.brand} size="md" />
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 basis-[14rem]">
           <p className="eyebrow flex items-center gap-1.5"><LayoutDashboard className="h-3.5 w-3.5" /> Campaign dashboard</p>
-          <h1 className="mt-1 break-words text-[1.6rem] font-light leading-tight tracking-[-0.03em] text-ink sm:text-[2rem]">{campaign.name}</h1>
-          <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-ink-soft">
+          <h1 className="mt-1 break-words text-[1.5rem] font-light leading-tight tracking-[-0.03em] text-ink sm:text-[1.9rem]">{campaign.name}</h1>
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[12.5px] text-ink-soft">
             <span>{campaign.brand.name}</span>
             {campaign.agency ? <span>· with {campaign.agency.name}</span> : null}
             {campaign.startDate ? (
               <span className="inline-flex items-center gap-1"><CalendarRange className="h-3.5 w-3.5" /> {formatDate(campaign.startDate)} – {formatDate(campaign.endDate)}</span>
             ) : null}
-          </p>
-          <div className="mt-2.5"><StatusBadge status={campaign.status} /></div>
+            <StatusBadge status={campaign.status} />
+          </div>
         </div>
+        <button
+          type="button"
+          className="flex shrink-0 items-center gap-2 rounded-full border border-line bg-white/70 py-1 pl-1 pr-3 transition-colors hover:border-moss"
+          onClick={() => go(data.me.lead ? "members" : "overview")}
+          title="People in this campaign"
+        >
+          <span className="flex -space-x-2">
+            {data.members.slice(0, 5).map((member) => (
+              <Avatar key={member.person.id} src={member.person.avatarUrl} name={member.person.username} size="sm" className="!h-7 !w-7 !text-[10px] ring-2 ring-white" />
+            ))}
+          </span>
+          <span className="text-[12px] font-medium text-ink-soft">{data.members.length} people</span>
+        </button>
       </header>
 
-      <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {tiles.map((tile) => (
-          <div key={tile.label} className="card p-4">
-            <span className="tone-pill !p-1.5" data-tone={tile.tone}>{tile.icon}</span>
-            <p className="mt-3 text-[1.6rem] font-semibold leading-none text-ink">{tile.value}</p>
-            <p className="mt-1 text-[12px] text-ink-soft">{tile.label}</p>
-          </div>
-        ))}
-      </div>
-
-      <div className="mt-6 grid gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="min-w-0 space-y-5">
-          <section className="card p-5 sm:p-6">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h2 className="section-title">Contracts</h2>
-                <p className="mt-1 flex items-center gap-1.5 text-[12px] text-ink-soft"><Lock className="h-3 w-3" /> You only see contracts your side is part of.</p>
-              </div>
-              {data.me.canContract ? (
-                <button type="button" className="btn btn-primary btn-sm" onClick={() => setContractOpen(true)}>
-                  <FileSignature className="h-3.5 w-3.5" /> New contract
-                </button>
-              ) : null}
-            </div>
-            {data.contracts.length ? (
-              <ul className="mt-4 grid gap-2">
-                {data.contracts.map((file) => (
-                  <li key={file.id}>
-                    <Link href={`/app/files/${file.id}`} className="flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-white/70 px-4 py-3 transition-colors hover:border-moss">
-                      <KindIcon kind="contract" size="sm" />
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[13.5px] font-semibold text-ink">{file.title}</span>
-                        <span className="block truncate text-[11.5px] text-ink-faint">{file.pairType ? PAIR_META[file.pairType].label : "Contract"} · edited {timeAgo(file.updatedAt)}</span>
-                      </span>
-                      {file.needsMySignature ? <span className="tone-pill" data-tone="danger">Your signature</span> : null}
-                      {file.contractStatus ? <ContractPill status={file.contractStatus} /> : null}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="mt-4 rounded-2xl border border-dashed border-line bg-cream/50 px-4 py-6 text-center text-[13px] text-ink-soft">
-                {data.me.canContract ? "No contracts yet. Draft one with a creator, the agency or the brand team." : "No contracts for your side yet."}
-              </p>
-            )}
-          </section>
-
-          <section className="card p-5 sm:p-6">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h2 className="section-title">Docs &amp; sheets</h2>
-                <p className="mt-1 text-[12px] text-ink-soft">Posted here for everyone in the campaign.</p>
-              </div>
-              <div className="flex gap-2">
-                <button type="button" className="btn btn-secondary btn-sm" disabled={Boolean(creating)} onClick={() => create("doc")}>
-                  <FilePlus2 className="h-3.5 w-3.5" /> {creating === "doc" ? "Creating…" : "Brief"}
-                </button>
-                <button type="button" className="btn btn-secondary btn-sm" disabled={Boolean(creating)} onClick={() => create("sheet")}>
-                  <Sheet className="h-3.5 w-3.5" /> {creating === "sheet" ? "Creating…" : "Schedule"}
-                </button>
-              </div>
-            </div>
-            {data.documents.length ? (
-              <div className="mt-4 grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
-                {data.documents.map((file) => <FileCard key={file.id} file={file} />)}
-              </div>
-            ) : (
-              <p className="mt-4 rounded-2xl border border-dashed border-line bg-cream/50 px-4 py-6 text-center text-[13px] text-ink-soft">
-                Nothing posted yet. Create a brief or a schedule, or use <span className="font-semibold">Share → Post to a campaign</span> on any file.
-              </p>
-            )}
-          </section>
+      <nav className="workspace-tabs" aria-label="Dashboard sections">
+        <div role="tablist" className="flex gap-1 overflow-x-auto">
+          {tabs.map((item) => (
+            <button key={item} type="button" role="tab" aria-selected={item === active} className="workspace-tab" onClick={() => go(item)}>
+              {TAB_META[item].icon}
+              <span>{TAB_META[item].label}</span>
+              {item === "contracts" && data.stats.mine ? <span className="workspace-dot" aria-label={`${data.stats.mine} to sign`} /> : null}
+            </button>
+          ))}
         </div>
+      </nav>
 
-        <aside className="space-y-5">
-          <section className="card p-5">
-            <h2 className="section-title flex items-center gap-2"><Users className="h-4 w-4" /> Team · {data.members.length}</h2>
-            <ul className="mt-4 grid gap-2.5">
-              {data.members.map((member) => (
-                <li key={member.person.id} className="flex items-center gap-3">
-                  <Avatar src={member.person.avatarUrl} name={member.person.username} size="sm" />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[13px] font-medium text-ink">{member.person.username}</span>
-                    <span className="block truncate text-[11.5px] text-ink-faint">{ORIGIN_LABEL[member.origin]} · {CAMPAIGN_ROLE_META[member.role].label}</span>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </section>
-          <section className="card-soft p-5 text-[12.5px] leading-relaxed text-ink-soft">
-            <p className="font-semibold text-ink">How contracts work</p>
-            <ol className="mt-2 list-decimal space-y-1 pl-4">
-              <li>One side drafts. Both sides edit the terms together.</li>
-              <li>Each side picks one signer. KOL / KOC sign for themselves.</li>
-              <li>Send for signatures — signers get a chat message, an email and daily reminders.</li>
-              <li>Once both sign, it locks and stays here for the two sides.</li>
-            </ol>
-          </section>
-        </aside>
+      <div className="mt-5 min-w-0" role="tabpanel">
+        {active === "overview" ? <OverviewTab {...props} /> : null}
+        {active === "info" ? <CampaignDetail campaignId={campaignId} embedded /> : null}
+        {active === "members" ? <CampaignMembers campaignId={campaignId} embedded onChanged={load} /> : null}
+        {active === "deliverables" ? <DeliverablesTab {...props} /> : null}
+        {active === "todos" ? <TodosTab {...props} /> : null}
+        {active === "calendar" ? <CalendarTab {...props} /> : null}
+        {active === "notes" ? <NotesTab {...props} /> : null}
+        {active === "files" ? <FilesTab {...props} /> : null}
+        {active === "media" ? <MediaTab {...props} /> : null}
+        {active === "contracts" ? <ContractsTab {...props} /> : null}
+        {active === "charts" ? <ChartsTab {...props} /> : null}
+        {active === "activity" ? <ActivityTab {...props} /> : null}
       </div>
-
-      {contractOpen ? <NewContractModal open={contractOpen} onClose={() => setContractOpen(false)} campaignId={campaign.id} /> : null}
     </PageShell>
   );
 }

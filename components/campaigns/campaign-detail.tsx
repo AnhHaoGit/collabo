@@ -78,14 +78,22 @@ function List({ items, empty }: { items: string[]; empty: string }) {
   return items.length ? <Chips items={items} /> : <MetaEmpty>{empty}</MetaEmpty>;
 }
 
+/** Outside the dashboard the page has its own shell; inside, it is just the content. */
+function Frame({ embedded, children }: { embedded?: boolean; children: ReactNode }) {
+  return embedded ? <div className="min-w-0">{children}</div> : <PageShell>{children}</PageShell>;
+}
+
 export function CampaignDetail({
   campaignId,
   backHref = "/app/campaigns",
   backLabel = "All campaigns",
+  embedded = false,
 }: {
   campaignId: string;
   backHref?: string;
   backLabel?: string;
+  /** Shown inside the campaign dashboard: no page shell or back link. */
+  embedded?: boolean;
 }) {
   const router = useRouter();
   const { t } = usePreferences();
@@ -123,19 +131,19 @@ export function CampaignDetail({
 
   if (loading) {
     return (
-      <PageShell>
+      <Frame embedded={embedded}>
         <div className="h-72 animate-pulse rounded-panel bg-white/50" />
         <div className="mt-5 h-96 animate-pulse rounded-panel bg-white/50" />
-      </PageShell>
+      </Frame>
     );
   }
 
   if (!detail) {
     return (
-      <PageShell>
+      <Frame embedded={embedded}>
         <p role="alert" className="alert alert-error">{error ?? t.toast.loadFailed}</p>
         <Link href={backHref} className="btn btn-secondary mt-4">{backLabel}</Link>
-      </PageShell>
+      </Frame>
     );
   }
 
@@ -237,11 +245,13 @@ export function CampaignDetail({
   const activeTab = tabs.some((item) => item.id === tab) ? tab : "overview";
 
   return (
-    <PageShell>
-      <Link href={backHref} className="inline-flex items-center gap-1.5 text-[12.5px] text-ink-soft transition-colors hover:text-sage-dark">
-        <ArrowLeftIcon className="h-3.5 w-3.5" />
-        {backLabel}
-      </Link>
+    <Frame embedded={embedded}>
+      {embedded ? null : (
+        <Link href={backHref} className="inline-flex items-center gap-1.5 text-[12.5px] text-ink-soft transition-colors hover:text-sage-dark">
+          <ArrowLeftIcon className="h-3.5 w-3.5" />
+          {backLabel}
+        </Link>
+      )}
 
       <section className="accent-campaign @container mt-4 overflow-hidden rounded-panel border border-line bg-white shadow-soft">
         <div className="accent-gradient relative h-36 w-full sm:h-52">
@@ -312,7 +322,7 @@ export function CampaignDetail({
                   {busy === "duplicate" ? "Copying…" : "Duplicate"}
                 </button>
               ) : null}
-              {isMember && campaign.status !== "draft" ? (
+              {isMember && campaign.status !== "draft" && !embedded ? (
                 <Link href={`/app/campaigns/${campaign.id}/dashboard`} className="btn btn-secondary btn-sm">
                   <LayoutDashboard className="h-3.5 w-3.5" /> Dashboard
                 </Link>
@@ -710,7 +720,7 @@ export function CampaignDetail({
           </>
         }
       />
-    </PageShell>
+    </Frame>
   );
 }
 
