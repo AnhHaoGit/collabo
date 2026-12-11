@@ -5,6 +5,7 @@ import { useSession } from "next-auth/react";
 import { useEffect } from "react";
 import { LiveProvider } from "@/components/live/live-provider";
 import { MobileBottomNav, MobileTopBar } from "@/components/mobile-nav";
+import { useNavCollapsed, useViewportVars } from "@/components/nav-state";
 import { usePreferences } from "@/components/preferences";
 import { Sidebar } from "@/components/sidebar";
 
@@ -24,6 +25,8 @@ function BootScreen() {
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { data: session, status } = useSession();
   const router = useRouter();
+  const [navCollapsed] = useNavCollapsed();
+  useViewportVars();
   const needsUsername = Boolean(session?.user?.needsUsername);
   const needsRole = Boolean(session?.user?.needsRole);
 
@@ -43,10 +46,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <LiveProvider>
-      <div className="min-h-dvh">
+      <div
+        className="app-frame min-h-dvh"
+        data-nav-collapsed={navCollapsed ? "true" : undefined}
+      >
         <Sidebar />
         <MobileTopBar />
-        <main className="min-h-dvh pb-24 lg:pb-0 lg:pl-[296px]">{children}</main>
+        <main className="app-main min-h-dvh">{children}</main>
         <MobileBottomNav />
       </div>
     </LiveProvider>

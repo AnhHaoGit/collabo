@@ -57,6 +57,19 @@ export function Thread({
   const restore = useRef<{ height: number; top: number } | null>(null);
   const stickBottom = useRef(true);
   const flashId = useRef<string | null>(null);
+  const atBottomRef = useRef(true);
+
+  /* The keyboard opening (or the window resizing) shrinks the list: stay on
+     the newest message instead of letting it slide under the composer. */
+  useEffect(() => {
+    const element = scroller.current;
+    if (!element || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      if (atBottomRef.current) element.scrollTop = element.scrollHeight;
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [conversationId]);
 
   const people = useMemo(() => new Map((detail?.members ?? []).map((member) => [member.id, member as ChatPerson])), [detail]);
   const isGroup = detail?.type === "group";
@@ -237,6 +250,7 @@ export function Thread({
     const element = scroller.current;
     if (!element) return;
     const bottom = element.scrollHeight - element.scrollTop - element.clientHeight < 80;
+    atBottomRef.current = bottom;
     if (bottom !== atBottom) setAtBottom(bottom);
     if (bottom && newBelow) setNewBelow(0);
     if (element.scrollTop < 120) void loadOlder();

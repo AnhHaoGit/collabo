@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
 import { PreferencesProvider } from "@/components/preferences";
@@ -55,6 +55,14 @@ export const metadata: Metadata = {
   },
   description:
     "Collabo speeds up the collaboration workflow between KOLs, brands and booking agencies.",
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  // Android: the keyboard shrinks the layout so fixed bars sit above it.
+  interactiveWidget: "resizes-content",
 };
 
 // Reads the saved theme before paint so dark mode never flashes white.

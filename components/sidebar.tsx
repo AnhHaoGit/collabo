@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { signOut, useSession } from "next-auth/react";
 import { Fragment, useState } from "react";
-import { CalendarDays, ListTodo, StickyNote } from "lucide-react";
+import { CalendarDays, ChevronsLeft, ChevronsRight, ListTodo, StickyNote } from "lucide-react";
 import { Avatar } from "@/components/avatar";
 import { Brand } from "@/components/brand";
 import {
@@ -20,6 +20,7 @@ import {
 import { usePreferences } from "@/components/preferences";
 import { SettingsMenu } from "@/components/settings-menu";
 import { useLive } from "@/components/live/live-provider";
+import { useNavCollapsed } from "@/components/nav-state";
 import {
   SEARCH_KINDS,
   SEARCH_KIND_META,
@@ -46,6 +47,7 @@ export function Sidebar() {
   const { t } = usePreferences();
   const { unread } = useLive();
   const [signingOut, setSigningOut] = useState(false);
+  const [collapsed, setCollapsed] = useNavCollapsed();
 
   const user = session?.user;
   const role = user?.role ? ROLE_META[user.role] : null;
@@ -61,10 +63,26 @@ export function Sidebar() {
   }
 
   return (
-    <aside className="fixed inset-y-6 left-6 z-40 hidden w-[248px] flex-col rounded-[28px] border border-line/90 bg-white/85 px-4 py-6 shadow-soft backdrop-blur-xl lg:flex">
-      <div className="flex items-center justify-center lg:justify-start lg:px-1.5">
+    <aside
+      data-collapsed={collapsed ? "true" : undefined}
+      className={`app-sidebar fixed inset-y-6 left-6 z-40 hidden flex-col rounded-[28px] border border-line/90 bg-white/85 py-6 shadow-soft backdrop-blur-xl transition-[width,padding] duration-200 lg:flex ${
+        collapsed ? "w-[76px] px-3" : "w-[248px] px-4"
+      }`}
+    >
+      <div className={`flex items-center ${collapsed ? "justify-center" : "justify-start px-1.5"}`}>
         <Brand compact href="/app" />
       </div>
+
+      <button
+        type="button"
+        className="absolute -right-3 top-8 grid h-6 w-6 place-items-center rounded-full border border-line bg-white text-ink-faint shadow-soft transition-colors hover:text-sage-dark"
+        onClick={() => setCollapsed(!collapsed)}
+        aria-label={collapsed ? "Expand navigation" : "Collapse navigation"}
+        aria-expanded={!collapsed}
+        title={collapsed ? "Expand navigation" : "Collapse navigation"}
+      >
+        {collapsed ? <ChevronsRight className="h-3.5 w-3.5" /> : <ChevronsLeft className="h-3.5 w-3.5" />}
+      </button>
 
       <nav aria-label="Main" className="chat-scroll -mx-1 mt-6 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-1 lg:mt-7">
         {NAV_ITEMS.filter((item) => item.href !== "/app/campaigns" || user?.role === "brand").map((item) => {
@@ -85,16 +103,16 @@ export function Sidebar() {
                 <span className="nav-icon">
                   <Icon className="h-[18px] w-[18px]" />
                 </span>
-                <span className="truncate">{label}</span>
+                <span className="nav-label truncate">{label}</span>
                 {item.href === "/app/chats" && unread ? (
-                  <span className="ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-danger px-1.5 text-[10.5px] font-semibold text-[#ffffff]" aria-label={`${unread} unread`}>
+                  <span className="nav-badge ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-danger px-1.5 text-[10.5px] font-semibold text-[#ffffff]" aria-label={`${unread} unread`}>
                     {unread > 99 ? "99+" : unread}
                   </span>
                 ) : null}
               </Link>
 
               {/* The four search sections open under Search on wide screens. */}
-              {item.href === "/app/search" && active ? (
+              {item.href === "/app/search" && active && !collapsed ? (
                 <div className="flex flex-col gap-0.5 pl-[3.1rem]">
                   {SEARCH_KINDS.map((kind) => {
                     const current = pathname === `/app/search/${kind}`;
@@ -122,10 +140,10 @@ export function Sidebar() {
       </nav>
 
       <div className="mt-4 border-t border-line/80 pt-4">
-        <div className="flex flex-col items-center gap-2.5 lg:flex-row lg:items-center lg:gap-3">
+        <div className={`flex items-center ${collapsed ? "flex-col gap-2.5" : "flex-row gap-3"}`}>
           <Link
             href="/app/profile"
-            className="flex items-center gap-2.5 rounded-full transition-opacity hover:opacity-80 lg:flex-1 lg:gap-3"
+            className={`flex items-center rounded-full transition-opacity hover:opacity-80 ${collapsed ? "" : "flex-1 gap-3"}`}
             title={t.app.profile}
           >
             <Avatar
@@ -133,7 +151,7 @@ export function Sidebar() {
               name={user?.username ?? "Collabo member"}
               size="sm"
             />
-            <div className="hidden min-w-0 flex-1 text-left lg:block">
+            <div className={`min-w-0 flex-1 text-left ${collapsed ? "hidden" : ""}`}>
               <p className="truncate text-[13px] font-medium text-ink">
                 {user?.username ?? t.app.member}
               </p>

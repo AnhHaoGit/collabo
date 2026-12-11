@@ -106,7 +106,7 @@ export function ChatApp() {
   const unreadChats = items.filter((item) => item.unread > 0).length;
 
   return (
-    <div className="h-[calc(100dvh-57px-76px-env(safe-area-inset-bottom))] p-0 sm:p-3 lg:h-dvh lg:p-6">
+    <div className="chat-frame p-0 sm:p-3 lg:h-dvh lg:p-6" data-thread-open={activeId ? "true" : undefined}>
       <div className="card flex h-full min-h-0 overflow-hidden rounded-none p-0 sm:rounded-[var(--radius-card)]">
         {/* Conversation list */}
         <section className={`flex min-h-0 w-full flex-col border-line lg:w-[290px] xl:w-[340px] lg:shrink-0 lg:border-r ${activeId ? "hidden lg:flex" : "flex"}`}>

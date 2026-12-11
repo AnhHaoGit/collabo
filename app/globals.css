@@ -1209,3 +1209,129 @@ html[data-theme="dark"] .chat-bubble-mine {
   --epr-picker-border-radius: 20px;
   font-family: var(--font-sans);
 }
+
+/* ---------- App frame: navigation, phones and the on-screen keyboard ---------- */
+:root {
+  --top-bar-h: 3.75rem;
+  --bottom-nav-h: 76px;
+}
+
+html,
+body {
+  /* A stray wide element must never let the page slide sideways. */
+  overflow-x: clip;
+}
+
+.app-main {
+  padding-bottom: calc(6rem + env(safe-area-inset-bottom));
+}
+
+.app-frame[data-nav-collapsed="true"] .app-main {
+  padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+}
+
+@media (min-width: 1024px) {
+  .app-main,
+  .app-frame[data-nav-collapsed="true"] .app-main {
+    padding-bottom: 0;
+    padding-left: 296px;
+    transition: padding-left 0.2s ease;
+  }
+
+  .app-frame[data-nav-collapsed="true"] .app-main {
+    padding-left: 124px;
+  }
+
+  .app-sidebar[data-collapsed="true"] .nav-link {
+    justify-content: center;
+    padding: 0.4rem;
+  }
+
+  .app-sidebar[data-collapsed="true"] .nav-label,
+  .app-sidebar[data-collapsed="true"] .brand-word {
+    display: none;
+  }
+
+  .app-sidebar[data-collapsed="true"] .nav-link {
+    position: relative;
+  }
+
+  .app-sidebar[data-collapsed="true"] .nav-badge {
+    position: absolute;
+    top: -2px;
+    right: -2px;
+    height: 1.05rem;
+    min-width: 1.05rem;
+    padding: 0 0.25rem;
+    font-size: 9px;
+  }
+}
+
+/* The keyboard is up: the tab bar would only eat the space above it. */
+html[data-keyboard="open"] .mobile-bottom-nav {
+  display: none !important;
+}
+
+@media (max-width: 1023.98px) {
+  /* An open conversation is full screen on phones. */
+  .app-frame:has(.chat-frame[data-thread-open="true"]) .mobile-top-bar,
+  .app-frame:has(.chat-frame[data-thread-open="true"]) .mobile-bottom-nav {
+    display: none !important;
+  }
+
+  /* Chats is a fixed app screen sized to what is actually visible, so the
+     composer sits right on the keyboard and the page never scrolls behind. */
+  .app-frame:has(.chat-frame) .app-main {
+    min-height: 0;
+    padding-bottom: 0;
+  }
+
+  html:has(.chat-frame) {
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+
+  .chat-frame {
+    --chat-top: calc(var(--top-bar-h) + env(safe-area-inset-top));
+    --chat-bottom: calc(var(--bottom-nav-h) + env(safe-area-inset-bottom));
+    position: fixed;
+    left: 0;
+    right: 0;
+    z-index: 30;
+    top: calc(var(--vv-top, 0px) + var(--chat-top));
+    height: calc(var(--vvh, 100dvh) - var(--chat-top) - var(--chat-bottom));
+  }
+
+  .app-frame[data-nav-collapsed="true"] .chat-frame {
+    --chat-bottom: 0px;
+  }
+
+  .chat-frame[data-thread-open="true"],
+  html[data-keyboard="open"] .chat-frame {
+    --chat-top: 0px;
+    --chat-bottom: 0px;
+    z-index: 45;
+  }
+}
+
+/* Phones and tablets */
+@media (hover: none) and (pointer: coarse) {
+  /* iOS zooms the whole page into any field under 16px; that zoom is what
+     made screens jump around while typing. */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+
+  /* Dialogs follow the visible area so a bottom sheet stays above the keyboard. */
+  .vv-fixed {
+    top: var(--vv-top, 0px);
+    bottom: auto;
+    height: var(--vvh, 100%);
+  }
+
+  .chat-scroll {
+    overscroll-behavior: contain;
+  }
+}

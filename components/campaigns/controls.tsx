@@ -36,12 +36,19 @@ export function Modal({
 }) {
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
+  // Callers pass inline handlers; keep the latest in a ref so the effect
+  // below only runs when the modal opens/closes (not on every keystroke,
+  // which used to steal focus from the field being typed in).
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     if (!open) return;
     const previous = document.activeElement as HTMLElement | null;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape") onCloseRef.current();
     };
     document.addEventListener("keydown", onKey);
     const { overflow } = document.body.style;
@@ -50,9 +57,9 @@ export function Modal({
     return () => {
       document.removeEventListener("keydown", onKey);
       document.body.style.overflow = overflow;
-      previous?.focus?.();
+      previous?.focus?.({ preventScroll: true });
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 
@@ -60,7 +67,7 @@ export function Modal({
 
   return (
     <div
-      className="fixed inset-0 z-[90] flex items-end justify-center bg-black/45 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
+      className="vv-fixed fixed inset-0 z-[90] flex items-end justify-center bg-black/45 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
       onClick={onClose}
     >
       <div
@@ -69,7 +76,7 @@ export function Modal({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className={`rise card max-h-[92vh] w-full ${width} overflow-y-auto rounded-b-none p-6 outline-none sm:rounded-b-[var(--radius-card)] sm:p-7`}
+        className={`rise card max-h-[92dvh] w-full overscroll-contain ${width} overflow-y-auto rounded-b-none p-6 outline-none sm:rounded-b-[var(--radius-card)] sm:p-7`}
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-start gap-3">
