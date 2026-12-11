@@ -31,7 +31,7 @@ import {
   PAYMENT_TYPES,
   SOCIAL_PLATFORMS,
   STAFF_JOBS,
-  TIMEZONES,
+  timezoneSelectOptions,
   createEmptyKol,
   createEmptyProfile,
   createEmptyStaff,
@@ -43,6 +43,7 @@ import {
   type ProfileUser,
   type SocialStat,
   type WorkEntry,
+  parseProfileFields,
 } from "@/lib/profile";
 
 export function ProfileForm() {
@@ -186,6 +187,15 @@ export function ProfileForm() {
       staff: isStaff ? staff : undefined,
     };
 
+    /* Same checks as the server, so mistakes show up before the request. */
+    const check = parseProfileFields(payload);
+    if (check.error) {
+      setError(check.error);
+      toast.error(check.error);
+      setSaving(false);
+      return;
+    }
+
     try {
       const response = await fetch("/api/profile", {
         method: "PATCH",
@@ -304,7 +314,7 @@ export function ProfileForm() {
               label={copy.fields.timezone}
               value={draft.timezone}
               onChange={(value) => setField("timezone", value)}
-              options={TIMEZONES.map((value) => ({ value, label: value }))}
+              options={timezoneSelectOptions()}
             />
 
             <SelectField

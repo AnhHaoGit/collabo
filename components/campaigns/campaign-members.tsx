@@ -16,6 +16,7 @@ import {
 } from "@/components/icons";
 import { usePreferences } from "@/components/preferences";
 import { Tabs } from "@/components/tabs";
+import { PartnerInvites } from "@/components/campaigns/partner-invites";
 import { EmptyState, PageShell } from "@/components/ui";
 import { Modal, StatusBadge, readError } from "@/components/campaigns/controls";
 import {
@@ -23,6 +24,7 @@ import {
   CAMPAIGN_ROLE_META,
   ORIGIN_LABEL,
   formatDate,
+  formatVnd,
   type ActivityEntry,
   type ApplicationStatus,
   type CampaignApplicationView,
@@ -54,6 +56,14 @@ export function CampaignMembers({ campaignId }: { campaignId: string }) {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState("members");
+  /* Chat notices link straight to ?tab=applications or ?tab=invites. */
+  useEffect(() => {
+    async function run() {
+      const wanted = new URLSearchParams(window.location.search).get("tab");
+      if (wanted) setTab(wanted);
+    }
+    void run();
+  }, []);
   const [busyUser, setBusyUser] = useState<string | null>(null);
   const [removeTarget, setRemoveTarget] = useState<CampaignMemberView | null>(null);
 
@@ -206,6 +216,7 @@ export function CampaignMembers({ campaignId }: { campaignId: string }) {
       ? [
           { id: "applications", label: "Applications", count: data.campaign.pendingCount || undefined },
           { id: "invite", label: "Invite brand team", count: data.candidates.length },
+          { id: "invites", label: "Partner invitations" },
         ]
       : []),
   ];
@@ -314,7 +325,13 @@ export function CampaignMembers({ campaignId }: { campaignId: string }) {
                       </Link>
                       <span className="text-[11.5px] text-ink-faint">{formatDate(application.createdAt)}</span>
                     </div>
-                    {application.message ? <p className="mt-3 whitespace-pre-line rounded-xl bg-cream px-3.5 py-3 text-[13px] leading-relaxed text-ink-soft">{application.message}</p> : null}
+                    {application.message ? <p className="mt-3 line-clamp-3 whitespace-pre-line rounded-xl bg-cream px-3.5 py-3 text-[13px] leading-relaxed text-ink-soft">{application.message}</p> : null}
+                    {application.proposedFee !== null || application.feeNegotiable ? (
+                      <p className="mt-2 text-[12.5px] text-ink-soft">
+                        Fee: <span className="font-semibold text-ink">{application.proposedFee !== null ? formatVnd(application.proposedFee) : "Open to discuss"}</span>
+                        {application.proposedFee !== null && application.feeNegotiable ? " · negotiable" : ""}
+                      </p>
+                    ) : null}
                     {application.answers.length ? (
                       <dl className="mt-3 grid gap-2">
                         {application.answers.map((answer) => (
@@ -325,6 +342,11 @@ export function CampaignMembers({ campaignId }: { campaignId: string }) {
                         ))}
                       </dl>
                     ) : null}
+                    <div className="mt-3">
+                      <Link href={`/app/campaigns/${campaignId}/applications/${application.id}`} className="text-[12.5px] font-medium text-sage-dark underline-offset-2 hover:underline">
+                        View full application & profile →
+                      </Link>
+                    </div>
                     {application.status === "pending" ? (
                       <div className="mt-4 flex flex-wrap justify-end gap-2">
                         <button type="button" className="btn btn-secondary btn-sm" disabled={deciding === application.id} onClick={() => { setDecline(application); setReason(""); }}>Decline</button>
@@ -342,6 +364,8 @@ export function CampaignMembers({ campaignId }: { campaignId: string }) {
               </ul>
             </section>
           ) : null}
+
+          {tab === "invites" && isLead ? <PartnerInvites campaignId={campaignId} /> : null}
 
           {tab === "invite" && isLead ? (
             <section className="@container card p-5 sm:p-6">

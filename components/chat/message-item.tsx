@@ -40,6 +40,8 @@ export type MessageActions = {
   onSaveShare: (message: ChatMessage) => void;
   onJump: (messageId: string) => void;
   onOpenMedia: (url: string) => void;
+  /** Lists who reacted to, or voted on, a message. */
+  onShowPeople: (message: ChatMessage, mode: "reactions" | "votes") => void;
 };
 
 export function MessageItem({
@@ -109,7 +111,15 @@ export function MessageItem({
     >
       {!mine ? (
         <div className="w-8 shrink-0 self-end">
-          {showAvatar && isGroup ? <Avatar src={sender?.avatarUrl} name={sender?.username ?? "?"} size="sm" className="!h-8 !w-8" /> : null}
+          {showAvatar ? (
+            sender?.avatarUrl ? (
+              <button type="button" className="rounded-full transition-opacity hover:opacity-85" onClick={() => actions.onOpenMedia(sender.avatarUrl)} aria-label={`View ${sender.username}'s photo`}>
+                <Avatar src={sender.avatarUrl} name={sender.username} size="sm" className="!h-8 !w-8" />
+              </button>
+            ) : (
+              <Avatar src={sender?.avatarUrl} name={sender?.username ?? "?"} size="sm" className="!h-8 !w-8" />
+            )
+          ) : null}
         </div>
       ) : null}
 
@@ -253,7 +263,8 @@ export function MessageItem({
                   key={reaction.emoji}
                   type="button"
                   title={who}
-                  onClick={() => actions.onReact(message, reaction.emoji)}
+                  aria-label={`${reaction.emoji} by ${who}. Show who reacted`}
+                  onClick={() => actions.onShowPeople(message, "reactions")}
                   className={`flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[11px] shadow-sm transition-colors ${
                     reacted ? "border-sage bg-mist text-sage-dark" : "border-line bg-white text-ink-soft"
                   }`}
@@ -350,6 +361,14 @@ function PollCard({ message, me, people, actions }: { message: ChatMessage; me: 
                   {voted ? <Check className="h-3 w-3" strokeWidth={3} /> : null}
                 </span>
                 <span className="min-w-0 flex-1 truncate">{option.text}</span>
+                {option.voterIds.length ? (
+                  <span className="flex -space-x-1.5">
+                    {option.voterIds.slice(0, 3).map((id) => {
+                      const person = people.get(id);
+                      return <Avatar key={id} src={person?.avatarUrl} name={person?.username ?? "?"} size="sm" className="!h-5 !w-5 !text-[8px] ring-2 ring-white" />;
+                    })}
+                  </span>
+                ) : null}
                 <span className="text-[11.5px] font-medium text-ink-soft">{option.voterIds.length}</span>
               </span>
             </button>
@@ -376,9 +395,16 @@ function PollCard({ message, me, people, actions }: { message: ChatMessage; me: 
           </button>
         )
       ) : null}
-      <p className="mt-3 text-[11px] text-ink-faint">
-        {total} {total === 1 ? "person" : "people"} voted
-      </p>
+      <div className="mt-3 flex items-center justify-between gap-2 text-[11px] text-ink-faint">
+        <span>
+          {total} {total === 1 ? "person" : "people"} voted
+        </span>
+        {total ? (
+          <button type="button" className="font-medium text-sage-dark underline-offset-2 hover:underline" onClick={() => actions.onShowPeople(message, "votes")}>
+            See votes
+          </button>
+        ) : null}
+      </div>
     </div>
   );
 }

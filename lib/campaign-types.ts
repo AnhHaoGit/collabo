@@ -709,12 +709,80 @@ export type CampaignMemberView = {
   isCreator: boolean;
 };
 
+/* ------------------------------------------------------------------ */
+/* Application form                                                    */
+/* ------------------------------------------------------------------ */
+
+export const APPLY_LIMITS = {
+  messageMin: 30,
+  message: 1000,
+  idea: 800,
+  answer: 600,
+  links: 3,
+  link: 300,
+  fee: 100_000_000_000,
+};
+
+export type ApplicationInput = {
+  agencyId: string;
+  message: string;
+  proposedFee: number | null;
+  feeNegotiable: boolean;
+  availableFrom: string;
+  contentIdea: string;
+  links: string[];
+  answers: string[];
+  agreed: boolean;
+};
+
+const LINK_PATTERN = /^https?:\/\/[^\s]+\.[^\s]+$/i;
+
+/** Field errors for an application; empty when it can be sent. */
+export function applicationIssues(
+  input: ApplicationInput,
+  questions: string[],
+  options: { needsFee: boolean; endDate: string },
+): Record<string, string> {
+  const issues: Record<string, string> = {};
+  const message = input.message.trim();
+  if (message.length < APPLY_LIMITS.messageMin) issues.message = `Write at least ${APPLY_LIMITS.messageMin} characters about why you fit.`;
+  else if (message.length > APPLY_LIMITS.message) issues.message = `Keep it under ${APPLY_LIMITS.message} characters.`;
+  if (options.needsFee && input.proposedFee !== null) {
+    if (!Number.isFinite(input.proposedFee) || input.proposedFee < 0) issues.proposedFee = "Enter a fee of 0 or more.";
+    else if (input.proposedFee > APPLY_LIMITS.fee) issues.proposedFee = "That fee looks too high.";
+  }
+  if (options.needsFee && input.proposedFee === null && !input.feeNegotiable) {
+    issues.proposedFee = "Enter your fee or tick “Open to discuss”.";
+  }
+  if (input.availableFrom) {
+    if (!isDate(input.availableFrom)) issues.availableFrom = "Pick a valid date.";
+    else if (isDate(options.endDate) && input.availableFrom > options.endDate) issues.availableFrom = "This is after the campaign ends.";
+  }
+  if (input.contentIdea.trim().length > APPLY_LIMITS.idea) issues.contentIdea = `Keep it under ${APPLY_LIMITS.idea} characters.`;
+  if (input.links.length > APPLY_LIMITS.links) issues.links = `Add up to ${APPLY_LIMITS.links} links.`;
+  input.links.forEach((link, index) => {
+    if (link.trim() && !LINK_PATTERN.test(link.trim())) issues[`link.${index}`] = "Enter a full link starting with https://";
+  });
+  questions.forEach((_, index) => {
+    const answer = (input.answers[index] ?? "").trim();
+    if (!answer) issues[`answer.${index}`] = "Answer this question.";
+    else if (answer.length > APPLY_LIMITS.answer) issues[`answer.${index}`] = `Keep it under ${APPLY_LIMITS.answer} characters.`;
+  });
+  if (!input.agreed) issues.agreed = "Confirm you read the brief.";
+  return issues;
+}
+
 export type CampaignApplicationView = {
   id: string;
   applicant: PersonRef & { headline: string };
   origin: MemberOrigin;
   company: CompanyRef | null;
   message: string;
+  proposedFee: number | null;
+  feeNegotiable: boolean;
+  availableFrom: string;
+  contentIdea: string;
+  links: string[];
   answers: { question: string; answer: string }[];
   status: ApplicationStatus;
   reason: string;
@@ -740,6 +808,44 @@ export type CampaignViewer = {
   applyBlockedReason: string;
   /** Agencies the member can apply for. Empty for everyone else. */
   applyAgencies: CompanyRef[];
+  /** A waiting invitation from a Campaign Lead. */
+  invite: CampaignInviteView | null;
+};
+
+export type InviteStatus = "pending" | "accepted" | "declined" | "cancelled" | "expired";
+
+export const INVITE_STATUS_LABEL: Record<InviteStatus, string> = {
+  pending: "Waiting for an answer",
+  accepted: "Accepted",
+  declined: "Declined",
+  cancelled: "Cancelled",
+  expired: "No longer open",
+};
+
+export const INVITE_LIMITS = { message: 800 };
+
+export type CampaignInviteView = {
+  id: string;
+  campaign: { id: string; name: string; brand: CompanyRef; coverUrl: string };
+  invitee: PersonRef;
+  invitedBy: PersonRef;
+  origin: MemberOrigin;
+  company: CompanyRef | null;
+  message: string;
+  offeredFee: number | null;
+  status: InviteStatus;
+  createdAt: string;
+  respondedAt: string;
+};
+
+/** A campaign the signed-in lead could invite someone to. */
+export type BookableCampaign = {
+  id: string;
+  name: string;
+  brand: CompanyRef;
+  status: CampaignStatus;
+  canInvite: boolean;
+  reason: string;
 };
 
 export type CampaignView = {

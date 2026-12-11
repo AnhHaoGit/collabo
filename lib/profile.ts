@@ -259,20 +259,165 @@ export const COUNTRIES: Country[] = [
   { code: "PE", dial: "+51", flag: "🇵🇪", name: "Peru" },
 ];
 
-export const TIMEZONES = [
-  "Asia/Ho_Chi_Minh",
-  "Asia/Bangkok",
-  "Asia/Singapore",
-  "Asia/Tokyo",
-  "Asia/Seoul",
-  "Asia/Shanghai",
-  "Australia/Sydney",
-  "Europe/London",
-  "Europe/Paris",
-  "Europe/Berlin",
-  "America/New_York",
-  "America/Los_Angeles",
-] as const;
+/** Time zones people pick on their profile, with the country they belong to. */
+export const TIMEZONE_OPTIONS: readonly { zone: string; country: string; city: string }[] = [
+  { zone: "Pacific/Pago_Pago", country: "American Samoa", city: "Pago Pago" },
+  { zone: "Pacific/Honolulu", country: "United States", city: "Honolulu" },
+  { zone: "America/Anchorage", country: "United States", city: "Anchorage" },
+  { zone: "America/Los_Angeles", country: "United States", city: "Los Angeles" },
+  { zone: "America/Vancouver", country: "Canada", city: "Vancouver" },
+  { zone: "America/Tijuana", country: "Mexico", city: "Tijuana" },
+  { zone: "America/Denver", country: "United States", city: "Denver" },
+  { zone: "America/Phoenix", country: "United States", city: "Phoenix" },
+  { zone: "America/Chicago", country: "United States", city: "Chicago" },
+  { zone: "America/Mexico_City", country: "Mexico", city: "Mexico City" },
+  { zone: "America/Guatemala", country: "Guatemala", city: "Guatemala City" },
+  { zone: "America/Costa_Rica", country: "Costa Rica", city: "San José" },
+  { zone: "America/New_York", country: "United States", city: "New York" },
+  { zone: "America/Toronto", country: "Canada", city: "Toronto" },
+  { zone: "America/Bogota", country: "Colombia", city: "Bogotá" },
+  { zone: "America/Lima", country: "Peru", city: "Lima" },
+  { zone: "America/Panama", country: "Panama", city: "Panama City" },
+  { zone: "America/Havana", country: "Cuba", city: "Havana" },
+  { zone: "America/Caracas", country: "Venezuela", city: "Caracas" },
+  { zone: "America/Santo_Domingo", country: "Dominican Republic", city: "Santo Domingo" },
+  { zone: "America/Halifax", country: "Canada", city: "Halifax" },
+  { zone: "America/Santiago", country: "Chile", city: "Santiago" },
+  { zone: "America/La_Paz", country: "Bolivia", city: "La Paz" },
+  { zone: "America/Asuncion", country: "Paraguay", city: "Asunción" },
+  { zone: "America/Sao_Paulo", country: "Brazil", city: "São Paulo" },
+  { zone: "America/Argentina/Buenos_Aires", country: "Argentina", city: "Buenos Aires" },
+  { zone: "America/Montevideo", country: "Uruguay", city: "Montevideo" },
+  { zone: "Atlantic/Azores", country: "Portugal", city: "Azores" },
+  { zone: "Atlantic/Reykjavik", country: "Iceland", city: "Reykjavík" },
+  { zone: "Europe/London", country: "United Kingdom", city: "London" },
+  { zone: "Europe/Dublin", country: "Ireland", city: "Dublin" },
+  { zone: "Europe/Lisbon", country: "Portugal", city: "Lisbon" },
+  { zone: "Africa/Casablanca", country: "Morocco", city: "Casablanca" },
+  { zone: "Africa/Accra", country: "Ghana", city: "Accra" },
+  { zone: "Africa/Dakar", country: "Senegal", city: "Dakar" },
+  { zone: "Europe/Paris", country: "France", city: "Paris" },
+  { zone: "Europe/Berlin", country: "Germany", city: "Berlin" },
+  { zone: "Europe/Madrid", country: "Spain", city: "Madrid" },
+  { zone: "Europe/Rome", country: "Italy", city: "Rome" },
+  { zone: "Europe/Amsterdam", country: "Netherlands", city: "Amsterdam" },
+  { zone: "Europe/Brussels", country: "Belgium", city: "Brussels" },
+  { zone: "Europe/Zurich", country: "Switzerland", city: "Zurich" },
+  { zone: "Europe/Vienna", country: "Austria", city: "Vienna" },
+  { zone: "Europe/Stockholm", country: "Sweden", city: "Stockholm" },
+  { zone: "Europe/Oslo", country: "Norway", city: "Oslo" },
+  { zone: "Europe/Copenhagen", country: "Denmark", city: "Copenhagen" },
+  { zone: "Europe/Warsaw", country: "Poland", city: "Warsaw" },
+  { zone: "Europe/Prague", country: "Czechia", city: "Prague" },
+  { zone: "Europe/Budapest", country: "Hungary", city: "Budapest" },
+  { zone: "Africa/Lagos", country: "Nigeria", city: "Lagos" },
+  { zone: "Africa/Algiers", country: "Algeria", city: "Algiers" },
+  { zone: "Europe/Athens", country: "Greece", city: "Athens" },
+  { zone: "Europe/Helsinki", country: "Finland", city: "Helsinki" },
+  { zone: "Europe/Kyiv", country: "Ukraine", city: "Kyiv" },
+  { zone: "Europe/Bucharest", country: "Romania", city: "Bucharest" },
+  { zone: "Asia/Jerusalem", country: "Israel", city: "Jerusalem" },
+  { zone: "Africa/Cairo", country: "Egypt", city: "Cairo" },
+  { zone: "Africa/Johannesburg", country: "South Africa", city: "Johannesburg" },
+  { zone: "Europe/Istanbul", country: "Türkiye", city: "Istanbul" },
+  { zone: "Europe/Moscow", country: "Russia", city: "Moscow" },
+  { zone: "Asia/Riyadh", country: "Saudi Arabia", city: "Riyadh" },
+  { zone: "Asia/Qatar", country: "Qatar", city: "Doha" },
+  { zone: "Asia/Kuwait", country: "Kuwait", city: "Kuwait City" },
+  { zone: "Asia/Baghdad", country: "Iraq", city: "Baghdad" },
+  { zone: "Africa/Nairobi", country: "Kenya", city: "Nairobi" },
+  { zone: "Africa/Addis_Ababa", country: "Ethiopia", city: "Addis Ababa" },
+  { zone: "Asia/Tehran", country: "Iran", city: "Tehran" },
+  { zone: "Asia/Dubai", country: "United Arab Emirates", city: "Dubai" },
+  { zone: "Asia/Muscat", country: "Oman", city: "Muscat" },
+  { zone: "Asia/Baku", country: "Azerbaijan", city: "Baku" },
+  { zone: "Asia/Kabul", country: "Afghanistan", city: "Kabul" },
+  { zone: "Asia/Karachi", country: "Pakistan", city: "Karachi" },
+  { zone: "Asia/Tashkent", country: "Uzbekistan", city: "Tashkent" },
+  { zone: "Asia/Kolkata", country: "India", city: "Kolkata / New Delhi" },
+  { zone: "Asia/Colombo", country: "Sri Lanka", city: "Colombo" },
+  { zone: "Asia/Kathmandu", country: "Nepal", city: "Kathmandu" },
+  { zone: "Asia/Dhaka", country: "Bangladesh", city: "Dhaka" },
+  { zone: "Asia/Almaty", country: "Kazakhstan", city: "Almaty" },
+  { zone: "Asia/Yangon", country: "Myanmar", city: "Yangon" },
+  { zone: "Asia/Ho_Chi_Minh", country: "Vietnam", city: "Ho Chi Minh City / Hà Nội" },
+  { zone: "Asia/Bangkok", country: "Thailand", city: "Bangkok" },
+  { zone: "Asia/Phnom_Penh", country: "Cambodia", city: "Phnom Penh" },
+  { zone: "Asia/Vientiane", country: "Laos", city: "Vientiane" },
+  { zone: "Asia/Jakarta", country: "Indonesia", city: "Jakarta" },
+  { zone: "Asia/Singapore", country: "Singapore", city: "Singapore" },
+  { zone: "Asia/Kuala_Lumpur", country: "Malaysia", city: "Kuala Lumpur" },
+  { zone: "Asia/Manila", country: "Philippines", city: "Manila" },
+  { zone: "Asia/Brunei", country: "Brunei", city: "Bandar Seri Begawan" },
+  { zone: "Asia/Makassar", country: "Indonesia", city: "Bali / Makassar" },
+  { zone: "Asia/Shanghai", country: "China", city: "Beijing / Shanghai" },
+  { zone: "Asia/Hong_Kong", country: "Hong Kong", city: "Hong Kong" },
+  { zone: "Asia/Macau", country: "Macau", city: "Macau" },
+  { zone: "Asia/Taipei", country: "Taiwan", city: "Taipei" },
+  { zone: "Asia/Ulaanbaatar", country: "Mongolia", city: "Ulaanbaatar" },
+  { zone: "Australia/Perth", country: "Australia", city: "Perth" },
+  { zone: "Asia/Tokyo", country: "Japan", city: "Tokyo" },
+  { zone: "Asia/Seoul", country: "South Korea", city: "Seoul" },
+  { zone: "Asia/Pyongyang", country: "North Korea", city: "Pyongyang" },
+  { zone: "Asia/Jayapura", country: "Indonesia", city: "Jayapura" },
+  { zone: "Australia/Darwin", country: "Australia", city: "Darwin" },
+  { zone: "Australia/Adelaide", country: "Australia", city: "Adelaide" },
+  { zone: "Australia/Brisbane", country: "Australia", city: "Brisbane" },
+  { zone: "Australia/Sydney", country: "Australia", city: "Sydney / Melbourne" },
+  { zone: "Pacific/Guam", country: "Guam", city: "Hagåtña" },
+  { zone: "Pacific/Port_Moresby", country: "Papua New Guinea", city: "Port Moresby" },
+  { zone: "Asia/Vladivostok", country: "Russia", city: "Vladivostok" },
+  { zone: "Pacific/Noumea", country: "New Caledonia", city: "Nouméa" },
+  { zone: "Pacific/Auckland", country: "New Zealand", city: "Auckland" },
+  { zone: "Pacific/Fiji", country: "Fiji", city: "Suva" },
+  { zone: "Pacific/Tongatapu", country: "Tonga", city: "Nukuʻalofa" },
+  { zone: "Pacific/Kiritimati", country: "Kiribati", city: "Kiritimati" },
+];
+
+export const TIMEZONES = TIMEZONE_OPTIONS.map((item) => item.zone);
+
+/** "+07:00" for a zone right now (follows daylight saving). */
+export function utcOffset(zone: string, at: Date = new Date()): string {
+  try {
+    const part = new Intl.DateTimeFormat("en-US", { timeZone: zone, timeZoneName: "longOffset" })
+      .formatToParts(at)
+      .find((item) => item.type === "timeZoneName")?.value;
+    const offset = part?.replace("GMT", "") ?? "";
+    return offset || "+00:00";
+  } catch {
+    return "";
+  }
+}
+
+function offsetMinutes(offset: string): number {
+  const match = /^([+-])(\d{2}):(\d{2})$/.exec(offset);
+  if (!match) return 0;
+  const minutes = Number(match[2]) * 60 + Number(match[3]);
+  return match[1] === "-" ? -minutes : minutes;
+}
+
+/** "(UTC+07:00) Vietnam — Ho Chi Minh City / Hà Nội" */
+export function timezoneLabel(zone: string): string {
+  const item = TIMEZONE_OPTIONS.find((option) => option.zone === zone);
+  const offset = utcOffset(zone);
+  const place = item ? `${item.country} — ${item.city}` : zone.replace(/_/g, " ");
+  return offset ? `(UTC${offset}) ${place}` : place;
+}
+
+/** "Vietnam · UTC+07:00", short enough for a stat tile. */
+export function timezoneShort(zone: string): string {
+  const item = TIMEZONE_OPTIONS.find((option) => option.zone === zone);
+  const offset = utcOffset(zone);
+  const place = item?.country ?? zone.split("/").pop()?.replace(/_/g, " ") ?? zone;
+  return offset ? `${place} · UTC${offset}` : place;
+}
+
+/** Select options sorted by UTC offset, then country. */
+export function timezoneSelectOptions(): { value: string; label: string }[] {
+  return TIMEZONE_OPTIONS.map((item) => ({ item, offset: offsetMinutes(utcOffset(item.zone)) }))
+    .sort((a, b) => a.offset - b.offset || a.item.country.localeCompare(b.item.country))
+    .map(({ item }) => ({ value: item.zone, label: timezoneLabel(item.zone) }));
+}
 
 export const COMPANY_KINDS = ["brand", "agency"] as const;
 
@@ -867,7 +1012,7 @@ export function parseProfileFields(
     website: website.url,
     linkedinUrl: linkedin.url,
     status: status === "inactive" ? "inactive" : "active",
-    timezone: readText(input.timezone, 60) || "Asia/Ho_Chi_Minh",
+    timezone: TIMEZONES.includes(readText(input.timezone, 60)) ? readText(input.timezone, 60) : "Asia/Ho_Chi_Minh",
     avatarUrl: avatar.url,
   };
 

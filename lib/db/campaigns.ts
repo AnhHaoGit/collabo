@@ -1,11 +1,19 @@
 import { ObjectId, type Collection } from "mongodb";
 import { getDatabase } from "@/lib/mongodb";
-import { findCompanyById, listCompanies, listCompaniesForUser } from "@/lib/db/companies";
+import { agencyOfUser, findCompanyById, listCompanies, listCompaniesForUser } from "@/lib/db/companies";
 import { findUserProfileById, findUsersByIds, type PublicUser } from "@/lib/db/users";
 import { stripPrivateFields } from "@/lib/campaign-parse";
+import { appUrl, notifyDirect } from "@/lib/db/notify";
 import {
   APPLICATION_STATUS_LABEL,
+  APPLY_LIMITS,
   CAMPAIGN_ROLE_META,
+  applicationIssues,
+  type ApplicationInput,
+  INVITE_LIMITS,
+  type BookableCampaign,
+  type CampaignInviteView,
+  type InviteStatus,
   STATUS_META,
   budgetLabel,
   completionOf,
@@ -65,6 +73,11 @@ export type ApplicationDocument = {
   origin: MemberOrigin;
   companyId: string | null;
   message: string;
+  proposedFee?: number | null;
+  feeNegotiable?: boolean;
+  availableFrom?: string;
+  contentIdea?: string;
+  links?: string[];
   answers: { question: string; answer: string }[];
   status: ApplicationStatus;
   reason: string;
@@ -376,6 +389,7 @@ async function viewerState(
     canApply: false,
     applyBlockedReason: "",
     applyAgencies: [],
+    invite: member ? null : await pendingInviteFor(document, viewer.id),
   };
 
   const block = (reason: string): CampaignViewer => ({ ...base, applyBlockedReason: reason });
@@ -826,7 +840,7 @@ export type ApplyResult = { ok: true } | { ok: false; error: string; status: num
 export async function applyToCampaign(
   document: CampaignDocument,
   viewer: Viewer,
-  input: { agencyId: string; message: string; answers: string[] },
+  input: ApplicationInput,
 ): Promise<ApplyResult> {
   const companies = await companiesOf(viewer.id);
   const state = await viewerState(document, viewer, companies);
@@ -852,14 +866,16 @@ export async function applyToCampaign(
   }
 
   const questions = document.fields.resources.applicationQuestions;
+  const needsFee = origin !== "brand";
+  const links = input.links.map((link) => link.trim()).filter(Boolean);
+  const issues = applicationIssues({ ...input, links }, questions, { needsFee, endDate: document.fields.timeline.endDate });
+  const firstIssue = Object.values(issues)[0];
+  if (firstIssue) return { ok: false, error: firstIssue, status: 422 };
+
   const answers = questions.map((question, index) => ({
     question,
-    answer: (input.answers[index] ?? "").trim().slice(0, 600),
+    answer: (input.answers[index] ?? "").trim().slice(0, APPLY_LIMITS.answer),
   }));
-
-  if (answers.some((item) => !item.answer)) {
-    return { ok: false, error: "Answer every question from the brand.", status: 422 };
-  }
 
   const apps = await applications();
 
@@ -869,7 +885,12 @@ export async function applyToCampaign(
       applicantId: viewer.id,
       origin,
       companyId,
-      message: input.message.trim().slice(0, 1000),
+      message: input.message.trim().slice(0, APPLY_LIMITS.message),
+      proposedFee: needsFee && input.proposedFee !== null ? Math.round(input.proposedFee) : null,
+      feeNegotiable: needsFee ? input.feeNegotiable : false,
+      availableFrom: input.availableFrom,
+      contentIdea: input.contentIdea.trim().slice(0, APPLY_LIMITS.idea),
+      links: links.slice(0, APPLY_LIMITS.links).map((link) => link.slice(0, APPLY_LIMITS.link)),
       answers,
       status: "pending",
       reason: "",
@@ -880,6 +901,14 @@ export async function applyToCampaign(
   } catch {
     return { ok: false, error: "Your application is already waiting for review.", status: 409 };
   }
+
+  /* Leads hear about it right away in chat. */
+  const link = appUrl(`/app/campaigns/${idOf(document)}/members?tab=applications`);
+  await Promise.all(
+    document.members
+      .filter((member) => member.role === "lead")
+      .map((lead) => notifyDirect(viewer.id, lead.userId, `📝 I applied to “${document.fields.overview.name}”. Review it here: ${link}`)),
+  );
 
   return { ok: true };
 }
@@ -924,6 +953,11 @@ export async function listApplications(
       origin: row.origin,
       company: row.companyId ? companyById.get(row.companyId) ?? null : null,
       message: row.message,
+      proposedFee: row.proposedFee ?? null,
+      feeNegotiable: row.feeNegotiable ?? false,
+      availableFrom: row.availableFrom ?? "",
+      contentIdea: row.contentIdea ?? "",
+      links: row.links ?? [],
       answers: row.answers,
       status: row.status,
       reason: row.reason,
@@ -958,6 +992,11 @@ export async function decideApplication(
       { $set: { status: "rejected", reason: reason.trim().slice(0, 400), decidedBy: actor.id, decidedAt: now } },
     );
     await pushActivity(idOf(document), actor, `declined ${name}`);
+    await notifyDirect(
+      actor.id,
+      application.applicantId,
+      `Your application to “${document.fields.overview.name}” was declined.${reason.trim() ? ` Reason: ${reason.trim().slice(0, 400)}` : ""}`,
+    );
     return "ok";
   }
 
@@ -1007,8 +1046,14 @@ export async function decideApplication(
     { _id: application._id },
     { $set: { status: "approved", reason: "", decidedBy: actor.id, decidedAt: now } },
   );
+  await notifyDirect(
+    actor.id,
+    application.applicantId,
+    `🎉 You're in! Your application to “${document.fields.overview.name}” was approved. ${appUrl(`/app/campaigns/${idOf(document)}`)}`,
+  );
 
   if (lockNow && application.companyId) {
+    await expireOtherAgencyInvites(idOf(document), application.companyId);
     const agency = await findCompanyById(application.companyId);
     await apps.updateMany(
       {
@@ -1032,8 +1077,361 @@ export async function decideApplication(
 
 export { APPLICATION_STATUS_LABEL };
 
+/* ------------------------------------------------------------------ */
+/* Application review: one application with the full picture           */
+/* ------------------------------------------------------------------ */
+
+export type CampaignHistoryItem = {
+  id: string;
+  name: string;
+  brand: CompanyRef;
+  status: CampaignStatus;
+  role: CampaignRole;
+  origin: MemberOrigin;
+  joinedAt: string;
+  /** Another brand's private campaign: the name is hidden. */
+  hidden: boolean;
+};
+
+/** Campaigns a member is or was part of, newest first. */
+export async function campaignHistory(
+  userId: string,
+  options: { exceptId?: string; viewerBrandIds: string[] },
+): Promise<CampaignHistoryItem[]> {
+  const collection = await campaigns();
+  const docs = await collection
+    .find({ "members.userId": userId, status: { $ne: "draft" } })
+    .sort({ updatedAt: -1 })
+    .limit(60)
+    .toArray();
+
+  return docs
+    .filter((doc) => idOf(doc) !== options.exceptId)
+    .map((doc) => {
+      const member = memberOf(doc, userId)!;
+      const hidden = doc.visibility === "brand_only" && !options.viewerBrandIds.includes(doc.brandId);
+      return {
+        id: idOf(doc),
+        name: hidden ? "Private campaign" : doc.fields.overview.name,
+        brand: { id: doc.brandId, name: doc.brandSnapshot.name, logoUrl: doc.brandSnapshot.logoUrl },
+        status: doc.status,
+        role: member.role,
+        origin: member.origin,
+        joinedAt: iso(member.joinedAt),
+        hidden,
+      };
+    });
+}
+
+/** Campaigns an agency is the partner agency of. */
+export async function agencyCampaigns(agencyId: string, viewerBrandIds: string[]): Promise<CampaignHistoryItem[]> {
+  const collection = await campaigns();
+  const docs = await collection.find({ lockedAgencyId: agencyId }).sort({ updatedAt: -1 }).limit(30).toArray();
+  return docs.map((doc) => {
+    const hidden = doc.visibility === "brand_only" && !viewerBrandIds.includes(doc.brandId);
+    return {
+      id: idOf(doc),
+      name: hidden ? "Private campaign" : doc.fields.overview.name,
+      brand: { id: doc.brandId, name: doc.brandSnapshot.name, logoUrl: doc.brandSnapshot.logoUrl },
+      status: doc.status,
+      role: "collaborator" as const,
+      origin: "agency" as const,
+      joinedAt: iso(doc.updatedAt),
+      hidden,
+    };
+  });
+}
+
+export async function getApplication(document: CampaignDocument, applicationId: string) {
+  if (!ObjectId.isValid(applicationId)) return null;
+  const apps = await applications();
+  const row = await apps.findOne({ _id: new ObjectId(applicationId), campaignId: idOf(document) });
+  if (!row) return null;
+  const all = await listApplications(document, "all");
+  return all.find((item) => item.id === applicationId) ?? null;
+}
+
 /** Brands, for the search page brand snapshot refresh. */
 export async function brandLookup(): Promise<Map<string, CompanyView>> {
   const brands = await listCompanies("brand");
   return new Map(brands.map((brand) => [brand.id, brand]));
+}
+
+/* ------------------------------------------------------------------ */
+/* Invitations ("Book now"): a Campaign Lead invites a KOL or an       */
+/* agency member. Once one agency is in, only its people can be asked. */
+/* ------------------------------------------------------------------ */
+
+type InviteDocument = {
+  _id?: ObjectId;
+  campaignId: string;
+  inviteeId: string;
+  origin: MemberOrigin;
+  companyId: string | null;
+  invitedBy: string;
+  message: string;
+  offeredFee: number | null;
+  status: InviteStatus;
+  createdAt: Date;
+  respondedAt: Date | null;
+};
+
+let inviteIndexes: Promise<void> | undefined;
+
+async function invites(): Promise<Collection<InviteDocument>> {
+  const collection = (await getDatabase()).collection<InviteDocument>("campaign_invites");
+  if (!inviteIndexes) {
+    inviteIndexes = (async () => {
+      await collection.createIndex({ campaignId: 1, status: 1, createdAt: -1 });
+      await collection.createIndex({ inviteeId: 1, status: 1, createdAt: -1 });
+      await collection.createIndex(
+        { campaignId: 1, inviteeId: 1 },
+        { unique: true, partialFilterExpression: { status: "pending" } },
+      );
+    })().catch((error) => {
+      inviteIndexes = undefined;
+      throw error;
+    });
+  }
+  await inviteIndexes;
+  return collection;
+}
+
+async function expireOtherAgencyInvites(campaignId: string, agencyId: string) {
+  const agency = await findCompanyById(agencyId);
+  await (await invites()).updateMany(
+    { campaignId, status: "pending", origin: "agency", companyId: { $ne: agencyId } },
+    { $set: { status: "expired", respondedAt: new Date() } },
+  );
+  return agency;
+}
+
+type Eligibility = { ok: true; origin: MemberOrigin; companyId: string | null } | { ok: false; reason: string };
+
+/** Can this person be invited to this campaign right now? */
+async function inviteEligibility(document: CampaignDocument, inviteeId: string): Promise<Eligibility> {
+  const [invitee] = await findUsersByIds([inviteeId]);
+  if (!invitee) return { ok: false, reason: "We couldn't find this person." };
+  if (memberOf(document, inviteeId)) return { ok: false, reason: "Already in this campaign." };
+  if (document.status === "draft") return { ok: false, reason: "Publish the campaign first." };
+  if (!isOpenStatus(document.status)) return { ok: false, reason: `The campaign is ${STATUS_META[document.status].label.toLowerCase()}.` };
+
+  const partnerTypes = document.fields.requirements.partnerTypes;
+  const pending = await (await invites()).findOne({ campaignId: idOf(document), inviteeId, status: "pending" });
+  if (pending) return { ok: false, reason: "Already invited — waiting for their answer." };
+
+  if (invitee.role === "kol") {
+    if (partnerTypes.length && !partnerTypes.includes("kol")) return { ok: false, reason: "This campaign is not looking for KOL / KOC." };
+    return { ok: true, origin: "kol", companyId: null };
+  }
+
+  if (invitee.role === "agency") {
+    if (partnerTypes.length && !partnerTypes.includes("agency")) return { ok: false, reason: "This campaign is not looking for agencies." };
+    const agency = await agencyOfUser(inviteeId);
+    if (!agency) return { ok: false, reason: "They are not in an agency yet." };
+    if (document.lockedAgencyId && document.lockedAgencyId !== idOf(agency)) {
+      const locked = await findCompanyById(document.lockedAgencyId);
+      return { ok: false, reason: `Works with ${locked?.name ?? "another agency"} already. Only its members can be invited.` };
+    }
+    return { ok: true, origin: "agency", companyId: idOf(agency) };
+  }
+
+  return { ok: false, reason: "Brand people join through the brand team, not invitations." };
+}
+
+async function inviteViews(rows: InviteDocument[]): Promise<CampaignInviteView[]> {
+  if (!rows.length) return [];
+  const userIds = [...new Set(rows.flatMap((row) => [row.inviteeId, row.invitedBy]))];
+  const users = await findUsersByIds(userIds);
+  const byId = new Map(users.map((user) => [user.id, user]));
+  const campaignIds = [...new Set(rows.map((row) => row.campaignId))];
+  const docs = await (await campaigns()).find({ _id: { $in: campaignIds.filter(ObjectId.isValid).map((id) => new ObjectId(id)) } }).toArray();
+  const campaignById = new Map(docs.map((doc) => [idOf(doc), doc]));
+  const companyIds = [...new Set(rows.map((row) => row.companyId).filter((v): v is string => Boolean(v)))];
+  const companyDocs = await Promise.all(companyIds.map(findCompanyById));
+  const companyById = new Map(companyDocs.filter(Boolean).map((company) => [idOf(company!), companyRef(company!)!]));
+
+  return rows.map((row) => {
+    const doc = campaignById.get(row.campaignId);
+    return {
+      id: idOf(row),
+      campaign: {
+        id: row.campaignId,
+        name: doc?.fields.overview.name ?? "Removed campaign",
+        brand: doc ? { id: doc.brandId, name: doc.brandSnapshot.name, logoUrl: doc.brandSnapshot.logoUrl } : { id: "", name: "", logoUrl: "" },
+        coverUrl: doc?.fields.overview.coverUrl ?? "",
+      },
+      invitee: personOf(byId.get(row.inviteeId), row.inviteeId),
+      invitedBy: personOf(byId.get(row.invitedBy), row.invitedBy),
+      origin: row.origin,
+      company: row.companyId ? companyById.get(row.companyId) ?? null : null,
+      message: row.message,
+      offeredFee: row.offeredFee,
+      status: row.status,
+      createdAt: iso(row.createdAt),
+      respondedAt: iso(row.respondedAt),
+    };
+  });
+}
+
+async function pendingInviteFor(document: CampaignDocument, userId: string): Promise<CampaignInviteView | null> {
+  const row = await (await invites()).findOne({ campaignId: idOf(document), inviteeId: userId, status: "pending" });
+  if (!row) return null;
+  const [view] = await inviteViews([row]);
+  return view ?? null;
+}
+
+export type InviteResult = { ok: true } | { ok: false; error: string; status: number };
+
+export async function sendInvite(
+  document: CampaignDocument,
+  actor: Viewer,
+  input: { userId: string; message: string; offeredFee: number | null },
+): Promise<InviteResult> {
+  if (!isLead(document, actor.id)) return { ok: false, error: "Only Campaign Leads can invite people.", status: 403 };
+  const eligible = await inviteEligibility(document, input.userId);
+  if (!eligible.ok) return { ok: false, error: eligible.reason, status: 409 };
+  const message = input.message.trim();
+  if (message.length > INVITE_LIMITS.message) return { ok: false, error: `Keep the note under ${INVITE_LIMITS.message} characters.`, status: 422 };
+  if (input.offeredFee !== null && (!Number.isFinite(input.offeredFee) || input.offeredFee < 0 || input.offeredFee > 100_000_000_000)) {
+    return { ok: false, error: "Enter a fee of 0 or more.", status: 422 };
+  }
+
+  try {
+    await (await invites()).insertOne({
+      campaignId: idOf(document),
+      inviteeId: input.userId,
+      origin: eligible.origin,
+      companyId: eligible.companyId,
+      invitedBy: actor.id,
+      message,
+      offeredFee: input.offeredFee === null ? null : Math.round(input.offeredFee),
+      status: "pending",
+      createdAt: new Date(),
+      respondedAt: null,
+    });
+  } catch {
+    return { ok: false, error: "Already invited — waiting for their answer.", status: 409 };
+  }
+
+  const [invitee] = await findUsersByIds([input.userId]);
+  await pushActivity(idOf(document), actor, `invited ${invitee?.username ?? "a partner"}`);
+  await notifyDirect(
+    actor.id,
+    input.userId,
+    `📩 You're invited to join “${document.fields.overview.name}” by ${document.brandSnapshot.name}.${message ? ` “${message}”` : ""} Open it to accept or decline: ${appUrl(`/app/campaigns/${idOf(document)}`)}`,
+  );
+  return { ok: true };
+}
+
+export async function listInvites(document: CampaignDocument): Promise<CampaignInviteView[]> {
+  const rows = await (await invites()).find({ campaignId: idOf(document) }).sort({ createdAt: -1 }).limit(200).toArray();
+  return inviteViews(rows);
+}
+
+export async function cancelInvite(document: CampaignDocument, inviteId: string): Promise<boolean> {
+  if (!ObjectId.isValid(inviteId)) return false;
+  const result = await (await invites()).updateOne(
+    { _id: new ObjectId(inviteId), campaignId: idOf(document), status: "pending" },
+    { $set: { status: "cancelled", respondedAt: new Date() } },
+  );
+  return result.modifiedCount === 1;
+}
+
+export async function respondToInvite(document: CampaignDocument, viewer: Viewer, accept: boolean): Promise<InviteResult> {
+  const collection = await invites();
+  const invite = await collection.findOne({ campaignId: idOf(document), inviteeId: viewer.id, status: "pending" });
+  if (!invite) return { ok: false, error: "This invitation is no longer open.", status: 404 };
+  const now = new Date();
+
+  if (!accept) {
+    await collection.updateOne({ _id: invite._id }, { $set: { status: "declined", respondedAt: now } });
+    await pushActivity(idOf(document), viewer, "declined an invitation");
+    await notifyDirect(viewer.id, invite.invitedBy, `I can't join “${document.fields.overview.name}” this time — thanks for the invitation.`);
+    return { ok: true };
+  }
+
+  /* Re-check: the agency lock or their agency may have changed since. */
+  if (!isOpenStatus(document.status)) return { ok: false, error: "The campaign is not open any more.", status: 409 };
+  let companyId = invite.companyId;
+  if (invite.origin === "agency") {
+    const agency = await agencyOfUser(viewer.id);
+    if (!agency) {
+      await collection.updateOne({ _id: invite._id }, { $set: { status: "expired", respondedAt: now } });
+      return { ok: false, error: "You are no longer in an agency, so the invitation closed.", status: 409 };
+    }
+    companyId = idOf(agency);
+    if (document.lockedAgencyId && document.lockedAgencyId !== companyId) {
+      await collection.updateOne({ _id: invite._id }, { $set: { status: "expired", respondedAt: now } });
+      return { ok: false, error: "The campaign now works with another agency, so the invitation closed.", status: 409 };
+    }
+  }
+
+  const lockNow = invite.origin === "agency" && !document.lockedAgencyId && Boolean(companyId);
+  if (!memberOf(document, viewer.id)) {
+    await (await campaigns()).updateOne(
+      { _id: document._id },
+      {
+        $push: {
+          members: {
+            userId: viewer.id,
+            role: "collaborator",
+            origin: invite.origin,
+            companyId,
+            joinedAt: now,
+            addedBy: invite.invitedBy,
+          },
+          activity: { $each: [activity(viewer, "accepted an invitation and joined")], $slice: -ACTIVITY_LIMIT },
+        },
+        $set: { updatedAt: now, ...(lockNow ? { lockedAgencyId: companyId } : {}) },
+      },
+    );
+  }
+  await collection.updateOne({ _id: invite._id }, { $set: { status: "accepted", respondedAt: now, companyId } });
+
+  /* Their own waiting application is answered by this too. */
+  await (await applications()).updateMany(
+    { campaignId: idOf(document), applicantId: viewer.id, status: "pending" },
+    { $set: { status: "approved", decidedBy: invite.invitedBy, decidedAt: now, reason: "" } },
+  );
+
+  if (lockNow && companyId) {
+    const agency = await expireOtherAgencyInvites(idOf(document), companyId);
+    await (await applications()).updateMany(
+      { campaignId: idOf(document), status: "pending", origin: "agency", companyId: { $ne: companyId } },
+      { $set: { status: "expired", reason: `The campaign now works with ${agency?.name ?? "another agency"}.`, decidedAt: now } },
+    );
+  }
+
+  await notifyDirect(viewer.id, invite.invitedBy, `✅ I accepted your invitation and joined “${document.fields.overview.name}”.`);
+  return { ok: true };
+}
+
+/** Invitations waiting for this member, newest first. */
+export async function myPendingInvites(userId: string): Promise<CampaignInviteView[]> {
+  const rows = await (await invites()).find({ inviteeId: userId, status: "pending" }).sort({ createdAt: -1 }).limit(50).toArray();
+  return inviteViews(rows);
+}
+
+/** Open campaigns the lead runs, with whether this person can be invited to each. */
+export async function bookableCampaigns(actorId: string, inviteeId: string): Promise<BookableCampaign[]> {
+  const docs = await (await campaigns())
+    .find({ members: { $elemMatch: { userId: actorId, role: "lead" } }, status: { $ne: "draft" } })
+    .sort({ updatedAt: -1 })
+    .limit(50)
+    .toArray();
+  const open = docs.filter((doc) => isOpenStatus(doc.status));
+  return Promise.all(
+    open.map(async (doc) => {
+      const eligible = await inviteEligibility(doc, inviteeId);
+      return {
+        id: idOf(doc),
+        name: doc.fields.overview.name,
+        brand: { id: doc.brandId, name: doc.brandSnapshot.name, logoUrl: doc.brandSnapshot.logoUrl },
+        status: doc.status,
+        canInvite: eligible.ok,
+        reason: eligible.ok ? "" : eligible.reason,
+      };
+    }),
+  );
 }

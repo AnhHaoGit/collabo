@@ -214,7 +214,6 @@ function ProductEditor({ product, index, onChange, onRemove, removable, props }:
 
       <MediaUploader
         label="Photos and videos"
-        hint={`Up to ${LIMITS.media}. Images 8 MB, videos 60 MB.`}
         items={product.media as MediaItem[]}
         max={LIMITS.media}
         onChange={(media) => onChange({ media })}

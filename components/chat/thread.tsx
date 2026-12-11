@@ -8,7 +8,7 @@ import { Avatar } from "@/components/avatar";
 import { Modal } from "@/components/campaigns/controls";
 import { useChatEvents, useLive } from "@/components/live/live-provider";
 import { Composer, type ComposerSend } from "@/components/chat/composer";
-import { PollModal, QuickCreateModal, SaveShareModal, SHARE_META } from "@/components/chat/dialogs";
+import { PeopleModal, PollModal, QuickCreateModal, SaveShareModal, SHARE_META } from "@/components/chat/dialogs";
 import { GroupGlyph, InfoPanel } from "@/components/chat/info-panel";
 import { MessageItem, type MessageActions } from "@/components/chat/message-item";
 import { dayLabel, lastSeenText, profileHref } from "@/components/chat/chat-utils";
@@ -47,6 +47,7 @@ export function Thread({
   const [saving, setSaving] = useState<ChatMessage | null>(null);
   const [confirmUnsend, setConfirmUnsend] = useState<ChatMessage | null>(null);
   const [lightbox, setLightbox] = useState<string | null>(null);
+  const [whoOf, setWhoOf] = useState<{ id: string; mode: "reactions" | "votes" } | null>(null);
   const [dragging, setDragging] = useState(false);
   const [dropFiles, setDropFiles] = useState<File[] | null>(null);
   const [atBottom, setAtBottom] = useState(true);
@@ -58,6 +59,7 @@ export function Thread({
   const stickBottom = useRef(true);
   const flashId = useRef<string | null>(null);
   const atBottomRef = useRef(true);
+  const lastIdRef = useRef<string | undefined>(undefined);
 
   /* The keyboard opening (or the window resizing) shrinks the list: stay on
      the newest message instead of letting it slide under the composer. */
@@ -211,6 +213,7 @@ export function Thread({
   /* Keep the view pinned to the bottom, or where it was after loading older messages. */
   useLayoutEffect(() => {
     const element = scroller.current;
+    const lastId = messages[messages.length - 1]?.id;
     if (!element) return;
     if (restore.current) {
       element.scrollTop = element.scrollHeight - restore.current.height + restore.current.top;
@@ -225,9 +228,14 @@ export function Thread({
         setTimeout(() => document.getElementById(`msg-${id}`)?.classList.remove("chat-flash"), 1700);
       }
       flashId.current = null;
-    } else if (stickBottom.current) {
+    } else if (stickBottom.current && lastId !== lastIdRef.current) {
+      /* Only a new message at the end pulls the view down. Edits, votes and
+         reactions update a message in place and must not move the view. */
+      element.scrollTop = element.scrollHeight;
+    } else if (atBottomRef.current) {
       element.scrollTop = element.scrollHeight;
     }
+    lastIdRef.current = lastId;
   }, [messages]);
 
   async function loadOlder() {
@@ -353,6 +361,7 @@ export function Thread({
     onSaveShare: (message) => setSaving(message),
     onJump: (messageId) => void jumpTo(messageId),
     onOpenMedia: (url) => setLightbox(url),
+    onShowPeople: (message, mode) => setWhoOf({ id: message.id, mode }),
   };
 
   async function sendPoll(poll: { question: string; options: string[]; multiple: boolean }) {
@@ -543,7 +552,13 @@ export function Thread({
                   {isGroup ? (
                     <span className="grid h-20 w-20 place-items-center rounded-full bg-mist"><GroupGlyph people={detail.memberPreview} /></span>
                   ) : (
-                    <Avatar src={detail.peer?.avatarUrl} name={detail.name} size="xl" />
+                    detail.peer?.avatarUrl ? (
+                      <button type="button" className="rounded-full transition-opacity hover:opacity-90" onClick={() => setLightbox(detail.peer!.avatarUrl)} aria-label={`View ${detail.name}'s photo`}>
+                        <Avatar src={detail.peer.avatarUrl} name={detail.name} size="xl" />
+                      </button>
+                    ) : (
+                      <Avatar src={detail.peer?.avatarUrl} name={detail.name} size="xl" />
+                    )
                   )}
                   <p className="mt-3 text-[15px] font-semibold text-ink">{detail.name}</p>
                   <p className="mt-1 max-w-sm text-[12.5px] text-ink-faint">
@@ -662,6 +677,17 @@ export function Thread({
         </>
       ) : null}
 
+      <PeopleModal
+        message={whoOf ? messages.find((item) => item.id === whoOf.id) ?? null : null}
+        mode={whoOf?.mode ?? "reactions"}
+        people={people}
+        me={me}
+        onClose={() => setWhoOf(null)}
+        onRemoveReaction={(message, emoji) => {
+          void patchMessage(message, { action: "react", emoji });
+          if (message.reactions.flatMap((reaction) => reaction.userIds).length <= 1) setWhoOf(null);
+        }}
+      />
       <PollModal open={pollOpen} onClose={() => setPollOpen(false)} onSend={sendPoll} />
       <QuickCreateModal kind={quickKind} onClose={() => setQuickKind(null)} onCreate={quickCreate} />
       <SaveShareModal key={saving?.id ?? "none"} share={saving?.share ?? null} onClose={() => setSaving(null)} onSave={saveShare} />

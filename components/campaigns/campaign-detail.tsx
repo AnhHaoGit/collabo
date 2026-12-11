@@ -24,6 +24,7 @@ import {
   ShieldIcon,
   SparklesIcon,
   UsersIcon,
+  TrashIcon,
 } from "@/components/icons";
 import { usePreferences } from "@/components/preferences";
 import { Tabs } from "@/components/tabs";
@@ -52,7 +53,10 @@ import {
   formatDate,
   formatVnd,
   labelOf,
+  APPLY_LIMITS,
+  applicationIssues,
   type ActivityEntry,
+  type ApplicationInput,
   type CampaignStatus,
   type CampaignView,
 } from "@/lib/campaign-types";
@@ -178,6 +182,21 @@ export function CampaignDetail({
     if (!response.ok) toast.error(await readError(response, t.toast.saveFailed));
     else {
       toast.success("Application withdrawn.");
+      await load();
+    }
+    setBusy(null);
+  }
+
+  async function respondInvite(accept: boolean) {
+    setBusy("invite");
+    const response = await fetch(`/api/campaigns/${campaignId}/invites/respond`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ accept }),
+    });
+    if (!response.ok) toast.error(await readError(response, t.toast.saveFailed));
+    else {
+      toast.success(accept ? "Welcome aboard! You joined the campaign." : "Invitation declined.");
       await load();
     }
     setBusy(null);
@@ -580,7 +599,22 @@ export function CampaignDetail({
             onApply={() => setApplyOpen(true)}
             onWithdraw={withdraw}
             onLeave={() => setLeaveOpen(true)}
+            onRespond={respondInvite}
           />
+
+          {campaign.lockedAgency ? (
+            <section className="card p-5">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-faint">Partner agency</p>
+              <Link href={`/app/search/agency/${campaign.lockedAgency.id}`} className="mt-3 flex items-center gap-3 rounded-2xl transition-opacity hover:opacity-85">
+                <BrandLogo brand={campaign.lockedAgency} size="md" />
+                <div className="min-w-0">
+                  <p className="truncate text-[15px] font-semibold text-ink">{campaign.lockedAgency.name}</p>
+                  <p className="text-[12px] text-ink-faint">Collaborating on this campaign</p>
+                </div>
+              </Link>
+              <p className="mt-3 text-[12px] leading-relaxed text-ink-soft">Only members of {campaign.lockedAgency.name} can join as an agency.</p>
+            </section>
+          ) : null}
 
           <SectionCard title="Contact">
             {campaign.contact ? (
@@ -614,11 +648,6 @@ export function CampaignDetail({
                 </li>
               ))}
             </ul>
-            {campaign.lockedAgency ? (
-              <p className="mt-4 rounded-xl bg-cream px-3 py-2.5 text-[12px] leading-relaxed text-ink-soft">
-                Working with agency <span className="font-semibold text-ink">{campaign.lockedAgency.name}</span>. Only its members can apply as an agency.
-              </p>
-            ) : null}
           </SectionCard>
         </aside>
       </div>
@@ -683,13 +712,14 @@ function viewerIdFrom(campaign: CampaignView): string {
   return campaign.viewer.role ? "me" : "";
 }
 
-function ApplyCard({ campaign, deadline, busy, onApply, onWithdraw, onLeave }: {
+function ApplyCard({ campaign, deadline, busy, onApply, onWithdraw, onLeave, onRespond }: {
   campaign: CampaignView;
   deadline: number | null;
   busy: string | null;
   onApply: () => void;
   onWithdraw: () => void;
   onLeave: () => void;
+  onRespond: (accept: boolean) => void;
 }) {
   const viewer = campaign.viewer;
   const f = campaign.fields;
@@ -714,6 +744,36 @@ function ApplyCard({ campaign, deadline, busy, onApply, onWithdraw, onLeave }: {
   }
 
   const application = viewer.application;
+
+  if (viewer.invite) {
+    const invite = viewer.invite;
+    return (
+      <div className="accent-campaign card overflow-hidden">
+        <div className="accent-gradient px-5 py-4">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#ffffff]/85">You are invited</p>
+          <p className="mt-1 text-[15px] font-semibold text-[#ffffff]">{invite.invitedBy.username} wants you on this campaign</p>
+        </div>
+        <div className="p-5">
+          {invite.message ? <p className="whitespace-pre-line rounded-xl bg-cream px-3.5 py-3 text-[13px] leading-relaxed text-ink-soft">“{invite.message}”</p> : null}
+          <dl className="mt-3 grid gap-1.5 text-[12.5px]">
+            {invite.offeredFee !== null ? (
+              <div className="flex justify-between gap-3"><dt className="text-ink-faint">Offered fee</dt><dd className="font-semibold text-ink">{formatVnd(invite.offeredFee)}</dd></div>
+            ) : null}
+            {invite.company ? (
+              <div className="flex justify-between gap-3"><dt className="text-ink-faint">Joining for</dt><dd className="font-semibold text-ink">{invite.company.name}</dd></div>
+            ) : null}
+            <div className="flex justify-between gap-3"><dt className="text-ink-faint">Sent</dt><dd className="text-ink">{formatDate(invite.createdAt)}</dd></div>
+          </dl>
+          <div className="mt-4 grid grid-cols-2 gap-2">
+            <button type="button" className="btn btn-secondary" disabled={busy === "invite"} onClick={() => onRespond(false)}>Decline</button>
+            <button type="button" className="btn btn-primary" disabled={busy === "invite"} onClick={() => onRespond(true)}>
+              {busy === "invite" ? "Saving…" : "Accept"}
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="accent-campaign card overflow-hidden">
@@ -775,60 +835,156 @@ function ApplyModal({ open, campaign, onClose, onDone }: {
 }) {
   const questions = campaign.fields.resources.applicationQuestions;
   const agencies = campaign.viewer.applyAgencies;
-  const [message, setMessage] = useState("");
-  const [answers, setAnswers] = useState<string[]>([]);
-  const [agencyId, setAgencyId] = useState("");
+  const needsFee = !campaign.viewer.sameBrand;
+  const [draft, setDraft] = useState<Omit<ApplicationInput, "agencyId">>({
+    message: "",
+    proposedFee: null,
+    feeNegotiable: false,
+    availableFrom: "",
+    contentIdea: "",
+    links: [""],
+    answers: [],
+    agreed: false,
+  });
+  const [tried, setTried] = useState(false);
   const [sending, setSending] = useState(false);
-  const chosenAgency = agencyId || agencies[0]?.id || "";
+  const agency = agencies[0] ?? null;
+  const input: ApplicationInput = { ...draft, agencyId: agency?.id ?? "", links: draft.links.filter((link) => link.trim()) };
+  const issues = applicationIssues({ ...draft, agencyId: "", links: draft.links }, questions, { needsFee, endDate: campaign.fields.timeline.endDate });
+  const patch = (next: Partial<typeof draft>) => setDraft((current) => ({ ...current, ...next }));
+  const err = (key: string) => (tried && issues[key] ? <span className="mt-1 block text-[11.5px] text-danger">{issues[key]}</span> : null);
+  const fee = campaign.fields.budget;
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
-    if (questions.some((_, i) => !(answers[i] ?? "").trim())) {
-      toast.error("Answer every question from the brand.");
+    setTried(true);
+    const first = Object.values(issues)[0];
+    if (first) {
+      toast.error(first);
       return;
     }
     setSending(true);
     const response = await fetch(`/api/campaigns/${campaign.id}/applications`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ message, answers, agencyId: chosenAgency }),
+      body: JSON.stringify(input),
     });
     setSending(false);
     if (!response.ok) {
       toast.error(await readError(response, "Could not send the application."));
       return;
     }
-    toast.success("Application sent. You will see the answer here.");
-    setMessage("");
-    setAnswers([]);
+    toast.success("Application sent. The Campaign Leads were notified in chat.");
+    setTried(false);
     onDone();
   }
 
   return (
-    <Modal open={open} onClose={() => (sending ? undefined : onClose())} title={`Apply to ${campaign.fields.overview.name}`} description={`${campaign.brand.name} will review your profile and note.`} icon={<SparklesIcon className="h-[18px] w-[18px]" />} size="lg">
-      <form onSubmit={submit} className="grid gap-4">
-        {agencies.length ? (
-          <label className="block">
-            <span className="field-label">Apply for agency <span className="text-danger">*</span></span>
-            <select className="field" value={chosenAgency} onChange={(event) => setAgencyId(event.target.value)} disabled={agencies.length === 1}>
-              {agencies.map((agency) => <option key={agency.id} value={agency.id}>{agency.name}</option>)}
-            </select>
-            <span className="field-hint block">
-              {campaign.lockedAgency ? "This campaign already works with this agency." : "Once one agency is approved, only its members can join."}
-            </span>
-          </label>
+    <Modal open={open} onClose={() => (sending ? undefined : onClose())} title={`Apply to ${campaign.fields.overview.name}`} description={`${campaign.brand.name} sees this with your full profile.`} icon={<SparklesIcon className="h-[18px] w-[18px]" />} size="lg">
+      <form onSubmit={submit} noValidate className="grid gap-4">
+        {agency ? (
+          <div className="flex items-center gap-3 rounded-2xl border border-line bg-cream/70 px-4 py-3">
+            <BrandLogo brand={agency} size="sm" />
+            <div className="min-w-0 flex-1">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-ink-faint">Applying for agency</p>
+              <p className="truncate text-[13.5px] font-semibold text-ink">{agency.name}</p>
+            </div>
+            <span className="text-[11.5px] text-ink-faint">{campaign.lockedAgency ? "Partner agency" : "First agency in locks the spot"}</span>
+          </div>
         ) : null}
+
         <label className="block">
-          <span className="field-label">Note to the brand</span>
-          <textarea className="field min-h-[110px]" maxLength={1000} value={message} onChange={(event) => setMessage(event.target.value)} placeholder="Why you are a good fit, past results, ideas…" />
-          <span className="field-hint block text-right">{message.length}/1000</span>
+          <span className="field-label">
+            <span>Why you are a good fit <span className="text-danger">*</span></span>
+            <span className="field-optional">{draft.message.trim().length}/{APPLY_LIMITS.message}</span>
+          </span>
+          <textarea className="field min-h-[110px] resize-y" maxLength={APPLY_LIMITS.message} value={draft.message} onChange={(event) => patch({ message: event.target.value })} placeholder="Your audience, past results with similar brands, why this campaign…" aria-invalid={Boolean(tried && issues.message)} />
+          {err("message")}
         </label>
+
+        {needsFee ? (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="block">
+              <span className="field-label"><span>Your fee (VND) <span className="text-danger">*</span></span></span>
+              <input
+                className="field"
+                type="number"
+                inputMode="numeric"
+                min={0}
+                step={100000}
+                value={draft.proposedFee ?? ""}
+                disabled={draft.feeNegotiable && draft.proposedFee === null}
+                onChange={(event) => patch({ proposedFee: event.target.value === "" ? null : Number(event.target.value) })}
+                placeholder={fee.feeMin || fee.feeMax ? `Brand range ${formatVnd(fee.feeMin)} – ${formatVnd(fee.feeMax)}` : "e.g. 15000000"}
+                aria-invalid={Boolean(tried && issues.proposedFee)}
+              />
+              <span className="mt-2 flex items-center gap-2 text-[12.5px] text-ink-soft">
+                <input type="checkbox" className="h-4 w-4 accent-[var(--color-sage)]" checked={draft.feeNegotiable} onChange={(event) => patch({ feeNegotiable: event.target.checked })} id="fee-open" />
+                <label htmlFor="fee-open">Open to discuss</label>
+              </span>
+              {draft.proposedFee ? <span className="field-hint block">{formatVnd(draft.proposedFee)}</span> : null}
+              {err("proposedFee")}
+            </label>
+            <label className="block">
+              <span className="field-label"><span>Available from</span><span className="field-optional">optional</span></span>
+              <input className="field" type="date" value={draft.availableFrom} max={campaign.fields.timeline.endDate || undefined} onChange={(event) => patch({ availableFrom: event.target.value })} aria-invalid={Boolean(tried && issues.availableFrom)} />
+              {err("availableFrom")}
+            </label>
+          </div>
+        ) : null}
+
+        <label className="block">
+          <span className="field-label">
+            <span>Content idea</span>
+            <span className="field-optional">optional · {draft.contentIdea.trim().length}/{APPLY_LIMITS.idea}</span>
+          </span>
+          <textarea className="field min-h-[80px] resize-y" maxLength={APPLY_LIMITS.idea} value={draft.contentIdea} onChange={(event) => patch({ contentIdea: event.target.value })} placeholder="A hook, format or angle you would use for this brief." />
+          {err("contentIdea")}
+        </label>
+
+        <div>
+          <span className="field-label"><span>Work samples</span><span className="field-optional">optional · up to {APPLY_LIMITS.links}</span></span>
+          <div className="grid gap-2">
+            {draft.links.map((link, index) => (
+              <div key={index}>
+                <div className="flex gap-2">
+                  <input className="field" type="url" inputMode="url" value={link} placeholder="https://tiktok.com/@you/video/…" onChange={(event) => patch({ links: draft.links.map((item, i) => (i === index ? event.target.value : item)) })} aria-invalid={Boolean(tried && issues[`link.${index}`])} />
+                  {draft.links.length > 1 ? (
+                    <button type="button" className="icon-button shrink-0" aria-label="Remove link" onClick={() => patch({ links: draft.links.filter((_, i) => i !== index) })}>
+                      <TrashIcon className="h-4 w-4" />
+                    </button>
+                  ) : null}
+                </div>
+                {err(`link.${index}`)}
+              </div>
+            ))}
+          </div>
+          {draft.links.length < APPLY_LIMITS.links ? (
+            <button type="button" className="mt-2 text-[12px] font-medium text-sage-dark hover:underline" onClick={() => patch({ links: [...draft.links, ""] })}>
+              + Add another link
+            </button>
+          ) : null}
+        </div>
+
         {questions.map((question, i) => (
           <label key={question} className="block">
-            <span className="field-label">{question} <span className="text-danger">*</span></span>
-            <textarea className="field min-h-[80px]" maxLength={600} value={answers[i] ?? ""} onChange={(event) => setAnswers((current) => { const next = [...current]; next[i] = event.target.value; return next; })} />
+            <span className="field-label">
+              <span>{question} <span className="text-danger">*</span></span>
+              <span className="field-optional">{(draft.answers[i] ?? "").trim().length}/{APPLY_LIMITS.answer}</span>
+            </span>
+            <textarea className="field min-h-[80px] resize-y" maxLength={APPLY_LIMITS.answer} value={draft.answers[i] ?? ""} onChange={(event) => patch({ answers: Object.assign([...draft.answers], { [i]: event.target.value }) })} aria-invalid={Boolean(tried && issues[`answer.${i}`])} />
+            {err(`answer.${i}`)}
           </label>
         ))}
+
+        <label className="flex items-start gap-2.5 rounded-2xl border border-line bg-cream/60 px-4 py-3 text-[12.5px] leading-relaxed text-ink-soft">
+          <input type="checkbox" className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--color-sage)]" checked={draft.agreed} onChange={(event) => patch({ agreed: event.target.checked })} />
+          <span>
+            I read the brief and can deliver within the timeline ({formatDate(campaign.fields.timeline.startDate)} – {formatDate(campaign.fields.timeline.endDate)}).
+            {err("agreed")}
+          </span>
+        </label>
+
         <div className="flex flex-wrap justify-end gap-2 pt-1">
           <button type="button" className="btn btn-secondary" onClick={onClose} disabled={sending}>Cancel</button>
           <button type="submit" className="btn btn-primary" disabled={sending}>{sending ? "Sending…" : "Send application"}</button>

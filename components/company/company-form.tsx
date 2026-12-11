@@ -36,6 +36,7 @@ import {
   type CompanyFields,
   type CompanyKind,
   type MediaItem,
+  parseCompanyFields,
 } from "@/lib/profile";
 import type { UserRole } from "@/lib/validation";
 
@@ -185,6 +186,15 @@ export function CompanyForm({ companyId }: { companyId?: string }) {
       phone: phone.digits,
       phoneCountry: phone.country,
     };
+
+    /* Same checks as the server, so mistakes show up before the request. */
+    const check = parseCompanyFields(payload, draft.kind);
+    if (check.error) {
+      setError(check.error);
+      toast.error(check.error);
+      setSaving(false);
+      return;
+    }
 
     try {
       const response = await fetch(

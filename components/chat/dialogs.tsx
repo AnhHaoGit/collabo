@@ -9,7 +9,8 @@ import { EventFields, draftForDay, draftToPayload, type EventDraft } from "@/com
 import { NoteFields, emptyNote, type NoteDraft } from "@/components/planner/notes-page";
 import { ReminderField, api, errorText } from "@/components/planner/shared";
 import { TodoFields, emptyTodo, todoPayload, type TodoDraft } from "@/components/planner/todo-form";
-import { CHAT_LIMITS, type ChatPerson, type ShareKind, type SharedItem } from "@/lib/chat-types";
+import { CHAT_LIMITS, type ChatMessage, type ChatPerson, type ShareKind, type SharedItem } from "@/lib/chat-types";
+import { AppleEmoji } from "@/components/chat/rich-text";
 import { NO_REMINDER, type Reminder } from "@/lib/planner-types";
 import { ROLE_META } from "@/lib/validation";
 
@@ -463,6 +464,121 @@ export function SaveShareModal({
       }
     >
       {canRemind ? <ReminderField value={reminder} onChange={setReminder} compact /> : <p className="text-[13px] text-ink-soft">No reminder needed.</p>}
+    </Modal>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Who reacted / who voted                                             */
+/* ------------------------------------------------------------------ */
+
+export function PeopleModal({
+  message,
+  mode,
+  people,
+  me,
+  onClose,
+  onRemoveReaction,
+}: {
+  message: ChatMessage | null;
+  mode: "reactions" | "votes";
+  people: Map<string, ChatPerson>;
+  me: string;
+  onClose: () => void;
+  onRemoveReaction: (message: ChatMessage, emoji: string) => void;
+}) {
+  const [tab, setTab] = useState("all");
+
+  const nameOf = (id: string) => (id === me ? "You" : people.get(id)?.username ?? "Former member");
+  const row = (id: string, trailing: React.ReactNode) => {
+    const person = people.get(id);
+    return (
+      <li key={id} className="flex items-center gap-3 rounded-2xl px-2 py-2">
+        <Avatar src={person?.avatarUrl} name={person?.username ?? "?"} size="sm" />
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-[13.5px] font-medium text-ink">{nameOf(id)}</p>
+          {person?.headline ? <p className="truncate text-[11.5px] text-ink-faint">{person.headline}</p> : null}
+        </div>
+        {trailing}
+      </li>
+    );
+  };
+
+  let body: React.ReactNode = null;
+
+  if (message && mode === "reactions") {
+    const reactions = message.reactions;
+    const all = reactions.flatMap((reaction) => reaction.userIds.map((id) => ({ id, emoji: reaction.emoji })));
+    const shown = tab === "all" ? all : all.filter((item) => item.emoji === tab);
+    body = (
+      <>
+        <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
+          <button type="button" className="chip shrink-0" data-active={tab === "all"} onClick={() => setTab("all")}>
+            All {all.length}
+          </button>
+          {reactions.map((reaction) => (
+            <button key={reaction.emoji} type="button" className="chip shrink-0 gap-1" data-active={tab === reaction.emoji} onClick={() => setTab(reaction.emoji)}>
+              <AppleEmoji emoji={reaction.emoji} className="h-4 w-4" /> {reaction.userIds.length}
+            </button>
+          ))}
+        </div>
+        <ul className="chat-scroll -mx-2 mt-2 max-h-[50vh] overflow-y-auto">
+          {shown.map((item) =>
+            row(
+              `${item.id}`,
+              <span className="flex items-center gap-2">
+                {item.id === me ? (
+                  <button type="button" className="text-[11.5px] font-medium text-danger hover:underline" onClick={() => onRemoveReaction(message, item.emoji)}>
+                    Remove
+                  </button>
+                ) : null}
+                <AppleEmoji emoji={item.emoji} className="h-5 w-5" />
+              </span>,
+            ),
+          )}
+        </ul>
+      </>
+    );
+  }
+
+  if (message?.poll && mode === "votes") {
+    const poll = message.poll;
+    const total = new Set(poll.options.flatMap((option) => option.voterIds)).size;
+    body = (
+      <div className="chat-scroll -mx-2 max-h-[56vh] space-y-4 overflow-y-auto px-2">
+        {poll.options.map((option) => (
+          <section key={option.id}>
+            <div className="flex items-baseline justify-between gap-3 border-b border-line pb-1.5">
+              <p className="min-w-0 truncate text-[13px] font-semibold text-ink">{option.text}</p>
+              <span className="shrink-0 text-[11.5px] text-ink-faint">
+                {option.voterIds.length} vote{option.voterIds.length === 1 ? "" : "s"}
+                {total ? ` · ${Math.round((option.voterIds.length / total) * 100)}%` : ""}
+              </span>
+            </div>
+            {option.voterIds.length ? (
+              <ul className="-mx-2 mt-1">{option.voterIds.map((id) => row(id, null))}</ul>
+            ) : (
+              <p className="py-2 text-[12px] text-ink-faint">No votes yet.</p>
+            )}
+          </section>
+        ))}
+      </div>
+    );
+  }
+
+  return (
+    <Modal
+      open={Boolean(message)}
+      onClose={() => {
+        setTab("all");
+        onClose();
+      }}
+      title={mode === "votes" ? message?.poll?.question ?? "Votes" : "Reactions"}
+      description={mode === "votes" ? (message?.poll?.multiple ? "People could pick more than one answer." : "Who picked each answer.") : "Who reacted to this message."}
+      icon={mode === "votes" ? <BarChart3 className="h-[18px] w-[18px]" /> : <Users className="h-[18px] w-[18px]" />}
+      size="sm"
+    >
+      {body}
     </Modal>
   );
 }

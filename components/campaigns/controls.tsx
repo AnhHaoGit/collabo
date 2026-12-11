@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { toast } from "react-toastify";
 import { CheckIcon, FileIcon, PlusIcon, TrashIcon } from "@/components/icons";
 import {
@@ -61,11 +62,13 @@ export function Modal({
     };
   }, [open]);
 
-  if (!open) return null;
+  if (!open || typeof document === "undefined") return null;
 
   const width = size === "sm" ? "max-w-md" : size === "lg" ? "max-w-2xl" : "max-w-lg";
 
-  return (
+  /* Portal: a transformed ancestor (hover lift on cards) would otherwise
+     trap this fixed overlay inside it. */
+  return createPortal(
     <div
       className="vv-fixed fixed inset-0 z-[90] flex items-end justify-center bg-black/45 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
       onClick={onClose}
@@ -93,7 +96,8 @@ export function Modal({
         {children ? <div className="mt-5">{children}</div> : null}
         {footer ? <div className="mt-6 flex flex-wrap justify-end gap-2">{footer}</div> : null}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

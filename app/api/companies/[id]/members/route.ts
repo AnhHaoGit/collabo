@@ -97,6 +97,10 @@ export async function POST(request: Request, context: RouteContext) {
     return jsonError("That member is already in this company.", 409);
   }
 
+  if (status === "other-agency") {
+    return jsonError("That member already works for another agency. People can belong to one agency only.", 409);
+  }
+
   const detail = await getCompanyDetail(id, current.id);
 
   return Response.json(detail, { status: 201 });

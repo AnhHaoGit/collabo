@@ -9,6 +9,7 @@ import { FavouriteButton } from "@/components/favourite-button";
 import { Chips } from "@/components/form/chip-select";
 import { SectionCard } from "@/components/form/fields";
 import { Gallery } from "@/components/gallery";
+import { JoinCard } from "@/components/company/join-requests";
 import { PlatformLink } from "@/components/platform-icon";
 import { Tabs } from "@/components/tabs";
 import {
@@ -428,6 +429,10 @@ export function CompanyDetailPage({
         </div>
 
         <aside className="space-y-5">
+          {!company.myRole && company.kind === "brand" ? (
+            <JoinCard companyId={company.id} companyName={company.name} />
+          ) : null}
+
           <SectionCard title={copy.sections.contact}>
             <InfoList>
               {company.email ? (
@@ -484,13 +489,14 @@ export function CompanyDetailPage({
             </InfoList>
           </SectionCard>
 
-          <section className="card-soft p-6">
-            <h2 className="section-title">{copy.sections.permissions}</h2>
-            <p className="mt-3 text-[12.5px] leading-relaxed text-ink-soft">
-              Only admins can edit this profile, manage the team or delete the
-              company.
-            </p>
-            {isAdmin ? (
+          {/* Only admins can act on permissions; everyone else doesn't need the card. */}
+          {isAdmin ? (
+            <section className="card-soft p-6">
+              <h2 className="section-title">{copy.sections.permissions}</h2>
+              <p className="mt-3 text-[12.5px] leading-relaxed text-ink-soft">
+                Only admins can edit this profile, manage the team or delete the
+                company.
+              </p>
               <button
                 type="button"
                 className="btn btn-secondary btn-sm mt-4 w-full text-danger"
@@ -500,18 +506,8 @@ export function CompanyDetailPage({
                 <TrashIcon className="h-3.5 w-3.5" />
                 {deleting ? "Deleting…" : copy.actions.deleteCompany}
               </button>
-            ) : company.myRole ? (
-              <p className="mt-4 inline-flex items-center gap-1.5 text-[12px] text-ink-faint">
-                <BuildingIcon className="h-3.5 w-3.5" />
-                You are a member of this profile.
-              </p>
-            ) : (
-              <p className="mt-4 inline-flex items-center gap-1.5 text-[12px] text-ink-faint">
-                <BuildingIcon className="h-3.5 w-3.5" />
-                Public profile. Only its admins can edit it.
-              </p>
-            )}
-          </section>
+            </section>
+          ) : null}
 
           <section className="card-soft p-6">
             <h2 className="section-title">{t.profile.lastActive}</h2>

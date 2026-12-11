@@ -11,6 +11,7 @@ import {
   SearchIcon,
 } from "@/components/icons";
 import { ROLE_META } from "@/lib/validation";
+import { MyInvitations } from "@/components/campaigns/my-invitations";
 
 const QUICK_ACTIONS = [
   {
@@ -127,6 +128,8 @@ export function HomeContent() {
           </div>
         </div>
       </section>
+
+      {!isBrand ? <MyInvitations /> : null}
 
       <section className="mt-10">
         <div className="flex items-end justify-between gap-4">

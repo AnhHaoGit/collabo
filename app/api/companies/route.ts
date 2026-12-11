@@ -1,5 +1,6 @@
 import { jsonError } from "@/lib/api-response";
 import {
+  agencyOfUser,
   createCompany,
   listCompaniesForUser,
 } from "@/lib/db/companies";
@@ -42,6 +43,10 @@ export async function POST(request: Request) {
 
   /* The account role decides the profile type: brands only make brands. */
   const kind = current.role === "brand" ? "brand" : "agency";
+
+  if (kind === "agency" && (await agencyOfUser(current.id))) {
+    return jsonError("You already work for an agency. Leave it before you create another one.", 409);
+  }
   const result = parseCompanyFields(payload, kind);
 
   if (!result.fields) {

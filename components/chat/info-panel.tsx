@@ -121,7 +121,10 @@ export function InfoPanel({
   }
 
   async function uploadPhoto(file: File) {
-    if (!file.type.startsWith("image/")) return toast.error("Pick an image.");
+    if (!["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif"].includes(file.type)) {
+      return toast.error("Use a JPEG, PNG, WebP, GIF or AVIF image.");
+    }
+    if (file.size > 8 * 1024 * 1024) return toast.error("The group photo can be 8 MB at most.");
     const form = new FormData();
     form.append("file", file);
     try {

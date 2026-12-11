@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "react-toastify";
-import { ChipSelect } from "@/components/form/chip-select";
+import { MultiSelectDropdown } from "@/components/form/multi-select";
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
@@ -518,13 +518,12 @@ function FilterControl({
         <p className="field-label">
           <span>{filter.label}</span>
         </p>
-        <div className="flex flex-wrap gap-1.5">
-          <ChipSelect
-            options={filter.options}
-            value={selected}
-            onChange={onChange}
-          />
-        </div>
+        <MultiSelectDropdown
+          options={filter.options}
+          value={selected}
+          onChange={onChange}
+          label={filter.label}
+        />
       </div>
     );
   }

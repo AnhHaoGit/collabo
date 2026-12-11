@@ -7,10 +7,19 @@ import type { MediaItem } from "@/lib/profile";
 
 const IMAGE_LIMIT = 8 * 1024 * 1024;
 const VIDEO_LIMIT = 60 * 1024 * 1024;
+const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif"];
+const VIDEO_TYPES = ["video/mp4", "video/quicktime", "video/webm"];
+
+export const IMAGE_HINT = "JPEG, PNG, WebP, GIF or AVIF · up to 8 MB";
+export const VIDEO_HINT = "MP4, MOV or WebM · up to 60 MB";
 
 async function sendFile(file: File): Promise<string> {
   const isVideo = file.type.startsWith("video/");
   const limit = isVideo ? VIDEO_LIMIT : IMAGE_LIMIT;
+
+  if (!(isVideo ? VIDEO_TYPES : IMAGE_TYPES).includes(file.type)) {
+    throw new Error(isVideo ? "Use an MP4, MOV or WebM video." : "Use a JPEG, PNG, WebP, GIF or AVIF image.");
+  }
 
   if (file.size > limit) {
     throw new Error(
@@ -142,7 +151,10 @@ export function UploadField({
         />
       </div>
 
-      {hint ? <span className="field-hint block">{hint}</span> : null}
+      <span className="field-hint block">
+        {hint ? `${hint} · ` : ""}
+        {kind === "video" ? VIDEO_HINT : IMAGE_HINT}
+      </span>
     </div>
   );
 }
@@ -237,6 +249,9 @@ export function MediaUploader({
         className="hidden"
         onChange={(event) => void handleFile(event.target.files?.[0], "video")}
       />
+      <span className="field-hint mt-1.5 block">
+        {hint ? `${hint} · ` : ""}Photos up to 8 MB, videos up to 60 MB · {items.length}/{max} files
+      </span>
 
       {items.length ? (
         <ul className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

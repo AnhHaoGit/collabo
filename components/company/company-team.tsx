@@ -13,6 +13,7 @@ import {
 } from "@/components/icons";
 import { usePreferences } from "@/components/preferences";
 import { PageShell } from "@/components/ui";
+import { JoinRequestsSection } from "@/components/company/join-requests";
 import type { CompanyDetail, CompanyMemberRole } from "@/lib/company-types";
 
 export function CompanyTeamPage({ companyId }: { companyId: string }) {
@@ -250,6 +251,10 @@ export function CompanyTeamPage({ companyId }: { companyId: string }) {
           {copy.team.onlyAdmins}
         </p>
       )}
+
+      {isAdmin && company.kind === "brand" ? (
+        <JoinRequestsSection companyId={company.id} onChanged={() => void load()} />
+      ) : null}
 
       <section className="card p-6 sm:p-7">
         <div className="flex flex-wrap items-center justify-between gap-2">

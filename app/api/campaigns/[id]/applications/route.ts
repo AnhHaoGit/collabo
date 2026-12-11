@@ -35,15 +35,21 @@ export async function POST(request: Request, context: RouteContext) {
   const loaded = await loadCampaign(context);
   if (!loaded.ok) return loaded.response;
 
-  const payload = await readJson<{ agencyId?: unknown; message?: unknown; answers?: unknown }>(request);
+  const payload = await readJson<Record<string, unknown>>(request);
   if (!payload) return jsonError("Invalid request body.");
+  const text = (value: unknown) => (typeof value === "string" ? value : "");
+  const fee = typeof payload.proposedFee === "number" ? payload.proposedFee : null;
 
   const result = await applyToCampaign(loaded.campaign, loaded.viewer, {
-    agencyId: typeof payload.agencyId === "string" ? payload.agencyId : "",
-    message: typeof payload.message === "string" ? payload.message : "",
-    answers: Array.isArray(payload.answers)
-      ? payload.answers.map((answer) => (typeof answer === "string" ? answer : ""))
-      : [],
+    agencyId: text(payload.agencyId),
+    message: text(payload.message),
+    proposedFee: fee,
+    feeNegotiable: payload.feeNegotiable === true,
+    availableFrom: text(payload.availableFrom),
+    contentIdea: text(payload.contentIdea),
+    links: Array.isArray(payload.links) ? payload.links.map(text).slice(0, 5) : [],
+    answers: Array.isArray(payload.answers) ? payload.answers.map(text) : [],
+    agreed: payload.agreed === true,
   });
 
   if (!result.ok) return jsonError(result.error, result.status);

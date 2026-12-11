@@ -276,10 +276,22 @@ export async function deleteCompany(id: string): Promise<boolean> {
   return result.deletedCount === 1;
 }
 
+/** The one agency an agency member belongs to, if any (members work for one agency only). */
+export async function agencyOfUser(userId: string): Promise<CompanyDocument | null> {
+  const collection = await getCompaniesCollection("agency");
+  return collection.findOne({ "members.userId": userId });
+}
+
+/** True when the member already belongs to at least one brand. */
+export async function isInAnyBrand(userId: string): Promise<boolean> {
+  const collection = await getCompaniesCollection("brand");
+  return (await collection.countDocuments({ "members.userId": userId }, { limit: 1 })) > 0;
+}
+
 export async function addCompanyMember(
   id: string,
   userId: string,
-): Promise<"added" | "exists" | "missing"> {
+): Promise<"added" | "exists" | "missing" | "other-agency"> {
   if (!ObjectId.isValid(id)) {
     return "missing";
   }
@@ -294,6 +306,12 @@ export async function addCompanyMember(
 
   if (existing.members.some((member) => member.userId === userId)) {
     return "exists";
+  }
+
+  /* An agency member works for exactly one agency. */
+  if (existing.kind === "agency") {
+    const current = await agencyOfUser(userId);
+    if (current && String(current._id) !== id) return "other-agency";
   }
 
   await collection.updateOne(

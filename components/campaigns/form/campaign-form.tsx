@@ -143,7 +143,11 @@ export function CampaignForm({ campaignId }: { campaignId?: string }) {
   }, [dirty]);
 
   const issues = useMemo(() => sectionIssues(fields), [fields]);
-  const doneKeys = SECTION_KEYS.filter((key) => !Object.keys(issues[key]).length);
+  /* A step only counts as done once the member has opened it: some steps
+     (like Files & contact) are valid from their defaults alone. */
+  const isDone = (key: SectionKey) =>
+    !Object.keys(issues[key]).length && (visited.has(key) || key === active);
+  const doneKeys = SECTION_KEYS.filter(isDone);
   const progress = Math.round((doneKeys.length / SECTION_KEYS.length) * 100);
   const brand = brands.find((item) => item.id === brandId) ?? null;
   const team = brand?.team ?? [];
@@ -218,6 +222,12 @@ export function CampaignForm({ campaignId }: { campaignId?: string }) {
 
   function requestPublish() {
     const firstBroken = SECTION_KEYS.find((key) => Object.keys(issues[key]).length);
+    const firstUnseen = SECTION_KEYS.find((key) => !visited.has(key) && key !== active);
+    if (!firstBroken && firstUnseen) {
+      goTo(firstUnseen);
+      toast.info(`Check “${SECTION_META[firstUnseen].title}” before you publish.`);
+      return;
+    }
     if (firstBroken) {
       setShowAll(true);
       setActive(firstBroken);
@@ -351,9 +361,9 @@ export function CampaignForm({ campaignId }: { campaignId?: string }) {
 
           <nav aria-label="Campaign sections" className="-mx-1 mt-4 flex gap-1 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible lg:pb-0">
             {SECTION_KEYS.map((key, position) => {
-              const done = !Object.keys(issues[key]).length;
+              const done = isDone(key);
               const current = key === active;
-              const flagged = !done && (showAll || visited.has(key));
+              const flagged = Object.keys(issues[key]).length > 0 && (showAll || visited.has(key));
               return (
                 <button
                   key={key}

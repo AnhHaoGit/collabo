@@ -7,6 +7,7 @@ import { useSession } from "next-auth/react";
 import { Avatar } from "@/components/avatar";
 import { FavouriteButton } from "@/components/favourite-button";
 import { MessageButton } from "@/components/message-button";
+import { BookButton } from "@/components/campaigns/book-button";
 import { Chips } from "@/components/form/chip-select";
 import { SectionCard } from "@/components/form/fields";
 import { Gallery } from "@/components/gallery";
@@ -53,6 +54,8 @@ import {
   countryByCode,
   type ProfileUser,
   type SocialStat,
+  timezoneLabel,
+  timezoneShort,
 } from "@/lib/profile";
 
 type ProfileState = {
@@ -118,6 +121,7 @@ export function ProfileView({
   backHref,
   backLabel,
   favouriteKind,
+  embedded = false,
 }: {
   /** When set, the page shows another member's public profile. */
   userId?: string;
@@ -125,7 +129,10 @@ export function ProfileView({
   backLabel?: string;
   /** Shows a favourite button for this search kind on public profiles. */
   favouriteKind?: SearchKind;
+  /** Rendered inside another page (application review): no page frame. */
+  embedded?: boolean;
 } = {}) {
+  const Shell = embedded ? EmbeddedShell : PageShell;
   const { t } = usePreferences();
   const { data: session } = useSession();
   const copy = t.profile;
@@ -235,22 +242,22 @@ export function ProfileView({
 
   if (state.loading) {
     return (
-      <PageShell>
+      <Shell>
         <div className="h-72 animate-pulse rounded-panel bg-white/50" />
-      </PageShell>
+      </Shell>
     );
   }
 
   if (!state.profile) {
     return (
-      <PageShell>
+      <Shell>
         <p role="alert" className="alert alert-error">
           {state.error ?? t.toast.loadFailed}
         </p>
         <button type="button" className="btn btn-secondary mt-4" onClick={load}>
           Try again
         </button>
-      </PageShell>
+      </Shell>
     );
   }
 
@@ -283,7 +290,7 @@ export function ProfileView({
   const activeTab = tabs.some((item) => item.id === tab) ? tab : "overview";
 
   return (
-    <PageShell>
+    <Shell>
       {backHref ? (
         <Link
           href={backHref}
@@ -378,6 +385,10 @@ export function ProfileView({
               </div>
             ) : session?.user?.id !== profile.id ? (
               <div className="flex flex-wrap items-center gap-2">
+                {/* Brand people book creators (and agency members) for their campaigns. */}
+                {session?.user?.role === "brand" && (isKol || profile.role === "agency") ? (
+                  <BookButton userId={profile.id} username={profile.username} label={isKol ? "Book now" : "Invite to campaign"} />
+                ) : null}
                 <MessageButton userId={profile.id} name={profile.username} />
                 {favouriteKind ? <FavouriteButton kind={favouriteKind} targetId={profile.id} /> : null}
               </div>
@@ -391,7 +402,7 @@ export function ProfileView({
               </MetaPill>
             ) : null}
             <MetaPill icon={<ClockIcon className="h-3.5 w-3.5" />}>
-              {profile.timezone}
+              {timezoneLabel(profile.timezone)}
             </MetaPill>
             {kol?.languages.length ? (
               <MetaPill icon={<GlobeIcon className="h-3.5 w-3.5" />}>
@@ -449,7 +460,7 @@ export function ProfileView({
                 <StatTile
                   icon={<ClockIcon className="h-[18px] w-[18px]" />}
                   label={copy.fields.timezone}
-                  value={profile.timezone.split("/").pop() ?? profile.timezone}
+                  value={timezoneShort(profile.timezone)}
                 />
               </>
             )}
@@ -714,7 +725,7 @@ export function ProfileView({
                   icon={<ClockIcon className="h-3.5 w-3.5" />}
                   label={copy.fields.timezone}
                 >
-                  {profile.timezone}
+                  {timezoneLabel(profile.timezone)}
                 </DetailTile>
               </div>
 
@@ -874,7 +885,7 @@ export function ProfileView({
                 icon={<ClockIcon className="h-4 w-4" />}
                 label={copy.fields.timezone}
               >
-                {profile.timezone}
+                {timezoneLabel(profile.timezone)}
               </InfoRow>
               <InfoRow
                 icon={<ShieldIcon className="h-4 w-4" />}
@@ -922,8 +933,12 @@ export function ProfileView({
           )}
         </aside>
       </div>
-    </PageShell>
+    </Shell>
   );
+}
+
+function EmbeddedShell({ children }: { children: React.ReactNode }) {
+  return <div>{children}</div>;
 }
 
 function MetaPill({
