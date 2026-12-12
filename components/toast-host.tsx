@@ -18,7 +18,7 @@ export function ToastHost() {
       theme={theme}
       toastClassName="collabo-toast"
       progressClassName="collabo-toast-progress"
-      style={{ zIndex: 90 }}
+      style={{ zIndex: 100 }}
     />
   );
 }

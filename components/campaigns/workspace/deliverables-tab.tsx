@@ -22,9 +22,7 @@ import { api, errorText } from "@/components/planner/shared";
 import { timeAgo } from "@/components/files/shared";
 import {
   DELIVERABLE_LIMITS,
-  DELIVERABLE_PLATFORMS,
   DELIVERABLE_STATUS_META,
-  DELIVERABLE_TYPES,
   LINK_KIND_LABEL,
   METRIC_KEYS,
   REACTIONS,
@@ -44,8 +42,6 @@ type Filter = "all" | "mine" | DeliverableStatus;
 type Draft = {
   id?: string;
   title: string;
-  type: string;
-  platform: string;
   dueDate: string;
   description: string;
   caption: string;
@@ -54,13 +50,11 @@ type Draft = {
   links: DeliverableLink[];
 };
 
-const emptyDraft = (): Draft => ({ title: "", type: "Short video", platform: "TikTok", dueDate: "", description: "", caption: "", hashtags: "", attachments: [], links: [{ kind: "video", url: "", label: "" }] });
+const emptyDraft = (): Draft => ({ title: "", dueDate: "", description: "", caption: "", hashtags: "", attachments: [], links: [{ kind: "video", url: "", label: "" }] });
 
 const draftOf = (item: Deliverable): Draft => ({
   id: item.id,
   title: item.title,
-  type: item.type,
-  platform: item.platform,
   dueDate: item.dueDate,
   description: item.description,
   caption: item.caption,
@@ -207,7 +201,7 @@ export function DeliverablesTab({ campaignId, data }: TabProps) {
                   </span>
                   <span className="flex flex-1 flex-col p-4">
                     <span className="line-clamp-2 text-[14px] font-semibold text-ink">{item.title}</span>
-                    <span className="mt-0.5 text-[12px] text-ink-faint">{item.type} · {item.platform}{item.dueDate ? ` · due ${new Date(item.dueDate).toLocaleDateString("en-GB")}` : ""}</span>
+                    {item.dueDate ? <span className="mt-0.5 text-[12px] text-ink-faint">Due {new Date(item.dueDate).toLocaleDateString("en-GB")}</span> : null}
                     <span className="mt-3 flex items-center justify-between gap-2">
                       <PersonLine person={item.creator} />
                       <span className="flex shrink-0 items-center gap-2.5 text-[12px] text-ink-faint">
@@ -277,26 +271,12 @@ function DraftModal({ draft, setDraft, saving, setSaving, onSave }: { draft: Dra
       <div className="grid gap-4">
         <label className="grid gap-1.5">
           <span className="field-label">Title</span>
-          <input className="input" autoFocus maxLength={DELIVERABLE_LIMITS.title} placeholder="e.g. TikTok unboxing — draft 1" value={draft.title} onChange={(event) => set("title", event.target.value)} />
+          <input className="field" autoFocus maxLength={DELIVERABLE_LIMITS.title} placeholder="e.g. TikTok unboxing — draft 1" value={draft.title} onChange={(event) => set("title", event.target.value)} />
         </label>
-        <div className="grid gap-3 sm:grid-cols-3">
-          <label className="grid gap-1.5">
-            <span className="field-label">Content type</span>
-            <select className="input" value={draft.type} onChange={(event) => set("type", event.target.value)}>
-              {DELIVERABLE_TYPES.map((type) => <option key={type}>{type}</option>)}
-            </select>
-          </label>
-          <label className="grid gap-1.5">
-            <span className="field-label">Platform</span>
-            <select className="input" value={draft.platform} onChange={(event) => set("platform", event.target.value)}>
-              {DELIVERABLE_PLATFORMS.map((platform) => <option key={platform}>{platform}</option>)}
-            </select>
-          </label>
-          <label className="grid gap-1.5">
-            <span className="field-label">Planned post date</span>
-            <input type="date" className="input" value={draft.dueDate} onChange={(event) => set("dueDate", event.target.value)} />
-          </label>
-        </div>
+        <label className="grid gap-1.5">
+          <span className="field-label">Planned post date</span>
+          <input type="date" className="field" value={draft.dueDate} onChange={(event) => set("dueDate", event.target.value)} />
+        </label>
 
         <div className="grid gap-2">
           <span className="field-label">Files</span>
@@ -319,11 +299,11 @@ function DraftModal({ draft, setDraft, saving, setSaving, onSave }: { draft: Dra
           <span className="field-label">Links</span>
           {draft.links.map((link, index) => (
             <div key={index} className="grid gap-2 sm:grid-cols-[11rem_minmax(0,1fr)_10rem_auto]">
-              <select className="input" value={link.kind} onChange={(event) => setLink(index, { kind: event.target.value as DeliverableLinkKind })}>
+              <select className="field" value={link.kind} onChange={(event) => setLink(index, { kind: event.target.value as DeliverableLinkKind })}>
                 {(Object.keys(LINK_KIND_LABEL) as DeliverableLinkKind[]).map((kind) => <option key={kind} value={kind}>{LINK_KIND_LABEL[kind]}</option>)}
               </select>
-              <input className="input" placeholder="https://…" value={link.url} onChange={(event) => setLink(index, { url: event.target.value })} />
-              <input className="input" placeholder="Label (optional)" maxLength={DELIVERABLE_LIMITS.linkLabel} value={link.label} onChange={(event) => setLink(index, { label: event.target.value })} />
+              <input className="field" placeholder="https://…" value={link.url} onChange={(event) => setLink(index, { url: event.target.value })} />
+              <input className="field" placeholder="Label (optional)" maxLength={DELIVERABLE_LIMITS.linkLabel} value={link.label} onChange={(event) => setLink(index, { label: event.target.value })} />
               <button type="button" className="icon-button" aria-label="Remove link" onClick={() => set("links", draft.links.filter((_, i) => i !== index))}><X className="h-4 w-4" /></button>
             </div>
           ))}
@@ -335,16 +315,16 @@ function DraftModal({ draft, setDraft, saving, setSaving, onSave }: { draft: Dra
 
         <label className="grid gap-1.5">
           <span className="field-label">Notes for reviewers</span>
-          <textarea className="input min-h-[4.5rem]" maxLength={DELIVERABLE_LIMITS.description} placeholder="Idea, what changed in this version, anything to check" value={draft.description} onChange={(event) => set("description", event.target.value)} />
+          <textarea className="field min-h-[4.5rem]" maxLength={DELIVERABLE_LIMITS.description} placeholder="Idea, what changed in this version, anything to check" value={draft.description} onChange={(event) => set("description", event.target.value)} />
         </label>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="grid gap-1.5">
             <span className="field-label">Post caption</span>
-            <textarea className="input min-h-[4.5rem]" maxLength={DELIVERABLE_LIMITS.caption} value={draft.caption} onChange={(event) => set("caption", event.target.value)} />
+            <textarea className="field min-h-[4.5rem]" maxLength={DELIVERABLE_LIMITS.caption} value={draft.caption} onChange={(event) => set("caption", event.target.value)} />
           </label>
           <label className="grid gap-1.5">
             <span className="field-label">Hashtags & mentions</span>
-            <textarea className="input min-h-[4.5rem]" maxLength={DELIVERABLE_LIMITS.hashtags} placeholder="#brand #campaign @brand" value={draft.hashtags} onChange={(event) => set("hashtags", event.target.value)} />
+            <textarea className="field min-h-[4.5rem]" maxLength={DELIVERABLE_LIMITS.hashtags} placeholder="#brand #campaign @brand" value={draft.hashtags} onChange={(event) => set("hashtags", event.target.value)} />
           </label>
         </div>
       </div>
@@ -419,7 +399,7 @@ function DetailModal({
       open
       onClose={onClose}
       title={item.title}
-      description={`${item.type} · ${item.platform} · version ${item.version} · by ${item.creator?.username ?? "a former member"}`}
+      description={`Version ${item.version} · by ${item.creator?.username ?? "a former member"}`}
       size="lg"
       footer={
         <>
@@ -444,8 +424,8 @@ function DetailModal({
           <div className="grid gap-2 rounded-2xl border border-sage/40 bg-mist/50 p-4">
             <p className="text-[13px] font-semibold text-ink">Link to the published post</p>
             <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_10rem]">
-              <input className="input" placeholder="https://www.tiktok.com/@you/video/…" value={publish.url} onChange={(event) => setPublish({ ...publish, url: event.target.value })} autoFocus />
-              <input type="date" className="input" value={publish.date} onChange={(event) => setPublish({ ...publish, date: event.target.value })} />
+              <input className="field" placeholder="https://www.tiktok.com/@you/video/…" value={publish.url} onChange={(event) => setPublish({ ...publish, url: event.target.value })} autoFocus />
+              <input type="date" className="field" value={publish.date} onChange={(event) => setPublish({ ...publish, date: event.target.value })} />
             </div>
             <div className="flex gap-2">
               <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={goLive}>Mark as live</button>
@@ -524,7 +504,7 @@ function DetailModal({
                   {METRIC_KEYS.map((key) => (
                     <label key={key} className="grid gap-1">
                       <span className="text-[11.5px] text-ink-faint">{METRIC_LABEL[key]}</span>
-                      <input className="input" inputMode="numeric" value={metrics[key]} onChange={(event) => setMetrics({ ...metrics, [key]: event.target.value })} />
+                      <input className="field" inputMode="numeric" value={metrics[key]} onChange={(event) => setMetrics({ ...metrics, [key]: event.target.value })} />
                     </label>
                   ))}
                 </div>
@@ -562,7 +542,7 @@ function DetailModal({
             {decision ? (
               <div className="mt-3 grid gap-2">
                 <div className="flex items-center gap-2 text-[12.5px] text-ink-soft">Rating <Stars value={rating} onChange={setRating} /></div>
-                <textarea className="input min-h-[4rem]" maxLength={DELIVERABLE_LIMITS.reviewNote} placeholder={decision === "approve" ? "Optional note" : "What should change?"} value={note} onChange={(event) => setNote(event.target.value)} />
+                <textarea className="field min-h-[4rem]" maxLength={DELIVERABLE_LIMITS.reviewNote} placeholder={decision === "approve" ? "Optional note" : "What should change?"} value={note} onChange={(event) => setNote(event.target.value)} />
                 <button type="button" className="btn btn-primary btn-sm w-fit" disabled={busy} onClick={review}><BadgeCheck className="h-3.5 w-3.5" /> Send review</button>
               </div>
             ) : null}
@@ -604,7 +584,7 @@ function DetailModal({
             ))}
           </ul>
           <form onSubmit={send} className="mt-2 flex gap-2">
-            <input className="input flex-1" placeholder="Write a comment…" maxLength={DELIVERABLE_LIMITS.comment} value={comment} onChange={(event) => setComment(event.target.value)} />
+            <input className="field flex-1" placeholder="Write a comment…" maxLength={DELIVERABLE_LIMITS.comment} value={comment} onChange={(event) => setComment(event.target.value)} />
             <button type="submit" className="btn btn-primary" disabled={busy || !comment.trim()}><Send className="h-3.5 w-3.5" /></button>
           </form>
         </div>

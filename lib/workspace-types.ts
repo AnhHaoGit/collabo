@@ -16,6 +16,7 @@ export const WORKSPACE_TABS = [
   "media",
   "contracts",
   "charts",
+  "sales",
   "activity",
 ] as const;
 
@@ -105,32 +106,6 @@ export type CampaignAsset = {
 /* Creator deliverables                                                */
 /* ------------------------------------------------------------------ */
 
-export const DELIVERABLE_TYPES = [
-  "Short video",
-  "Long video",
-  "Photo post",
-  "Carousel",
-  "Story",
-  "Livestream",
-  "Review",
-  "Unboxing",
-  "Blog post",
-  "Other",
-] as const;
-
-export const DELIVERABLE_PLATFORMS = [
-  "TikTok",
-  "Instagram",
-  "Facebook",
-  "YouTube",
-  "Threads",
-  "X",
-  "Shopee",
-  "Lazada",
-  "Website / blog",
-  "Other",
-] as const;
-
 export type DeliverableStatus = "submitted" | "changes" | "approved" | "rejected" | "published";
 
 export const DELIVERABLE_STATUS_META: Record<DeliverableStatus, { label: string; tone: string }> = {
@@ -191,8 +166,6 @@ export type DeliverableComment = {
 export type Deliverable = {
   id: string;
   title: string;
-  type: string;
-  platform: string;
   description: string;
   caption: string;
   hashtags: string;
@@ -232,7 +205,7 @@ export const DELIVERABLE_LIMITS = {
 /* Activity log                                                        */
 /* ------------------------------------------------------------------ */
 
-export type LogArea = "note" | "todo" | "event" | "file" | "media" | "payment" | "deliverable" | "contract" | "member";
+export type LogArea = "note" | "todo" | "event" | "file" | "media" | "payment" | "deliverable" | "contract" | "sale" | "member";
 
 export const LOG_AREA_LABEL: Record<LogArea, string> = {
   note: "Notes",
@@ -243,6 +216,7 @@ export const LOG_AREA_LABEL: Record<LogArea, string> = {
   payment: "Payments",
   deliverable: "Deliverables",
   contract: "Contracts",
+  sale: "Sales",
   member: "Team",
 };
 

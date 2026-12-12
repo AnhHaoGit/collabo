@@ -54,9 +54,9 @@ function PostFileModal({ open, onClose, campaignId, onPosted }: { open: boolean;
       <div className="flex flex-col gap-2 sm:flex-row">
         <label className="relative block flex-1">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-faint" />
-          <input className="input !pl-10" placeholder="Search your files" value={query} onChange={(event) => setQuery(event.target.value)} autoFocus />
+          <input className="field !pl-10" placeholder="Search your files" value={query} onChange={(event) => setQuery(event.target.value)} autoFocus />
         </label>
-        <select className="input sm:!w-44" value={access} onChange={(event) => setAccess(event.target.value === "view" ? "view" : "edit")} aria-label="Access">
+        <select className="field sm:!w-44" value={access} onChange={(event) => setAccess(event.target.value === "view" ? "view" : "edit")} aria-label="Access">
           <option value="edit">Everyone can edit</option>
           <option value="view">View only</option>
         </select>

@@ -68,7 +68,7 @@ export function NotesTab({ campaignId }: TabProps) {
   return (
     <section>
       <SectionHead title="Shared notes" hint="Briefs, talking points, shot lists. Everyone in the campaign can read them; the author and Campaign Leads can edit.">
-        <input className="input !h-10 !w-48" placeholder="Search notes" value={query} onChange={(event) => setQuery(event.target.value)} />
+        <input className="field !h-10 !w-48" placeholder="Search notes" value={query} onChange={(event) => setQuery(event.target.value)} />
         <button type="button" className="btn btn-secondary btn-sm" onClick={() => setPostOpen(true)}><Upload className="h-3.5 w-3.5" /> From my notes</button>
         <button type="button" className="btn btn-primary btn-sm" onClick={() => setEditor({ draft: emptyNote(), readOnly: false })}><Plus className="h-3.5 w-3.5" /> New note</button>
       </SectionHead>

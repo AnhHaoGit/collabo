@@ -37,7 +37,7 @@ export function LogList({ items, go, compact = false }: { items: LogEntry[]; go:
   );
 }
 
-const AREAS: ("all" | LogArea)[] = ["all", "deliverable", "payment", "media", "file", "todo", "event", "note", "member"];
+const AREAS: ("all" | LogArea)[] = ["all", "deliverable", "sale", "payment", "media", "file", "todo", "event", "note", "member"];
 
 /** Everything anyone did on the dashboard. Entries can't be edited or deleted. */
 export function ActivityTab({ campaignId, go }: TabProps) {

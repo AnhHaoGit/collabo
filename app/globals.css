@@ -1912,3 +1912,27 @@ html[data-theme="dark"] .doc-paper span[style*="background-color"]:not([style^="
   font-size: 10.5px;
   font-weight: 500;
 }
+
+/* ---------- Charts ---------- */
+/* Checked for colour-blind separation on the light and dark card. Platforms and
+   reactions always keep the same colour, whatever is filtered. */
+.charts {
+  --chart-1: #257de0;
+  --chart-2: #f47230;
+  --chart-3: #00b894;
+  --chart-4: #f2a600;
+  --chart-5: #ee7fac;
+}
+html[data-theme="dark"] .charts {
+  --color-success: #86bb99;
+  --color-danger: #e0917a;
+  --chart-1: #338ced;
+  --chart-2: #e76624;
+  --chart-3: #00a888;
+  --chart-4: #d28e05;
+  --chart-5: #e24d8b;
+}
+.stat-tile { transition: border-color 0.16s ease, box-shadow 0.16s ease; }
+button.stat-tile:hover { border-color: var(--color-moss); }
+.stat-tile[aria-pressed="true"] { border-color: var(--color-sage); box-shadow: inset 0 0 0 1px var(--color-sage); }
+.chart-hit { outline-offset: 2px; }

@@ -1,4 +1,5 @@
 import { ObjectId, type Collection } from "mongodb";
+import { readDuePosts } from "@/lib/db/campaign-posts";
 import { getDatabase } from "@/lib/mongodb";
 import type { SocialStat } from "@/lib/profile";
 import { SocialFetchError, readSocialAccount } from "@/lib/social-fetch";
@@ -214,6 +215,7 @@ export function startSocialStatsLoop() {
     global._collaboSocialRunning = true;
     try {
       await readDueAccounts({ limit: 10 });
+      await readDuePosts({ limit: 10 });
     } catch (error) {
       console.error("[social]", error instanceof Error ? error.message : error);
     } finally {

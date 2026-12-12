@@ -113,7 +113,7 @@ export function TodosTab({ campaignId, data }: TabProps) {
       </SectionHead>
 
       <form onSubmit={addQuick} className="card mt-4 flex flex-col gap-2 p-3 sm:flex-row">
-        <input className="input flex-1" placeholder="Add a to-do and press Enter…" value={quick} maxLength={160} onChange={(event) => setQuick(event.target.value)} />
+        <input className="field flex-1" placeholder="Add a to-do and press Enter…" value={quick} maxLength={160} onChange={(event) => setQuick(event.target.value)} />
         <div className="flex gap-2">
           <div className="min-w-0 flex-1 sm:w-56">
             <MemberSelect members={data.members} value={quickAssignee} onChange={setQuickAssignee} placeholder="Not assigned" />

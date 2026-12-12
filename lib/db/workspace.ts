@@ -21,8 +21,6 @@ import type { PersonRef } from "@/lib/campaign-types";
 import {
   ASSET_CATEGORIES,
   DELIVERABLE_LIMITS,
-  DELIVERABLE_PLATFORMS,
-  DELIVERABLE_TYPES,
   LINK_KIND_LABEL,
   METRIC_KEYS,
   REACTIONS,
@@ -134,8 +132,6 @@ type DeliverableDocument = {
   campaignId: string;
   creatorId: string;
   title: string;
-  type: string;
-  platform: string;
   description: string;
   caption: string;
   hashtags: string;
@@ -589,7 +585,7 @@ export async function deleteAsset(space: Space, assetId: string): Promise<Result
 /* Creator deliverables                                                */
 /* ------------------------------------------------------------------ */
 
-function canSubmit(space: Space) {
+export function canSubmit(space: Space) {
   return space.me.origin === "kol" || space.me.origin === "agency" || space.lead;
 }
 
@@ -608,8 +604,6 @@ function deliverableView(space: Space, doc: DeliverableDocument, people: Map<str
   return {
     id: String(doc._id),
     title: doc.title,
-    type: doc.type,
-    platform: doc.platform,
     description: doc.description,
     caption: doc.caption,
     hashtags: doc.hashtags,
@@ -707,17 +701,13 @@ function parseMetrics(value: unknown): DeliverableMetrics {
   return out;
 }
 
-const CONTENT_KEYS = ["title", "type", "platform", "description", "caption", "hashtags", "attachments"] as const;
+const CONTENT_KEYS = ["title", "description", "caption", "hashtags", "attachments"] as const;
 
 function parseDeliverable(input: Input, existing?: DeliverableDocument): Result<Partial<DeliverableDocument>> {
   const pick = <K extends keyof DeliverableDocument>(key: K, parse: (value: unknown) => DeliverableDocument[K]): DeliverableDocument[K] | undefined =>
     key in input ? parse(input[key as string]) : existing ? existing[key] : undefined;
   const title = pick("title", (value) => text(value, DELIVERABLE_LIMITS.title)) ?? "";
   if (!title) return fail("Give the deliverable a title.");
-  const type = pick("type", (value) => text(value, 40)) ?? "";
-  if (!(DELIVERABLE_TYPES as readonly string[]).includes(type)) return fail("Pick the content type.");
-  const platform = pick("platform", (value) => text(value, 40)) ?? "";
-  if (!(DELIVERABLE_PLATFORMS as readonly string[]).includes(platform)) return fail("Pick the platform.");
   const links = "links" in input ? parseLinks(input.links) : existing?.links ?? [];
   if (typeof links === "string") return fail(links);
   const attachments = "attachments" in input ? parseAttachments(input.attachments) : existing?.attachments ?? [];
@@ -730,8 +720,6 @@ function parseDeliverable(input: Input, existing?: DeliverableDocument): Result<
     ok: true,
     value: {
       title,
-      type,
-      platform,
       description: pick("description", (value) => text(value, DELIVERABLE_LIMITS.description)) ?? "",
       caption: pick("caption", (value) => text(value, DELIVERABLE_LIMITS.caption)) ?? "",
       hashtags: pick("hashtags", (value) => text(value, DELIVERABLE_LIMITS.hashtags)) ?? "",
@@ -774,7 +762,7 @@ export async function createDeliverable(space: Space, input: Input): Promise<Res
   };
   const result = await (await deliverables()).insertOne(doc);
   const saved = { ...doc, _id: result.insertedId };
-  await logAction(space, "deliverable", `submitted “${doc.title}” (${doc.type} on ${doc.platform}) for review`, "deliverables");
+  await logAction(space, "deliverable", `submitted “${doc.title}” for review`, "deliverables");
   await notifyLeads(space, `I submitted “${doc.title}” for review in ${campaignName(space)}.\n${dashboardLink(space, "deliverables")}`);
   return { ok: true, value: await oneDeliverable(space, saved) };
 }
@@ -824,8 +812,8 @@ export async function actOnDeliverable(space: Space, itemId: string, input: Inpu
     if (!links.some((link) => link.kind === "post")) return fail("Add the link to the published post.");
     const publishedAt = text(input.publishedAt, 10) || now.toISOString().slice(0, 10);
     next = { ...doc, links, publishedAt, status: "published", updatedAt: now };
-    await logAction(space, "deliverable", `marked “${doc.title}” as live on ${doc.platform}`, "deliverables");
-    await notifyLeads(space, `“${doc.title}” is live on ${doc.platform}.\n${links.find((link) => link.kind === "post")?.url ?? ""}`);
+    await logAction(space, "deliverable", `marked “${doc.title}” as live`, "deliverables");
+    await notifyLeads(space, `“${doc.title}” is live.\n${links.find((link) => link.kind === "post")?.url ?? ""}`);
   } else if (action === "review") {
     if (!canReview(space, doc)) return fail("Brand and agency members review content. Creators can't review their own.", 403);
     if (doc.status === "published") return fail("This content is already live.", 409);

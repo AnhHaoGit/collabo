@@ -128,7 +128,7 @@ export function MemberSelect({
   id?: string;
 }) {
   return (
-    <select id={id} className="input" value={value} onChange={(event) => onChange(event.target.value)}>
+    <select id={id} className="field" value={value} onChange={(event) => onChange(event.target.value)}>
       <option value="">{placeholder}</option>
       {members
         .filter((member) => member.person.id !== exclude)
@@ -284,7 +284,7 @@ export function PostFromPlanner({
     <Modal open={open} onClose={onClose} title={`Post one of your ${noun}s`} description={`Everyone in the campaign sees it. Edits you make in your planner show here too.`} size="md">
       <label className="relative block">
         <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-faint" />
-        <input className="input !pl-10" placeholder={`Search your ${noun}s`} value={query} onChange={(event) => setQuery(event.target.value)} autoFocus />
+        <input className="field !pl-10" placeholder={`Search your ${noun}s`} value={query} onChange={(event) => setQuery(event.target.value)} autoFocus />
       </label>
       <ul className="mt-3 grid max-h-[50vh] gap-1.5 overflow-y-auto">
         {items === null ? (

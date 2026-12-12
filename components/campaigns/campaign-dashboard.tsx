@@ -16,6 +16,7 @@ import {
   Info,
   LayoutDashboard,
   Lock,
+  ShoppingBag,
   StickyNote,
   Users,
 } from "lucide-react";
@@ -35,6 +36,7 @@ import { MediaTab } from "@/components/campaigns/workspace/media-tab";
 import { DeliverablesTab } from "@/components/campaigns/workspace/deliverables-tab";
 import { ContractsTab } from "@/components/campaigns/workspace/contracts-tab";
 import { ChartsTab } from "@/components/campaigns/workspace/charts-tab";
+import { SalesTab } from "@/components/campaigns/workspace/sales-tab";
 import { ActivityTab } from "@/components/campaigns/workspace/activity-tab";
 import { formatDate } from "@/lib/campaign-types";
 import { WORKSPACE_TABS, type WorkspaceTab } from "@/lib/workspace-types";
@@ -51,6 +53,7 @@ const TAB_META: Record<WorkspaceTab, { label: string; icon: ReactNode }> = {
   media: { label: "Media & payments", icon: <Images className="h-4 w-4" /> },
   contracts: { label: "Contracts", icon: <FileSignature className="h-4 w-4" /> },
   charts: { label: "Charts", icon: <BarChart3 className="h-4 w-4" /> },
+  sales: { label: "Sales", icon: <ShoppingBag className="h-4 w-4" /> },
   activity: { label: "Activity log", icon: <Activity className="h-4 w-4" /> },
 };
 
@@ -189,6 +192,7 @@ export function CampaignDashboard({ campaignId }: { campaignId: string }) {
         {active === "media" ? <MediaTab {...props} /> : null}
         {active === "contracts" ? <ContractsTab {...props} /> : null}
         {active === "charts" ? <ChartsTab {...props} /> : null}
+        {active === "sales" ? <SalesTab {...props} /> : null}
         {active === "activity" ? <ActivityTab {...props} /> : null}
       </div>
     </PageShell>

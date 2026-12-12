@@ -213,8 +213,8 @@ export function MediaTab({ campaignId, data }: TabProps) {
                 <label className="grid gap-1.5">
                   <span className="field-label">Amount</span>
                   <div className="flex gap-2">
-                    <input className="input flex-1" inputMode="numeric" placeholder="5.000.000" value={draft.amount} onChange={(event) => setDraft({ ...draft, amount: event.target.value })} />
-                    <select className="input !w-24" value={draft.currency} onChange={(event) => setDraft({ ...draft, currency: event.target.value === "USD" ? "USD" : "VND" })}>
+                    <input className="field flex-1" inputMode="numeric" placeholder="5.000.000" value={draft.amount} onChange={(event) => setDraft({ ...draft, amount: event.target.value })} />
+                    <select className="field !w-24" value={draft.currency} onChange={(event) => setDraft({ ...draft, currency: event.target.value === "USD" ? "USD" : "VND" })}>
                       <option value="VND">VND</option>
                       <option value="USD">USD</option>
                     </select>
@@ -226,11 +226,11 @@ export function MediaTab({ campaignId, data }: TabProps) {
                 </label>
                 <label className="grid gap-1.5">
                   <span className="field-label">Payment date</span>
-                  <input type="date" className="input" value={draft.paidOn} onChange={(event) => setDraft({ ...draft, paidOn: event.target.value })} />
+                  <input type="date" className="field" value={draft.paidOn} onChange={(event) => setDraft({ ...draft, paidOn: event.target.value })} />
                 </label>
                 <label className="grid gap-1.5">
                   <span className="field-label">Reference <span className="font-normal text-ink-faint">(optional)</span></span>
-                  <input className="input" placeholder="Transfer code, invoice no." maxLength={120} value={draft.reference} onChange={(event) => setDraft({ ...draft, reference: event.target.value })} />
+                  <input className="field" placeholder="Transfer code, invoice no." maxLength={120} value={draft.reference} onChange={(event) => setDraft({ ...draft, reference: event.target.value })} />
                 </label>
               </div>
             ) : null}
@@ -253,7 +253,7 @@ export function MediaTab({ campaignId, data }: TabProps) {
             ) : null}
             <label className="grid gap-1.5">
               <span className="field-label">{draft.category === "payment" ? "Note" : "Caption"} <span className="font-normal text-ink-faint">(optional)</span></span>
-              <textarea className="input min-h-[4.5rem]" maxLength={600} value={draft.caption} placeholder={draft.category === "payment" ? "e.g. 50% deposit as in the contract" : "What is this?"} onChange={(event) => setDraft({ ...draft, caption: event.target.value })} />
+              <textarea className="field min-h-[4.5rem]" maxLength={600} value={draft.caption} placeholder={draft.category === "payment" ? "e.g. 50% deposit as in the contract" : "What is this?"} onChange={(event) => setDraft({ ...draft, caption: event.target.value })} />
             </label>
           </div>
         ) : null}
@@ -303,7 +303,7 @@ export function MediaTab({ campaignId, data }: TabProps) {
         }
       >
         {decision ? (
-          <textarea className="input min-h-[5rem]" maxLength={600} placeholder={decision.mode === "confirm" ? "Optional note" : "What is wrong?"} value={decision.note} onChange={(event) => setDecision({ ...decision, note: event.target.value })} />
+          <textarea className="field min-h-[5rem]" maxLength={600} placeholder={decision.mode === "confirm" ? "Optional note" : "What is wrong?"} value={decision.note} onChange={(event) => setDecision({ ...decision, note: event.target.value })} />
         ) : null}
       </Modal>
     </section>

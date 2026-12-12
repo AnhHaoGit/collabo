@@ -23,15 +23,15 @@ export class SocialFetchError extends Error {
   }
 }
 
-const USER_AGENT = "Mozilla/5.0 (compatible; ProfileStatsBot/1.0)";
+export const USER_AGENT = "Mozilla/5.0 (compatible; ProfileStatsBot/1.0)";
 const TIMEOUT_MS = 15_000;
 const MAX_BYTES = 8_000_000;
 const MAX_POSTS = 30;
 
-type Json = Record<string, unknown>;
-const isObject = (value: unknown): value is Json => typeof value === "object" && value !== null && !Array.isArray(value);
+export type Json = Record<string, unknown>;
+export const isObject = (value: unknown): value is Json => typeof value === "object" && value !== null && !Array.isArray(value);
 
-async function page(url: string): Promise<string> {
+export async function page(url: string): Promise<string> {
   let response: Response;
   let body = "";
   try {
@@ -62,7 +62,7 @@ async function page(url: string): Promise<string> {
 }
 
 /** The JSON object or array that starts right after `marker`. */
-function jsonAfter(text: string, marker: string): unknown {
+export function jsonAfter(text: string, marker: string): unknown {
   const at = text.indexOf(marker);
   if (at < 0) return null;
   const start = at + marker.length;
@@ -91,7 +91,7 @@ function jsonAfter(text: string, marker: string): unknown {
 }
 
 /** Calls `visit` on every object inside a value. */
-function walk(value: unknown, visit: (node: Json) => void) {
+export function walk(value: unknown, visit: (node: Json) => void) {
   if (Array.isArray(value)) for (const item of value) walk(item, visit);
   else if (isObject(value)) {
     visit(value);
@@ -99,7 +99,7 @@ function walk(value: unknown, visit: (node: Json) => void) {
   }
 }
 
-function count(value: unknown): number | null {
+export function count(value: unknown): number | null {
   if (typeof value === "number") return Number.isFinite(value) && value >= 0 ? Math.round(value) : null;
   if (typeof value !== "string") return null;
   const match = value.replace(/,/g, "").match(/(\d+(?:\.\d+)?)\s*(thousand|[KMB])?/i);
@@ -108,11 +108,11 @@ function count(value: unknown): number | null {
   return Math.round(Number(match[1]) * unit);
 }
 
-const line = (value: unknown) => (typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, 140) : "");
-const seconds = (value: unknown) => (typeof value === "number" && value > 0 ? new Date(value * 1000).toISOString() : "");
+export const line = (value: unknown) => (typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, 140) : "");
+export const seconds = (value: unknown) => (typeof value === "number" && value > 0 ? new Date(value * 1000).toISOString() : "");
 
 /** "38.0M Followers • 1.6K Threads" from the page's share description. */
-function shareText(html: string): string {
+export function shareText(html: string): string {
   return html.match(/<meta property="og:description" content="([^"]*)"/)?.[1] ?? "";
 }
 
