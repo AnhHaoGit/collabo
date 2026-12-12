@@ -110,8 +110,8 @@ export async function salesAccess(space: Space): Promise<SalesView["access"]> {
 const DENIED = fail("Only the brand, or an agency the brand shares costs with, can change sales.", 403);
 
 /** Creators and agencies of the campaign can bring in sales. */
-const sellers = (space: Space) => space.campaign.members.filter((member) => member.origin !== "brand").map((member) => member.userId);
-const productsOf = (space: Space) => space.campaign.fields.products.items.map(({ id, name, price }) => ({ id, name: name || "Untitled product", price }));
+const sellers = (space: Pick<Space, "campaign">) => space.campaign.members.filter((member) => member.origin !== "brand").map((member) => member.userId);
+export const productsOf = (space: Pick<Space, "campaign">) => space.campaign.fields.products.items.map(({ id, name, price }) => ({ id, name: name || "Untitled product", price }));
 
 /* ------------------------------------------------------------------ */
 /* Reading                                                             */
@@ -279,7 +279,7 @@ export async function savePartners(space: Space, input: Input): Promise<Result<n
 
 type Line = Omit<OrderDocument, "_id" | "orders" | "manual" | "importId" | "fileName" | "addedBy" | "createdAt" | "campaignId">;
 
-function readLine(space: Space, input: Input, channel: SalesChannel): Line | string {
+function readLine(space: Pick<Space, "campaign">, input: Input, channel: SalesChannel): Line | string {
   const product = productsOf(space).find((item) => item.id === input.productId);
   if (!product) return "Pick a product of this campaign.";
   const creatorId = text(input.creatorId, 40);
@@ -341,21 +341,75 @@ export async function importOrders(space: Space, input: Input): Promise<Result<{
     groups.set(line.orderNo, [...(groups.get(line.orderNo) ?? []), line]);
   }
   if (!(await roomFor(space, rows.length))) return fail(`A campaign can hold up to ${SALES_LIMITS.linesPerCampaign.toLocaleString("en")} order lines.`, 409);
+  const value = await storeOrders(space.id, groups, { importId, fileName: text(input.fileName, 120) || "Order file", addedBy: space.viewer.id });
+  if (input.first === true) await logAction(space, "sale", "imported an order file", "sales");
+  return { ok: true, value };
+}
 
+/** Puts whole orders in the list. An order that is already there is replaced. */
+async function storeOrders(campaignId: string, groups: Map<string, Line[]>, source: Pick<OrderDocument, "importId" | "fileName" | "addedBy">): Promise<{ added: number; updated: number }> {
+  if (!groups.size) return { added: 0, updated: 0 };
   const { orders } = await collections();
-  const now = new Date();
-  const base = { campaignId: space.id, manual: false, importId, fileName: text(input.fileName, 120) || "Order file", addedBy: space.viewer.id, createdAt: now };
+  const base = { campaignId, manual: false, ...source, createdAt: new Date() };
   const docs: OrderDocument[] = [...groups.values()].flatMap((lines) => {
     const counted = lines.findIndex((line) => line.status === bestStatus(lines.map((item) => item.status)));
     return lines.map((line, index) => ({ ...line, ...base, orders: index === counted ? 1 : 0 }));
   });
-  const same = { campaignId: space.id, orderNo: { $in: [...groups.keys()] } };
+  const same = { campaignId, orderNo: { $in: [...groups.keys()] } };
   const known = await orders.distinct("orderNo", same);
   /* The new lines go in before the old ones leave, so a failure never loses an order. */
   const saved = await orders.insertMany(docs);
   await orders.deleteMany({ ...same, _id: { $nin: Object.values(saved.insertedIds) } });
-  if (input.first === true) await logAction(space, "sale", "imported an order file", "sales");
-  return { ok: true, value: { added: groups.size - known.length, updated: known.length } };
+  return { added: groups.size - known.length, updated: known.length };
+}
+
+export type IncomingOrder = { orderNo: string; day: string; creatorId: string; code: string; lines: { productId: string; name: string; units: number; amount: number; status: OrderStatus }[] };
+type Place = Pick<Space, "id" | "campaign">;
+
+/**
+ * Orders sent by a connected shop. A creator picked by hand stays, and an order
+ * without a creator is left out unless the brand wants every order.
+ */
+export async function receiveOrders(space: Place, channel: SalesChannel, incoming: IncomingOrder[], options: { keepOthers: boolean; importId: string; addedBy: string }): Promise<{ saved: string[]; noCreator: string[]; invalid: string[]; full: boolean }> {
+  const { orders } = await collections();
+  const known = new Map((await orders.find({ campaignId: space.id, orderNo: { $in: incoming.map((order) => order.orderNo) } }, { projection: { orderNo: 1, creatorId: 1, code: 1 } }).toArray()).map((row) => [row.orderNo, row]));
+  const members = new Set(sellers(space));
+  const groups = new Map<string, Line[]>();
+  const noCreator: string[] = [];
+  const invalid: string[] = [];
+  for (const order of incoming) {
+    const before = known.get(order.orderNo);
+    const creatorId = before?.creatorId || (members.has(order.creatorId) ? order.creatorId : "");
+    if (!creatorId && !before && !options.keepOthers) {
+      noCreator.push(order.orderNo);
+      continue;
+    }
+    const merged = new Map<string, IncomingOrder["lines"][number]>();
+    for (const line of order.lines) {
+      const key = `${line.name}\n${line.status}`;
+      const same = merged.get(key);
+      merged.set(key, same ? { ...same, units: same.units + line.units, amount: same.amount + line.amount } : line);
+    }
+    const lines = [...merged.values()].map((line) => readLine(space, { orderNo: order.orderNo, day: order.day, productId: line.productId, productLabel: line.name, creatorId: members.has(creatorId) ? creatorId : "", code: order.code || before?.code, status: line.status, units: line.units, revenue: line.amount }, channel));
+    const good = lines.filter((line): line is Line => typeof line !== "string");
+    /* A creator who left the campaign keeps the orders they brought in. */
+    if (!order.orderNo || !good.length || good.length < lines.length) invalid.push(order.orderNo);
+    else groups.set(order.orderNo, good.map((line) => ({ ...line, creatorId })));
+  }
+  const full = (await orders.countDocuments({ campaignId: space.id })) + groups.size > SALES_LIMITS.linesPerCampaign;
+  if (!full) await storeOrders(space.id, groups, { importId: options.importId, fileName: channel, addedBy: options.addedBy });
+  return { saved: full ? [] : [...groups.keys()], noCreator, invalid, full };
+}
+
+export async function markReturned(campaignId: string, orderNos: string[]): Promise<void> {
+  if (orderNos.length) await (await collections()).orders.updateMany({ campaignId, orderNo: { $in: orderNos }, status: { $in: ["completed", "pending"] } }, { $set: { status: "returned" } });
+}
+
+/** Every code, shop name and tracking link that points to a creator. */
+export async function codeOwners(space: Place): Promise<Map<string, string>> {
+  const saved = await (await collections()).settings.findOne({ campaignId: space.id });
+  const { links } = await linksOf(space.id);
+  return new Map([...links.map((link) => [normalCode(link.code), link.creatorId] as const), ...(saved?.partners ?? []).flatMap((partner) => partner.codes.map((code) => [normalCode(code), partner.creatorId] as const))]);
 }
 
 export async function changeOrder(space: Space, orderId: string, input: Input): Promise<Result<null>> {

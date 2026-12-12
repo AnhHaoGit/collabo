@@ -31,7 +31,7 @@ export function isAiConfigured(): boolean {
   return Boolean(process.env.GEMINI_API_KEY?.trim());
 }
 
-function models(): string[] {
+export function models(): string[] {
   const configured = process.env.GEMINI_MODEL?.trim();
 
   return [...new Set([configured, ...DEFAULT_MODELS].filter(Boolean))] as string[];
@@ -95,7 +95,7 @@ const RESPONSE_SCHEMA = {
   required: ["summary", "items"],
 };
 
-function readJson(raw: string): unknown {
+export function readJson(raw: string): unknown {
   const cleaned = raw
     .trim()
     .replace(/^```(?:json)?/i, "")
@@ -109,7 +109,7 @@ function readJson(raw: string): unknown {
   }
 }
 
-async function callModel(model: string, key: string, body: string): Promise<string | null> {
+export async function callModel(model: string, key: string, body: string): Promise<string | null> {
   const response = await fetch(`${ENDPOINT}/${model}:generateContent`, {
     method: "POST",
     headers: {

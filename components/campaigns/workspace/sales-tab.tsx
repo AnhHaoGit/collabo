@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { toast } from "react-toastify";
-import { Check, CircleAlert, Coins, Copy, FileText, PencilLine, ShoppingBag, Ticket, Upload } from "lucide-react";
+import { Check, CircleAlert, Coins, Copy, FileText, PencilLine, Plug, ShoppingBag, Ticket, Upload } from "lucide-react";
 import { Avatar } from "@/components/avatar";
 import { api, errorText } from "@/components/planner/shared";
 import { EmptyBox, ListSkeleton, SectionHead, type TabProps } from "@/components/campaigns/workspace/shared";
@@ -11,10 +11,11 @@ import { CodesForm, CostsForm, OrderForm, money } from "@/components/campaigns/w
 import { ImportForm } from "@/components/campaigns/workspace/sales-import";
 import { Alerts, Funnel, LinkForm, LinksPanel } from "@/components/campaigns/workspace/sales-links";
 import { OrderList } from "@/components/campaigns/workspace/sales-orders";
+import { ShopsForm, useShopReturn } from "@/components/campaigns/workspace/sales-shops";
 import { alertsOf, forecast } from "@/lib/sales-alerts";
 import { ORDER_STATUSES, ORDER_STATUS_LABEL, SALES_CHANNELS, breakEven, commissionOf, isSale, spendOf, summarize, unitMargin, type SalesBucket, type SalesChannel, type SalesSummary, type SalesView } from "@/lib/sales-types";
 
-type FormName = "costs" | "codes" | "order" | "import" | "link";
+type FormName = "costs" | "codes" | "order" | "import" | "link" | "shops";
 type Metric = "orders" | "units" | "revenue";
 const METRICS: { id: Metric; label: string }[] = [{ id: "orders", label: "Orders" }, { id: "units", label: "Units" }, { id: "revenue", label: "Revenue" }];
 const PERIODS = [{ days: 7, label: "7 days" }, { days: 30, label: "30 days" }, { days: 365, label: "All" }];
@@ -234,6 +235,8 @@ export function SalesTab({ campaignId, data }: TabProps) {
     void run();
   }, [load]);
 
+  useShopReturn();
+
   const manage = view?.access.money ?? false;
   const header = (
     <SectionHead title="Sales" hint={view?.access.own ? "The orders that came in with your code, and your commission." : "What the campaign sold, what it cost and what is left."}>
@@ -243,6 +246,7 @@ export function SalesTab({ campaignId, data }: TabProps) {
           <button type="button" className="btn btn-secondary btn-sm" onClick={() => setForm("costs")}><Coins className="h-3.5 w-3.5" /> Costs</button>
           <button type="button" className="btn btn-secondary btn-sm" onClick={() => setForm("codes")}><Ticket className="h-3.5 w-3.5" /> Creator codes</button>
           <button type="button" className="btn btn-secondary btn-sm" onClick={() => setForm("order")}><PencilLine className="h-3.5 w-3.5" /> Add by hand</button>
+          {view?.access.share ? <button type="button" className="btn btn-secondary btn-sm" onClick={() => setForm("shops")}><Plug className="h-3.5 w-3.5" /> Connect shops</button> : null}
           <button type="button" className="btn btn-primary btn-sm" onClick={() => setForm("import")}><Upload className="h-3.5 w-3.5" /> Import orders</button>
         </>
       ) : null}
@@ -259,7 +263,7 @@ export function SalesTab({ campaignId, data }: TabProps) {
   }
 
   const formProps = { url, view, onClose: () => setForm(null), onSaved: load };
-  const modal = form === "costs" ? <CostsForm {...formProps} /> : form === "codes" ? <CodesForm {...formProps} /> : form === "order" ? <OrderForm {...formProps} /> : form === "import" ? <ImportForm {...formProps} /> : form === "link" ? <LinkForm {...formProps} shops={view.shops} /> : null;
+  const modal = form === "costs" ? <CostsForm {...formProps} /> : form === "codes" ? <CodesForm {...formProps} /> : form === "order" ? <OrderForm {...formProps} /> : form === "import" ? <ImportForm {...formProps} /> : form === "link" ? <LinkForm {...formProps} shops={view.shops} /> : form === "shops" ? <ShopsForm {...formProps} /> : null;
 
   const { costs, access } = view;
   const people = new Map(view.creators.map((person) => [person.id, person]));

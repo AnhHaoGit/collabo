@@ -8,17 +8,11 @@ import { api, errorText } from "@/components/planner/shared";
 import { DropZone } from "@/components/campaigns/workspace/shared";
 import { longDay } from "@/components/campaigns/workspace/charts";
 import { money, type FormProps } from "@/components/campaigns/workspace/sales-forms";
-import { FIELD_LABEL, IMPORT_FIELDS, REQUIRED_FIELDS, buildLines, detect, plain, productNames, type AmountKind, type ColumnMap } from "@/lib/sales-import";
+import { FIELD_LABEL, IMPORT_FIELDS, REQUIRED_FIELDS, buildLines, detect, guessProduct, plain, productNames, type AmountKind, type ColumnMap } from "@/lib/sales-import";
 import { readSheet, type Cell } from "@/lib/sheet-read";
-import { ORDER_STATUS_LABEL, SALES_CHANNELS, SALES_LIMITS, isSale, type ImportLine, type SalesProduct } from "@/lib/sales-types";
+import { ORDER_STATUS_LABEL, SALES_CHANNELS, SALES_LIMITS, isSale, type ImportLine } from "@/lib/sales-types";
 
 const AMOUNT_LABEL: Record<AmountKind, string> = { line: "all units on the line", unit: "one unit", order: "the whole order" };
-
-function guessProduct(name: string, products: SalesProduct[]): string {
-  const label = plain(name);
-  const exact = products.find((product) => plain(product.name) === label);
-  return (exact ?? products.find((product) => plain(product.name).length > 3 && (label.includes(plain(product.name)) || plain(product.name).includes(label))))?.id ?? "";
-}
 
 function downloadSample(product: string, code: string) {
   const cell = (value: string) => `"${value.replace(/"/g, '""')}"`;

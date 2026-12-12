@@ -222,6 +222,7 @@ export async function removePost(space: Space, postId: string): Promise<Result<n
   if (!(space.lead || post.creatorId === space.viewer.id || post.addedBy === space.viewer.id)) return fail("Only its creator or a Campaign Lead can remove this post.", 403);
   await posts.deleteOne({ _id: post._id });
   await history.deleteMany({ postId });
+  await (await getDatabase()).collection("campaign_comments").deleteMany({ campaignId: space.id, postId });
   await logAction(space, "deliverable", `removed the ${post.platform} post “${post.title || post.url}” from the charts`, "charts");
   return { ok: true, value: null };
 }

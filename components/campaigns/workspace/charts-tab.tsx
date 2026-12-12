@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "react-toastify";
 import { BarChart3, CircleAlert, ExternalLink, Link2, RefreshCw, Trash2 } from "lucide-react";
 import { Avatar } from "@/components/avatar";
+import { CommentsPanel } from "@/components/campaigns/workspace/comments-panel";
 import { Modal } from "@/components/campaigns/controls";
 import { PlatformIcon } from "@/components/platform-icon";
 import { timeAgo } from "@/components/files/shared";
@@ -491,6 +492,7 @@ export function ChartsTab({ campaignId, data }: TabProps) {
         </>
       ) : null}
 
+      <CommentsPanel campaignId={campaignId} posts={posts} />
       <PostList posts={posts} busy={busy} onRemove={remove} />
       <p className="text-[11.5px] leading-relaxed text-ink-faint">These numbers come from what each platform shows to visitors. Nobody types them in. Some platforms round large numbers. A dash means the platform does not show that number. Replays, reach and watch time are private to the account owner.</p>
       {modal}

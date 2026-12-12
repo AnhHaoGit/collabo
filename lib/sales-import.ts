@@ -1,7 +1,7 @@
 /* Turns the rows of a shop's order file into order lines. */
 
 import type { Cell } from "@/lib/sheet-read";
-import { normalCode, type ImportLine, type OrderStatus, type SalesPartner } from "@/lib/sales-types";
+import { normalCode, type ImportLine, type OrderStatus, type SalesPartner, type SalesProduct } from "@/lib/sales-types";
 
 export const IMPORT_FIELDS = ["orderNo", "day", "product", "units", "amount", "status", "issue", "code"] as const;
 export type ImportField = (typeof IMPORT_FIELDS)[number];
@@ -137,6 +137,13 @@ export function detect(rows: Cell[][]): { header: number; map: ColumnMap; amount
 
 const RANK: OrderStatus[] = ["completed", "pending", "returned", "cancelled"];
 export const bestStatus = (statuses: OrderStatus[]) => RANK.find((status) => statuses.includes(status)) ?? "pending";
+
+/** The campaign product a shop's product name most likely means. */
+export function guessProduct(name: string, products: SalesProduct[]): string {
+  const label = plain(name);
+  const exact = products.find((product) => plain(product.name) === label);
+  return (exact ?? products.find((product) => plain(product.name).length > 3 && (label.includes(plain(product.name)) || (label.length > 3 && plain(product.name).includes(label)))))?.id ?? "";
+}
 
 export type ImportOptions = {
   map: ColumnMap;

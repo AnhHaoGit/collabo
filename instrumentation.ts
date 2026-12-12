@@ -5,5 +5,7 @@ export async function register() {
     startReminderLoop();
     const { startSocialStatsLoop } = await import("@/lib/db/social-stats");
     startSocialStatsLoop();
+    const { startShopLoop } = await import("@/lib/db/campaign-shops");
+    startShopLoop();
   }
 }
