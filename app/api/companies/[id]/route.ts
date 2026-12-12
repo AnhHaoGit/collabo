@@ -7,6 +7,8 @@ import {
   updateCompany,
 } from "@/lib/db/companies";
 import { parseCompanyFields } from "@/lib/profile";
+import { cancelBrandCampaigns, removeUserFromBrandCampaigns } from "@/lib/db/campaigns";
+import { closeCompanyInvites } from "@/lib/db/company-invites";
 import { getCurrentUser } from "@/lib/session";
 
 type RouteContext = { params: Promise<{ id: string }> };
@@ -95,7 +97,17 @@ export async function DELETE(_request: Request, context: RouteContext) {
     return jsonError("Only company admins can delete this profile.", 403);
   }
 
-  await deleteCompany(id);
+  const deleted = await deleteCompany(id);
+
+  if (deleted) await closeCompanyInvites(id);
+
+  /* Without the brand, its open campaigns stop and its team leaves them. */
+  if (deleted && document.kind === "brand") {
+    await cancelBrandCampaigns(id, current);
+    for (const member of document.members) {
+      await removeUserFromBrandCampaigns(id, member.userId);
+    }
+  }
 
   return Response.json({ ok: true });
 }

@@ -130,7 +130,7 @@ export function HomeContent() {
         </div>
       </section>
 
-      {!isBrand ? <MyInvitations /> : null}
+      <MyInvitations />
       {!isBrand ? <MyCampaigns /> : null}
 
       <section className="mt-10">

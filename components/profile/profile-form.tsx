@@ -13,6 +13,7 @@ import {
   TextAreaField,
   TextField,
 } from "@/components/form/fields";
+import { LINK_EXAMPLE } from "@/lib/social-links";
 import { PhoneField } from "@/components/form/phone-field";
 import { MediaUploader, UploadField } from "@/components/form/upload";
 import { ArrowLeftIcon, PlusIcon, TrashIcon } from "@/components/icons";
@@ -351,16 +352,14 @@ export function ProfileForm() {
               onChange={(url) => setField("avatarUrl", url)}
               hint={copy.hints.media}
             />
-            {isKol ? (
-              <UploadField
-                label={copy.fields.cover}
-                kind="image"
-                shape="cover"
-                value={kol.coverUrl}
-                onChange={(url) => setKol({ coverUrl: url })}
-                hint={copy.hints.media}
-              />
-            ) : null}
+            <UploadField
+              label={copy.fields.cover}
+              kind="image"
+              shape="cover"
+              value={isKol ? kol.coverUrl : staff.coverUrl}
+              onChange={(url) => (isKol ? setKol({ coverUrl: url }) : setStaff({ coverUrl: url }))}
+              hint={copy.hints.media}
+            />
           </div>
         </SectionCard>
 
@@ -545,7 +544,7 @@ export function ProfileForm() {
                         <input
                           className="field"
                           value={item.url}
-                          placeholder="https://tiktok.com/@you"
+                          placeholder={LINK_EXAMPLE[item.platform]}
                           aria-label={copy.fields.url}
                           onChange={(event) =>
                             updatePlatform(index, { url: event.target.value })
@@ -565,38 +564,6 @@ export function ProfileForm() {
                         >
                           <TrashIcon className="h-4 w-4" />
                         </button>
-                      </div>
-
-                      <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-5">
-                        <NumberInput
-                          label={copy.fields.followers}
-                          value={item.followers}
-                          onChange={(value) => updatePlatform(index, { followers: value })}
-                        />
-                        <NumberInput
-                          label={copy.fields.avgLikes}
-                          value={item.avgLikes}
-                          onChange={(value) => updatePlatform(index, { avgLikes: value })}
-                        />
-                        <NumberInput
-                          label={copy.fields.avgViews}
-                          value={item.avgViews}
-                          onChange={(value) => updatePlatform(index, { avgViews: value })}
-                        />
-                        <NumberInput
-                          label={copy.fields.avgComments}
-                          value={item.avgComments}
-                          onChange={(value) =>
-                            updatePlatform(index, { avgComments: value })
-                          }
-                        />
-                        <NumberInput
-                          label={copy.fields.postsPerWeek}
-                          value={item.postsPerWeek}
-                          onChange={(value) =>
-                            updatePlatform(index, { postsPerWeek: value })
-                          }
-                        />
                       </div>
                     </div>
                   ))}
@@ -927,33 +894,5 @@ export function ProfileForm() {
         </div>
       </form>
     </PageShell>
-  );
-}
-
-function NumberInput({
-  label,
-  value,
-  onChange,
-}: {
-  label: string;
-  value: number | null;
-  onChange: (value: number | null) => void;
-}) {
-  return (
-    <label className="block">
-      <span className="meta-label mb-1.5">
-        {label}
-      </span>
-      <input
-        className="field py-2 text-[12.5px]"
-        type="number"
-        min={0}
-        inputMode="numeric"
-        value={value === null ? "" : value}
-        onChange={(event) =>
-          onChange(event.target.value === "" ? null : Number(event.target.value))
-        }
-      />
-    </label>
   );
 }

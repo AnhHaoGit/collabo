@@ -82,6 +82,8 @@ export type SearchCard = {
   favourite: boolean;
   score: number | null;
   reason: string;
+  /** Staff cards: the person works for an agency, so brands can invite them. */
+  agencyMember?: boolean;
   /** Server only: longer text for the AI and keyword matcher. Removed before sending. */
   context?: string;
   /** Server only: raw numbers for sorting. Removed before sending. */

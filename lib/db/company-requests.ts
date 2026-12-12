@@ -1,6 +1,7 @@
 import { ObjectId, type Collection } from "mongodb";
 import { getDatabase } from "@/lib/mongodb";
 import { addCompanyMember, findCompanyById, isCompanyAdmin, isInAnyBrand, type CompanyDocument } from "@/lib/db/companies";
+import { closeOtherInvites, hasCompanyInvite } from "@/lib/db/company-invites";
 import { findUserProfileById, findUsersByIds } from "@/lib/db/users";
 import { appUrl, notifyDirect } from "@/lib/db/notify";
 import {
@@ -64,11 +65,12 @@ export async function joinState(company: CompanyDocument, viewer: { id: string; 
     : null;
   const block = (blockedReason: string): JoinState => ({ canRequest: false, blockedReason, request });
 
-  if (company.kind !== "brand") return block("Agencies add their team themselves.");
+  if (company.kind !== "brand") return block("Agencies invite their team themselves.");
   if (company.members.some((member) => member.userId === viewer.id)) return block("You are already in this brand.");
   if (viewer.role !== "brand") return block("Only brand accounts can join a brand.");
   if (request?.status === "pending") return block("Your request is waiting for an admin.");
   if (await isInAnyBrand(viewer.id)) return block("You already belong to a brand.");
+  if (await hasCompanyInvite(String(company._id), viewer.id)) return block("This brand already invited you. Accept or decline the invitation.");
   return { canRequest: true, blockedReason: "", request };
 }
 
@@ -220,9 +222,11 @@ export async function decideJoinRequest(
 
   const added = await addCompanyMember(String(company._id), row.userId);
   if (added === "missing") return "missing";
+  if (added === "other-brand") return "taken";
 
   await collection.updateOne({ _id: row._id }, { $set: { status: "approved", reason: "", decidedBy: actor.id, decidedAt: now } });
-  /* Their other waiting brand requests no longer apply. */
+  /* Their other waiting brand requests and invitations no longer apply. */
+  await closeOtherInvites(row.userId, "brand");
   await collection.updateMany(
     { userId: row.userId, status: "pending", _id: { $ne: row._id } },
     { $set: { status: "expired", reason: `Joined ${company.name}.`, decidedAt: now } },

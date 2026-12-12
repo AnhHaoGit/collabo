@@ -312,8 +312,12 @@ export async function setCampaignStatus(
     },
   );
 
-  /* Open applications cannot be answered on a closed campaign. */
+  /* Open applications and invitations cannot be answered on a closed campaign. */
   if (!isOpenStatus(status)) {
+    await (await invites()).updateMany(
+      { campaignId: idOf(document), status: "pending" },
+      { $set: { status: "expired", respondedAt: new Date() } },
+    );
     const apps = await applications();
     await apps.updateMany(
       { campaignId: idOf(document), status: "pending" },
@@ -328,11 +332,49 @@ export async function setCampaignStatus(
   }
 }
 
+/**
+ * A brand was deleted: nobody can lead its open campaigns any more, so they
+ * are cancelled and partners, applicants and invited people are told. Drafts
+ * stay drafts (a cancelled public campaign is readable by everyone), and
+ * completed campaigns keep their status.
+ */
+export async function cancelBrandCampaigns(brandId: string, actor: Viewer): Promise<void> {
+  const open = await (await campaigns()).find({ brandId, status: { $in: ["recruiting", "active"] } }).toArray();
+
+  for (const document of open) {
+    const campaignId = idOf(document);
+    const [waiting, invited] = await Promise.all([
+      (await applications()).find({ campaignId, status: "pending" }).toArray(),
+      (await invites()).find({ campaignId, status: "pending" }).toArray(),
+    ]);
+
+    await setCampaignStatus(document, actor, "cancelled");
+    await (await invites()).updateMany(
+      { campaignId, status: "pending" },
+      { $set: { status: "expired", respondedAt: new Date() } },
+    );
+
+    const people = new Set([
+      ...document.members.filter((member) => member.origin !== "brand").map((member) => member.userId),
+      ...waiting.map((row) => row.applicantId),
+      ...invited.map((row) => row.inviteeId),
+    ]);
+    for (const userId of people) {
+      await notifyDirect(
+        actor.id,
+        userId,
+        `“${document.fields.overview.name}” was cancelled because ${document.brandSnapshot.name} deleted its brand profile.`,
+      );
+    }
+  }
+}
+
 export async function deleteDraft(document: CampaignDocument): Promise<void> {
   const collection = await campaigns();
   await collection.deleteOne({ _id: document._id });
   const apps = await applications();
   await apps.deleteMany({ campaignId: idOf(document) });
+  await (await invites()).deleteMany({ campaignId: idOf(document) });
   releaseRemoved(document.fields, null);
 }
 
@@ -635,11 +677,12 @@ export async function listMembers(document: CampaignDocument): Promise<CampaignM
     .sort((a, b) => order[a.role] - order[b.role] || a.joinedAt.localeCompare(b.joinedAt));
 }
 
-/** Brand teammates who are not in the campaign yet. */
+/** Brand teammates who are not in the campaign and have no invitation waiting. */
 export async function inviteCandidates(document: CampaignDocument): Promise<(PersonRef & { email: string })[]> {
   const brand = await findCompanyById(document.brandId);
   if (!brand) return [];
-  const inCampaign = new Set(document.members.map((member) => member.userId));
+  const waiting = await (await invites()).find({ campaignId: idOf(document), status: "pending" }, { projection: { inviteeId: 1 } }).toArray();
+  const inCampaign = new Set([...document.members.map((member) => member.userId), ...waiting.map((row) => row.inviteeId)]);
   const ids = brand.members.map((member) => member.userId).filter((userId) => !inCampaign.has(userId));
   const users = await findUsersByIds(ids);
   return users
@@ -649,51 +692,46 @@ export async function inviteCandidates(document: CampaignDocument): Promise<(Per
 
 export type MemberResult = "ok" | "missing" | "forbidden" | "creator" | "last-lead" | "not-brand" | "not-member";
 
+/** Ask brand teammates to join. They are in the campaign once they accept. */
 export async function inviteTeammates(
   document: CampaignDocument,
   actor: Viewer,
   userIds: string[],
-): Promise<{ added: number }> {
-  const brand = await findCompanyById(document.brandId);
-  if (!brand) return { added: 0 };
-  const brandMemberIds = new Set(brand.members.map((member) => member.userId));
-  const inCampaign = new Set(document.members.map((member) => member.userId));
-  const chosen = [...new Set(userIds)].filter((userId) => brandMemberIds.has(userId) && !inCampaign.has(userId)).slice(0, 50);
+): Promise<{ invited: number }> {
+  const wanted = new Set(userIds);
+  const chosen = (await inviteCandidates(document)).filter((person) => wanted.has(person.id)).slice(0, 50);
+  const collection = await invites();
+  const invited: string[] = [];
 
-  if (!chosen.length) return { added: 0 };
+  for (const person of chosen) {
+    try {
+      await collection.insertOne({
+        campaignId: idOf(document),
+        inviteeId: person.id,
+        origin: "brand",
+        companyId: document.brandId,
+        invitedBy: actor.id,
+        message: "",
+        offeredFee: null,
+        status: "pending",
+        createdAt: new Date(),
+        respondedAt: null,
+      });
+    } catch (error) {
+      /* Another lead invited them a moment ago. */
+      if ((error as { code?: number }).code === 11000) continue;
+      throw error;
+    }
+    invited.push(person.username);
+    await notifyDirect(
+      actor.id,
+      person.id,
+      `📩 You're invited to work on “${document.fields.overview.name || "Untitled campaign"}” by ${document.brandSnapshot.name}. Open it to accept or decline: ${appUrl(`/app/campaigns/${idOf(document)}`)}`,
+    );
+  }
 
-  const now = new Date();
-  const users = await findUsersByIds(chosen);
-  const names = users.map((user) => user.username).join(", ");
-  const collection = await campaigns();
-  await collection.updateOne(
-    { _id: document._id },
-    {
-      $push: {
-        members: {
-          $each: chosen.map((userId) => ({
-            userId,
-            role: "collaborator" as const,
-            origin: "brand" as const,
-            companyId: document.brandId,
-            joinedAt: now,
-            addedBy: actor.id,
-          })),
-        },
-        activity: { $each: [activity(actor, `added ${names} from the brand team`)], $slice: -ACTIVITY_LIMIT },
-      },
-      $set: { updatedAt: now },
-    },
-  );
-
-  /* An invitation answers any application the person had sent. */
-  const apps = await applications();
-  await apps.updateMany(
-    { campaignId: idOf(document), applicantId: { $in: chosen }, status: "pending" },
-    { $set: { status: "approved", decidedBy: actor.id, decidedAt: now, reason: "" } },
-  );
-
-  return { added: chosen.length };
+  if (invited.length) await pushActivity(idOf(document), actor, `invited ${invited.join(", ")} from the brand team`);
+  return { invited: invited.length };
 }
 
 export async function setMemberRole(
@@ -790,6 +828,12 @@ export async function removeMember(
  * last lead, the brand's first admin takes over.
  */
 export async function removeUserFromBrandCampaigns(brandId: string, userId: string): Promise<void> {
+  /* Invitations sent to them as a teammate close too. */
+  await (await invites()).updateMany(
+    { inviteeId: userId, origin: "brand", companyId: brandId, status: "pending" },
+    { $set: { status: "expired", respondedAt: new Date() } },
+  );
+
   const collection = await campaigns();
   const affected = await collection.find({ brandId, "members.userId": userId }).toArray();
   if (!affected.length) return;
@@ -1265,6 +1309,13 @@ async function inviteViews(rows: InviteDocument[]): Promise<CampaignInviteView[]
         name: doc?.fields.overview.name ?? "Removed campaign",
         brand: doc ? { id: doc.brandId, name: doc.brandSnapshot.name, logoUrl: doc.brandSnapshot.logoUrl } : { id: "", name: "", logoUrl: "" },
         coverUrl: doc?.fields.overview.coverUrl ?? "",
+        headline: doc?.fields.overview.headline ?? "",
+        objective: doc?.fields.overview.objective ?? "",
+        platforms: doc?.fields.content.platforms ?? [],
+        products: doc?.fields.products.items.map((item) => item.name).filter(Boolean).slice(0, 3) ?? [],
+        startDate: doc?.fields.timeline.startDate ?? "",
+        endDate: doc?.fields.timeline.endDate ?? "",
+        budgetText: doc ? budgetText(doc) : "",
       },
       invitee: personOf(byId.get(row.inviteeId), row.inviteeId),
       invitedBy: personOf(byId.get(row.invitedBy), row.invitedBy),
@@ -1277,6 +1328,11 @@ async function inviteViews(rows: InviteDocument[]): Promise<CampaignInviteView[]
       respondedAt: iso(row.respondedAt),
     };
   });
+}
+
+/** An invited person may read the campaign before answering, even a brand-only one. */
+export async function isInvited(document: CampaignDocument, userId: string): Promise<boolean> {
+  return Boolean(await (await invites()).findOne({ campaignId: idOf(document), inviteeId: userId, status: "pending" }));
 }
 
 async function pendingInviteFor(document: CampaignDocument, userId: string): Promise<CampaignInviteView | null> {
@@ -1357,8 +1413,19 @@ export async function respondToInvite(document: CampaignDocument, viewer: Viewer
   }
 
   /* Re-check: the agency lock or their agency may have changed since. */
-  if (!isOpenStatus(document.status)) return { ok: false, error: "The campaign is not open any more.", status: 409 };
+  const teammate = invite.origin === "brand";
+  /* Teammates also prepare drafts and wrap up finished campaigns. */
+  if (teammate ? document.status === "cancelled" : !isOpenStatus(document.status)) {
+    return { ok: false, error: "The campaign is not open any more.", status: 409 };
+  }
   let companyId = invite.companyId;
+  if (teammate) {
+    const brand = await findCompanyById(document.brandId);
+    if (!brand?.members.some((member) => member.userId === viewer.id)) {
+      await collection.updateOne({ _id: invite._id }, { $set: { status: "expired", respondedAt: now } });
+      return { ok: false, error: "You are no longer in this brand, so the invitation closed.", status: 409 };
+    }
+  }
   if (invite.origin === "agency") {
     const agency = await agencyOfUser(viewer.id);
     if (!agency) {

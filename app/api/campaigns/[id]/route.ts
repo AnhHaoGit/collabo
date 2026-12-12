@@ -15,6 +15,7 @@ import {
   countView,
   deleteDraft,
   findCampaign,
+  isInvited,
   isLead,
   memberOf,
   setCampaignStatus,
@@ -30,7 +31,7 @@ export async function GET(request: Request, context: RouteContext) {
   const companies = await companiesOf(viewer.id);
   const brandIds = companies.brands.map((brand) => brand.id);
 
-  if (!canSee(campaign, viewer.id, brandIds)) {
+  if (!canSee(campaign, viewer.id, brandIds) && !(await isInvited(campaign, viewer.id))) {
     return jsonError("This campaign is private to its brand.", 403);
   }
 

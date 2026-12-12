@@ -66,7 +66,7 @@ export async function GET(_request: Request, context: RouteContext) {
   return Response.json(await snapshot(campaign, viewer));
 }
 
-/** Invite brand teammates straight in. */
+/** Invite brand teammates. They join once they accept. */
 export async function POST(request: Request, context: RouteContext) {
   const loaded = await loadCampaign(context, { lead: true });
   if (!loaded.ok) return loaded.response;
@@ -78,8 +78,10 @@ export async function POST(request: Request, context: RouteContext) {
     : [];
   if (!userIds.length) return jsonError("Pick at least one teammate.", 422);
 
-  const { added } = await inviteTeammates(campaign, viewer, userIds);
-  if (!added) return jsonError("Nobody new could be added. Only members of the brand can be invited.", 422);
+  if (campaign.status === "cancelled") return jsonError("This campaign is cancelled.", 409);
+
+  const { invited } = await inviteTeammates(campaign, viewer, userIds);
+  if (!invited) return jsonError("Nobody new could be invited. Only members of the brand can be invited.", 422);
 
   return fresh(campaign, viewer);
 }

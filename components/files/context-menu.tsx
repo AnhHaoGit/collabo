@@ -8,6 +8,8 @@ export type MenuAction = {
   label: string;
   icon?: React.ReactNode;
   shortcut?: string;
+  /** Drawn instead of the plain label, which stays as the accessible name. */
+  content?: React.ReactNode;
   onSelect: () => void;
   danger?: boolean;
   disabled?: boolean;
@@ -210,7 +212,7 @@ export function ContextMenu({ menu, onClose }: { menu: MenuState; onClose: () =>
             }}
           >
             <span className="ctx-icon" aria-hidden>{item.checked ? <Check className="h-3.5 w-3.5" /> : item.icon}</span>
-            <span className="min-w-0 flex-1 truncate">{item.label}</span>
+            <span className="min-w-0 flex-1 truncate" aria-label={item.content ? item.label : undefined}>{item.content ?? item.label}</span>
             {item.shortcut ? <kbd className="ctx-kbd">{item.shortcut}</kbd> : null}
           </button>
         );

@@ -826,7 +826,20 @@ export const INVITE_LIMITS = { message: 800 };
 
 export type CampaignInviteView = {
   id: string;
-  campaign: { id: string; name: string; brand: CompanyRef; coverUrl: string };
+  campaign: {
+    id: string;
+    name: string;
+    brand: CompanyRef;
+    coverUrl: string;
+    headline: string;
+    objective: string;
+    platforms: string[];
+    products: string[];
+    startDate: string;
+    endDate: string;
+    /** Follows the brand's budget visibility. */
+    budgetText: string;
+  };
   invitee: PersonRef;
   invitedBy: PersonRef;
   origin: MemberOrigin;

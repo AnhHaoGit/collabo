@@ -146,7 +146,7 @@ export function Sidebar() {
         <div className={`flex items-center ${collapsed ? "flex-col gap-2.5" : "flex-row gap-3"}`}>
           <Link
             href="/app/profile"
-            className={`flex items-center rounded-full transition-opacity hover:opacity-80 ${collapsed ? "" : "flex-1 gap-3"}`}
+            className={`flex items-center rounded-full transition-opacity hover:opacity-80 ${collapsed ? "" : "min-w-0 flex-1 gap-3"}`}
             title={t.app.profile}
           >
             <Avatar

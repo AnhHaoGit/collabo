@@ -3,28 +3,35 @@
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "react-toastify";
-import { CalendarCheck2 } from "lucide-react";
+import { CalendarCheck2, UserPlus } from "lucide-react";
 import { Modal, BrandLogo, readError } from "@/components/campaigns/controls";
+import type { CompanyDetail, CompanyMemberView } from "@/lib/company-types";
 import { INVITE_LIMITS, formatVnd, type BookableCampaign } from "@/lib/campaign-types";
 
 /**
  * "Book now": a Campaign Lead invites a KOL / KOC (or an agency member) to one
- * of their open campaigns. The server applies the one-agency rule.
+ * of their open campaigns. The server applies the one-agency rule. With
+ * `agencyId` the lead first picks who to invite from that agency's team.
  */
 export function BookButton({
-  userId,
+  userId = "",
+  agencyId,
   username,
   label = "Book now",
-  className = "btn btn-primary btn-sm",
-  iconOnly = false,
+  tone,
 }: {
-  userId: string;
+  userId?: string;
+  agencyId?: string;
   username: string;
   label?: string;
-  className?: string;
-  /** Round icon for search cards. */
-  iconOnly?: boolean;
+  /** Large coloured button for search cards. */
+  tone?: "book" | "invite";
 }) {
+  const inviting = label.startsWith("Invite");
+  const Icon = inviting ? UserPlus : CalendarCheck2;
+  const [team, setTeam] = useState<CompanyMemberView[]>([]);
+  const [memberId, setMemberId] = useState("");
+  const inviteeId = agencyId ? memberId : userId;
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<BookableCampaign[] | null>(null);
   const [campaignId, setCampaignId] = useState("");
@@ -32,10 +39,10 @@ export function BookButton({
   const [fee, setFee] = useState("");
   const [sending, setSending] = useState(false);
 
-  async function openModal() {
-    setOpen(true);
+  async function loadCampaigns(personId: string) {
     setItems(null);
-    const response = await fetch(`/api/campaigns/bookable?userId=${encodeURIComponent(userId)}`, { cache: "no-store" }).catch(() => null);
+    setCampaignId("");
+    const response = await fetch(`/api/campaigns/bookable?userId=${encodeURIComponent(personId)}`, { cache: "no-store" }).catch(() => null);
     if (!response?.ok) {
       toast.error(response ? await readError(response, "Could not load your campaigns.") : "Could not load your campaigns.");
       setItems([]);
@@ -44,6 +51,29 @@ export function BookButton({
     const data = (await response.json()) as { campaigns: BookableCampaign[] };
     setItems(data.campaigns);
     setCampaignId(data.campaigns.find((item) => item.canInvite)?.id ?? "");
+  }
+
+  async function openModal() {
+    setOpen(true);
+    if (!agencyId) return loadCampaigns(userId);
+
+    setItems(null);
+    const response = await fetch(`/api/companies/${agencyId}`, { cache: "no-store" }).catch(() => null);
+    if (!response?.ok) {
+      toast.error(response ? await readError(response, "Could not load the agency team.") : "Could not load the agency team.");
+      setOpen(false);
+      return;
+    }
+    const { members } = (await response.json()) as CompanyDetail;
+    const contact = members.find((member) => member.role === "admin") ?? members[0];
+    if (!contact) {
+      toast.error("This agency has nobody on Collabo to invite yet.");
+      setOpen(false);
+      return;
+    }
+    setTeam(members);
+    setMemberId(contact.userId);
+    await loadCampaigns(contact.userId);
   }
 
   const feeValue = fee.trim() === "" ? null : Number(fee);
@@ -67,14 +97,14 @@ export function BookButton({
     const response = await fetch(`/api/campaigns/${campaignId}/invites`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ userId, message: message.trim(), offeredFee: feeValue }),
+      body: JSON.stringify({ userId: inviteeId, message: message.trim(), offeredFee: feeValue }),
     });
     setSending(false);
     if (!response.ok) {
       toast.error(await readError(response, "Could not send the invitation."));
       return;
     }
-    toast.success(`Invitation sent. ${username} got it in chat.`);
+    toast.success(`Invitation sent. ${team.find((member) => member.userId === memberId)?.username ?? username} got it in chat.`);
     setOpen(false);
     setMessage("");
     setFee("");
@@ -82,36 +112,43 @@ export function BookButton({
 
   return (
     <>
-      {iconOnly ? (
-        <button
-          type="button"
-          onClick={openModal}
-          aria-label={`${label}: ${username}`}
-          title={label}
-          className="grid h-9 w-9 place-items-center rounded-full bg-black/15 text-[#ffffff] backdrop-blur transition-all hover:scale-105 hover:bg-[#ffffff] hover:text-sage-dark"
-        >
-          <CalendarCheck2 className="h-4 w-4" />
-        </button>
-      ) : (
-        <button type="button" className={className} onClick={openModal}>
-          <CalendarCheck2 className="h-4 w-4" /> {label}
-        </button>
-      )}
+      <button type="button" className={tone ? "btn btn-cta" : "btn btn-primary btn-sm"} data-tone={tone} aria-label={tone ? `${label} ${username}` : undefined} onClick={openModal}>
+        <Icon className={tone ? "h-[18px] w-[18px]" : "h-4 w-4"} /> {label}
+      </button>
 
       <Modal
         open={open}
         onClose={() => (sending ? undefined : setOpen(false))}
-        title={`Book ${username}`}
+        title={`${inviting ? "Invite" : "Book"} ${username}`}
         description="Invite them to one of the campaigns you lead. They accept or decline from the campaign page."
-        icon={<CalendarCheck2 className="h-[18px] w-[18px]" />}
+        icon={<Icon className="h-[18px] w-[18px]" />}
         size="lg"
       >
+        {agencyId && team.length ? (
+          <label className="mb-4 block">
+            <span className="field-label"><span>Who to invite <span className="text-danger">*</span></span></span>
+            <select
+              className="field"
+              value={memberId}
+              disabled={sending || items === null}
+              onChange={(event) => {
+                setMemberId(event.target.value);
+                void loadCampaigns(event.target.value);
+              }}
+            >
+              {team.map((member) => (
+                <option key={member.userId} value={member.userId}>{member.username}{member.role === "admin" ? " (admin)" : ""}</option>
+              ))}
+            </select>
+          </label>
+        ) : null}
+
         {items === null ? <div className="h-32 animate-pulse rounded-2xl bg-cream" /> : null}
 
         {items && !items.length ? (
           <div className="rounded-2xl border border-dashed border-line bg-cream/60 px-5 py-6 text-center">
             <p className="text-[13.5px] font-medium text-ink">You don&apos;t lead an open campaign yet</p>
-            <p className="mt-1 text-[12.5px] text-ink-soft">Publish a campaign first, then book creators for it.</p>
+            <p className="mt-1 text-[12.5px] text-ink-soft">Publish a campaign first, then invite people to it.</p>
             <Link href="/app/campaigns/new" className="btn btn-primary btn-sm mt-4">Create a campaign</Link>
           </div>
         ) : null}

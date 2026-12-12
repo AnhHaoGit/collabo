@@ -1,5 +1,7 @@
+import { after } from "next/server";
 import { jsonError } from "@/lib/api-response";
 import { listAgencies, listCompaniesForUser } from "@/lib/db/companies";
+import { readDueAccounts, syncSocialAccounts } from "@/lib/db/social-stats";
 import { findUserProfileById, updateUserProfile } from "@/lib/db/users";
 import { parseProfileFields } from "@/lib/profile";
 import { getCurrentUser } from "@/lib/session";
@@ -61,6 +63,12 @@ export async function PATCH(request: Request) {
 
   if (!profile) {
     return jsonError("We couldn't save your profile. Please try again.", 500);
+  }
+
+  /* New social links are read right after the save, without keeping the creator waiting. */
+  if (profile.role === "kol") {
+    await syncSocialAccounts(current.id, profile.kol?.platforms ?? []);
+    after(() => readDueAccounts({ userId: current.id, limit: 6 }).catch((error) => console.error("[social]", error)));
   }
 
   return Response.json({ profile });

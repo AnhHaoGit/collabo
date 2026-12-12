@@ -1,3 +1,4 @@
+import { parseSocialLink } from "@/lib/social-links";
 import { ObjectId, type Collection, type UpdateFilter } from "mongodb";
 import { getDatabase } from "@/lib/mongodb";
 import { releaseRemoved } from "@/lib/cloud-media";
@@ -277,18 +278,29 @@ export async function updateUserProfile(
     $set.avatarUrl = fields.avatarUrl;
   }
 
-  if (fields.kol) {
-    $set.kol = fields.kol;
-  }
 
   if (fields.staff) {
     /* companyIds is owned by the system, so a profile save never rewrites it. */
+    $set["staff.coverUrl"] = fields.staff.coverUrl;
     $set["staff.jobs"] = fields.staff.jobs;
     $set["staff.workHistory"] = fields.staff.workHistory;
   }
 
+  const previous = await collection.findOne({ _id: new ObjectId(id) }, { projection: { avatarUrl: 1, kol: 1, "staff.coverUrl": 1 } });
+
+  if (fields.kol) {
+    /* A save only changes links. Numbers already read from the same account stay. */
+    const read = new Map((previous?.kol?.platforms ?? []).map((item) => [parseSocialLink(item.platform, item.url)?.key, item]));
+    $set.kol = {
+      ...fields.kol,
+      platforms: fields.kol.platforms.map((item) => {
+        const before = read.get(parseSocialLink(item.platform, item.url)?.key);
+        return before ? { ...before, platform: item.platform, url: item.url } : item;
+      }),
+    };
+  }
+
   const update = { $set } as UpdateFilter<UserDocument>;
-  const previous = await collection.findOne({ _id: new ObjectId(id) }, { projection: { avatarUrl: 1, kol: 1 } });
   const document = await collection.findOneAndUpdate(
     { _id: new ObjectId(id) },
     update,
@@ -296,7 +308,7 @@ export async function updateUserProfile(
   );
 
   /* Photos and videos taken off the profile are deleted from the cloud too. */
-  if (document && previous) releaseRemoved(previous, { avatarUrl: document.avatarUrl, kol: document.kol });
+  if (document && previous) releaseRemoved(previous, { avatarUrl: document.avatarUrl, kol: document.kol, cover: document.staff?.coverUrl });
 
   return document ? toPublicProfile(document) : null;
 }

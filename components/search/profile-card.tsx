@@ -21,7 +21,9 @@ export function ProfileCard({
   const PlaceIcon = card.kind === "campaign" ? BuildingIcon : MapPinIcon;
   const initials = card.title.slice(0, 2).toUpperCase() || "C";
   const { data: session } = useSession();
-  const canBook = card.kind === "kol" && session?.user?.role === "brand";
+  const isBrandViewer = session?.user?.role === "brand";
+  const canBook = isBrandViewer && card.kind === "kol";
+  const canInvite = isBrandViewer && (card.kind === "agency" || Boolean(card.agencyMember));
 
   return (
     <article
@@ -52,7 +54,6 @@ export function ProfileCard({
         {/* People can be messaged; company and campaign pages can't. */}
         {card.kind === "kol" || card.kind === "staff" ? (
           <div className="absolute right-14 top-3 z-10 flex gap-2">
-            {canBook ? <BookButton userId={card.id} username={card.title} iconOnly /> : null}
             <MessageButton userId={card.id} name={card.title} variant="icon" />
           </div>
         ) : null}
@@ -156,6 +157,16 @@ export function ProfileCard({
             ))}
           </div>
         </dl>
+
+        {canBook ? <BookButton userId={card.id} username={card.title} label="Book" tone="book" /> : null}
+        {canInvite ? (
+          <BookButton
+            {...(card.kind === "agency" ? { agencyId: card.id } : { userId: card.id })}
+            username={card.title}
+            label="Invite"
+            tone="invite"
+          />
+        ) : null}
       </div>
     </article>
   );

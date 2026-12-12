@@ -9,6 +9,7 @@ import { FavouriteButton } from "@/components/favourite-button";
 import { Chips } from "@/components/form/chip-select";
 import { SectionCard } from "@/components/form/fields";
 import { Gallery } from "@/components/gallery";
+import { CompanyInviteCard } from "@/components/company/company-invites";
 import { JoinCard } from "@/components/company/join-requests";
 import { PlatformLink } from "@/components/platform-icon";
 import { Tabs } from "@/components/tabs";
@@ -59,7 +60,9 @@ export function CompanyDetailPage({
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [deleting, setDeleting] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const [tab, setTab] = useState("overview");
+  const [reload, setReload] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -100,7 +103,39 @@ export function CompanyDetailPage({
     return () => {
       active = false;
     };
-  }, [companyId, t.toast.loadFailed]);
+  }, [companyId, reload, t.toast.loadFailed]);
+
+  async function handleLeave() {
+    if (!detail || leaving) return;
+    if (!window.confirm(`Leave ${detail.company.name}? You will also leave all of its campaigns.`)) return;
+
+    setLeaving(true);
+
+    try {
+      const me = await fetch("/api/profile", { cache: "no-store" });
+      const { profile } = (await me.json()) as { profile?: { id?: string } };
+      if (!me.ok || !profile?.id) throw new Error("profile");
+
+      const response = await fetch(
+        `/api/companies/${companyId}/members?userId=${encodeURIComponent(profile.id)}`,
+        { method: "DELETE" },
+      );
+
+      if (!response.ok) {
+        const data = (await response.json().catch(() => ({}))) as { error?: string };
+        toast.error(data.error ?? t.toast.saveFailed);
+        setLeaving(false);
+        return;
+      }
+
+      toast.success(`You left ${detail.company.name}.`);
+      router.push("/app/profile");
+      router.refresh();
+    } catch {
+      toast.error(t.toast.saveFailed);
+      setLeaving(false);
+    }
+  }
 
   async function handleDelete() {
     if (!detail) {
@@ -109,7 +144,7 @@ export function CompanyDetailPage({
 
     if (
       !window.confirm(
-        `Delete the ${detail.company.name} profile? This cannot be undone.`,
+        `Delete the ${detail.company.name} profile?${detail.company.kind === "brand" ? " Its open campaigns will be cancelled and the team will leave them." : ""} This cannot be undone.`,
       )
     ) {
       return;
@@ -429,6 +464,8 @@ export function CompanyDetailPage({
         </div>
 
         <aside className="space-y-5">
+          {!company.myRole ? <CompanyInviteCard companyId={company.id} onJoined={() => setReload((value) => value + 1)} /> : null}
+
           {!company.myRole && company.kind === "brand" ? (
             <JoinCard companyId={company.id} companyName={company.name} />
           ) : null}
@@ -488,6 +525,24 @@ export function CompanyDetailPage({
               ) : null}
             </InfoList>
           </SectionCard>
+
+          {company.myRole && company.kind === "brand" ? (
+            <section className="card-soft p-6">
+              <h2 className="section-title">Leave this brand</h2>
+              <p className="mt-3 text-[12.5px] leading-relaxed text-ink-soft">
+                You can belong to one brand at a time. Leaving also takes you out
+                of all its campaigns.
+              </p>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm mt-4 w-full text-danger"
+                onClick={handleLeave}
+                disabled={leaving}
+              >
+                {leaving ? "Leaving…" : "Leave brand"}
+              </button>
+            </section>
+          ) : null}
 
           {/* Only admins can act on permissions; everyone else doesn't need the card. */}
           {isAdmin ? (

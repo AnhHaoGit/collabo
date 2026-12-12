@@ -21,6 +21,7 @@ const ROLE_ICONS = {
 export function RolePicker() {
   const { data: session, status, update } = useSession();
   const router = useRouter();
+  const [picked, setPicked] = useState<UserRole | null>(null);
   const [pending, setPending] = useState<UserRole | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -85,7 +86,7 @@ export function RolePicker() {
         {USER_ROLES.map((role) => {
           const Icon = ROLE_ICONS[role];
           const meta = ROLE_META[role];
-          const selected = pending === role;
+          const selected = picked === role;
 
           return (
             <button
@@ -94,7 +95,8 @@ export function RolePicker() {
               className="role-card"
               data-selected={selected}
               data-busy={pending !== null && !selected}
-              onClick={() => chooseRole(role)}
+              aria-pressed={selected}
+              onClick={() => setPicked(role)}
               disabled={pending !== null}
             >
               <span className="role-card-art">
@@ -117,11 +119,23 @@ export function RolePicker() {
         })}
       </div>
 
-      <p className="mt-6 text-[12.5px] leading-relaxed text-ink-faint" aria-live="polite">
-        {pending
-          ? "Setting up your workspace…"
-          : "This decides which campaigns, people and tools you see first."}
-      </p>
+      <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-[12.5px] leading-relaxed text-ink-faint" aria-live="polite">
+          {pending
+            ? "Setting up your workspace…"
+            : picked
+              ? "Check your choice, then confirm it. You can still pick another one."
+              : "Pick one. Nothing is saved until you confirm."}
+        </p>
+        <button
+          type="button"
+          className="btn btn-primary w-full shrink-0 sm:w-auto"
+          disabled={!picked || pending !== null}
+          onClick={() => picked && chooseRole(picked)}
+        >
+          {pending ? "Saving…" : picked ? `Choose ${ROLE_META[picked].label}` : "Choose"}
+        </button>
+      </div>
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { LINK_EXAMPLE, parseSocialLink } from "@/lib/social-links";
 import type { UserRole } from "@/lib/validation";
 
 /* ------------------------------------------------------------------ */
@@ -489,6 +490,7 @@ export type KolFields = {
 };
 
 export type StaffFields = {
+  coverUrl: string;
   /** Current job titles, picked from STAFF_JOBS. */
   jobs: string[];
   /** Past and current companies, typed by the member. Text only. */
@@ -600,7 +602,7 @@ export function createEmptyKol(): KolFields {
 }
 
 export function createEmptyStaff(): StaffFields {
-  return { jobs: [], workHistory: [], companyIds: [] };
+  return { coverUrl: "", jobs: [], workHistory: [], companyIds: [] };
 }
 
 export function createEmptyProfile(): ProfileFields {
@@ -826,15 +828,31 @@ function parseKolFields(raw: unknown): { kol?: KolFields; error?: string } {
       continue;
     }
 
+    const platform = readText(item.platform, 30);
+    const account = parseSocialLink(platform, url.url);
+
+    if (!account) {
+      return {
+        error: LINK_EXAMPLE[platform]
+          ? `This link is not a profile on ${platform}. Use one like ${LINK_EXAMPLE[platform]}`
+          : "Choose a platform from the list.",
+      };
+    }
+
+    if (platforms.some((other) => parseSocialLink(other.platform, other.url)?.key === account.key)) {
+      return { error: `You added the same ${platform} account twice.` };
+    }
+
+    /* Only the link comes from the creator. The numbers are read from the account. */
     platforms.push({
-      platform: readText(item.platform, 30) || "Social",
+      platform,
       url: url.url,
-      followers: readNumber(item.followers, 2_000_000_000),
-      avgLikes: readNumber(item.avgLikes, 100_000_000),
-      avgViews: readNumber(item.avgViews, 2_000_000_000),
-      avgComments: readNumber(item.avgComments, 100_000_000),
-      postsPerWeek: readNumber(item.postsPerWeek, 100),
-      updatedAt: new Date().toISOString(),
+      followers: null,
+      avgLikes: null,
+      avgViews: null,
+      avgComments: null,
+      postsPerWeek: null,
+      updatedAt: "",
     });
   }
 
@@ -936,6 +954,11 @@ function parseStaffFields(raw: unknown): { staff?: StaffFields; error?: string }
 
   const input = raw as Record<string, unknown>;
   const workHistory: WorkEntry[] = [];
+  const cover = readUrl(input.coverUrl, "Cover image", 500);
+
+  if ("error" in cover) {
+    return { error: cover.error };
+  }
 
   const jobs = readJobs(input.jobs);
   const legacyJob = readText(input.jobTitle, LIMITS.workRole);
@@ -962,6 +985,7 @@ function parseStaffFields(raw: unknown): { staff?: StaffFields; error?: string }
 
   return {
     staff: {
+      coverUrl: cover.url,
       jobs,
       workHistory,
       /* System-owned list. updateUserProfile keeps the stored ids. */

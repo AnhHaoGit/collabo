@@ -308,6 +308,7 @@ export function profileCard(profile: ProfileUser): SearchCard {
       { label: "Work", value: String(staff?.workHistory.length ?? 0) },
     ],
     badge: role === "agency" ? "Agency member" : "Brand member",
+    agencyMember: role === "agency",
     context: [
       profile.bio,
       `Jobs: ${(staff?.jobs ?? []).join(", ")}`,
@@ -596,7 +597,8 @@ export function keywordScore(card: SearchCard, query: string): number {
 function engagementRate(
   platforms: { followers: number | null; avgLikes: number | null; avgComments: number | null }[],
 ): number {
-  const rated = platforms.filter((item) => (item.followers ?? 0) > 0);
+  /* TikTok and YouTube do not show likes per post here, so they are left out. */
+  const rated = platforms.filter((item) => (item.followers ?? 0) > 0 && item.avgLikes !== null);
 
   if (!rated.length) {
     return 0;

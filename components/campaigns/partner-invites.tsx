@@ -9,7 +9,7 @@ import { MailIcon } from "@/components/icons";
 import { EmptyState } from "@/components/ui";
 import { INVITE_STATUS_LABEL, ORIGIN_LABEL, formatDate, formatVnd, type CampaignInviteView } from "@/lib/campaign-types";
 
-/** Invitations a lead sent to KOLs and agency members ("Book now"). */
+/** Invitations sent for a campaign: brand teammates, KOLs and agency members. */
 export function PartnerInvites({ campaignId }: { campaignId: string }) {
   const [items, setItems] = useState<CampaignInviteView[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);

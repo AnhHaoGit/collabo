@@ -6,13 +6,13 @@ import { toast } from "react-toastify";
 import { Avatar } from "@/components/avatar";
 import {
   ArrowLeftIcon,
-  PlusIcon,
   ShieldIcon,
   TrashIcon,
   UsersIcon,
 } from "@/components/icons";
 import { usePreferences } from "@/components/preferences";
 import { PageShell } from "@/components/ui";
+import { CompanyInvitesSection } from "@/components/company/company-invites";
 import { JoinRequestsSection } from "@/components/company/join-requests";
 import type { CompanyDetail, CompanyMemberRole } from "@/lib/company-types";
 
@@ -23,8 +23,6 @@ export function CompanyTeamPage({ companyId }: { companyId: string }) {
   const [detail, setDetail] = useState<CompanyDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [identifier, setIdentifier] = useState("");
-  const [adding, setAdding] = useState(false);
   const [busyUserId, setBusyUserId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -56,44 +54,6 @@ export function CompanyTeamPage({ companyId }: { companyId: string }) {
   useEffect(() => {
     void load();
   }, [load]);
-
-  async function handleAdd(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-
-    if (adding || !identifier.trim()) {
-      return;
-    }
-
-    setAdding(true);
-
-    try {
-      const response = await fetch(`/api/companies/${companyId}/members`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ identifier: identifier.trim() }),
-      });
-
-      const data = (await response.json().catch(() => ({}))) as
-        | CompanyDetail
-        | { error?: string };
-
-      if (!response.ok || !("company" in data)) {
-        toast.error(
-          "error" in data && data.error ? data.error : t.toast.saveFailed,
-        );
-        setAdding(false);
-        return;
-      }
-
-      setDetail(data as CompanyDetail);
-      setIdentifier("");
-      toast.success(t.toast.memberAdded);
-      setAdding(false);
-    } catch {
-      toast.error(t.toast.saveFailed);
-      setAdding(false);
-    }
-  }
 
   async function changeRole(userId: string, role: CompanyMemberRole) {
     setBusyUserId(userId);
@@ -127,7 +87,7 @@ export function CompanyTeamPage({ companyId }: { companyId: string }) {
   }
 
   async function removeMember(userId: string, username: string) {
-    if (!window.confirm(`${copy.team.remove} ${username}?`)) {
+    if (!window.confirm(`${copy.team.remove} ${username}?${detail?.company.kind === "brand" ? " They will also leave all of this brand's campaigns." : ""}`)) {
       return;
     }
 
@@ -215,36 +175,7 @@ export function CompanyTeamPage({ companyId }: { companyId: string }) {
       </header>
 
       {isAdmin ? (
-        <section className="card mb-5 p-6 sm:p-7">
-          <h2 className="section-title">
-            {copy.team.addTitle}
-          </h2>
-          <p className="mt-1 text-[12.5px] text-ink-soft">
-            {copy.team.addLead}
-          </p>
-
-          <form
-            onSubmit={handleAdd}
-            className="mt-4 flex flex-col gap-2 sm:flex-row"
-          >
-            <input
-              className="field sm:flex-1"
-              value={identifier}
-              type="email"
-              placeholder="name@company.vn"
-              aria-label={copy.team.identity}
-              onChange={(event) => setIdentifier(event.target.value)}
-            />
-            <button
-              type="submit"
-              className="btn btn-primary"
-              disabled={adding || !identifier.trim()}
-            >
-              <PlusIcon className="h-4 w-4" />
-              {adding ? copy.team.adding : copy.team.add}
-            </button>
-          </form>
-        </section>
+        <CompanyInvitesSection companyId={company.id} />
       ) : (
         <p className="alert mb-5 border border-line bg-cream text-ink-soft">
           <ShieldIcon className="h-4 w-4 shrink-0 text-sage" />

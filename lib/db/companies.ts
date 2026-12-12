@@ -298,7 +298,7 @@ export async function isInAnyBrand(userId: string): Promise<boolean> {
 export async function addCompanyMember(
   id: string,
   userId: string,
-): Promise<"added" | "exists" | "missing" | "other-agency"> {
+): Promise<"added" | "exists" | "missing" | "other-agency" | "other-brand"> {
   if (!ObjectId.isValid(id)) {
     return "missing";
   }
@@ -320,6 +320,9 @@ export async function addCompanyMember(
     const current = await agencyOfUser(userId);
     if (current && String(current._id) !== id) return "other-agency";
   }
+
+  /* A brand member belongs to exactly one brand. */
+  if (existing.kind === "brand" && (await isInAnyBrand(userId))) return "other-brand";
 
   await collection.updateOne(
     { _id: new ObjectId(id) },

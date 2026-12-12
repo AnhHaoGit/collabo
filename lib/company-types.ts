@@ -45,3 +45,22 @@ export type CompanyDetail = {
   company: CompanyView;
   members: CompanyMemberView[];
 };
+
+export type CompanyInviteStatus = "pending" | "accepted" | "declined" | "cancelled" | "expired";
+
+export const COMPANY_INVITE_MESSAGE_MAX = 500;
+
+/** An invitation to join a team, with enough about the company to decide. */
+export type CompanyInviteView = {
+  id: string;
+  company: Pick<
+    CompanyView,
+    "id" | "name" | "kind" | "logoUrl" | "tagline" | "description" | "industries" | "services" | "website" | "address" | "foundedYear" | "memberCount"
+  >;
+  invitee: { id: string; username: string; avatarUrl: string };
+  invitedBy: { id: string; username: string; avatarUrl: string };
+  message: string;
+  status: CompanyInviteStatus;
+  createdAt: string;
+  respondedAt: string;
+};

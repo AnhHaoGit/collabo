@@ -110,8 +110,8 @@ export const profileEn = {
   hints: {
     companiesStaff:
       "Create a brand or agency profile. You become its admin and can add your team.",
-    companiesMember: "Ask a brand or agency admin to add you to their team.",
-    platforms: "Statistics update when you save the form.",
+    companiesMember: "Ask a brand or agency admin to invite you to their team.",
+    platforms: "Choose a platform and paste the link to your public profile. Collabo reads the statistics from it for you.",
     media: "Images up to 8 MB, videos up to 60 MB.",
   },
   actions: {
@@ -227,15 +227,9 @@ export const companyEn = {
   team: {
     eyebrow: "Team",
     title: "Team access",
-    lead: "Admins add staff, promote them or return them to members.",
-    addTitle: "Add a team member",
-    addLead:
-      "Enter the email of a member who already has a Collabo account.",
-    identity: "Email or username",
-    add: "Add member",
-    adding: "Adding…",
+    lead: "Admins invite staff, promote them or return them to members.",
     total: "in total",
-    onlyAdmins: "Only company admins can add or change team members.",
+    onlyAdmins: "Only company admins can invite or change team members.",
     remove: "Remove",
     noMembers: "No team member yet.",
     memberSince: "Joined",

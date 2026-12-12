@@ -7,6 +7,7 @@ import { useSession } from "next-auth/react";
 import { Avatar } from "@/components/avatar";
 import { FavouriteButton } from "@/components/favourite-button";
 import { MessageButton } from "@/components/message-button";
+import { SocialStatsTab } from "@/components/profile/social-stats";
 import { BookButton } from "@/components/campaigns/book-button";
 import { Chips } from "@/components/form/chip-select";
 import { SectionCard } from "@/components/form/fields";
@@ -196,7 +197,7 @@ export function ProfileView({
   async function deleteCompany(company: CompanyView) {
     if (
       !window.confirm(
-        `Delete the ${company.name} profile? This removes the company page and its team list.`,
+        `Delete the ${company.name} profile? This removes the company page and its team list.${company.kind === "brand" ? " Its open campaigns will be cancelled and the team will leave them." : ""}`,
       )
     ) {
       return;
@@ -264,7 +265,11 @@ export function ProfileView({
   const profile = state.profile;
   const isKol = profile.role === "kol";
   const isStaff = profile.role === "brand" || profile.role === "agency";
+  /* Brand members belong to one brand at a time. */
+  const canCreateCompany =
+    isStaff && !(profile.role === "brand" && state.companies.some((company) => company.kind === "brand"));
   const kol = profile.kol;
+  const coverUrl = kol?.coverUrl || profile.staff?.coverUrl || "";
   const staff = profile.staff;
   const bio = profile.bio || (isKol ? copy.bioFallbackKol : copy.bioFallbackStaff);
   const country = countryByCode(profile.phoneCountry);
@@ -278,6 +283,7 @@ export function ProfileView({
   const tabs = isKol
     ? [
         { id: "overview", label: "Overview" },
+        { id: "statistics", label: "Statistics" },
         { id: "creator", label: "Creator details" },
         { id: "portfolio", label: "Portfolio", count: kol?.featured.length ?? 0 },
       ]
@@ -312,10 +318,10 @@ export function ProfileView({
       {/* Hero. The name sits below the cover so nothing overlaps the photo. */}
       <section className="mt-4 overflow-hidden rounded-panel border border-line bg-white shadow-soft">
         <div className="relative h-32 w-full sm:h-44">
-          {kol?.coverUrl ? (
+          {coverUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
-              src={kol.coverUrl}
+              src={coverUrl}
               alt=""
               className="h-full w-full object-cover"
               referrerPolicy="no-referrer"
@@ -364,7 +370,7 @@ export function ProfileView({
                   <PencilIcon className="h-3.5 w-3.5" />
                   {copy.edit}
                 </Link>
-                {isStaff ? (
+                {canCreateCompany ? (
                   <Link
                     href="/app/companies/new"
                     className="btn btn-secondary btn-sm"
@@ -577,6 +583,8 @@ export function ProfileView({
             </>
           ) : null}
 
+          {activeTab === "statistics" ? <SocialStatsTab userId={profile.id} own={!isPublic} linked={Boolean(kol?.platforms.length)} /> : null}
+
           {activeTab === "creator" ? (
             <>
               <SectionCard title={copy.sections.creator}>
@@ -766,7 +774,7 @@ export function ProfileView({
             <SectionCard
               title={copy.sections.companies}
               action={
-                isPublic ? undefined : (
+                isPublic || !canCreateCompany ? undefined : (
                   <Link href="/app/companies/new" className="btn btn-secondary btn-sm">
                     <PlusIcon className="h-3.5 w-3.5" />
                     {companyProfileLabel}
@@ -1040,16 +1048,17 @@ function PlatformCard({ item }: { item: SocialStat }) {
             <span className="meta-label mt-1.5">Followers</span>
           </span>
           <span className="text-right text-[11.5px] leading-snug text-ink-faint">
-            {item.postsPerWeek ?? "—"} posts / week
+            {item.postsPerWeek !== null ? `${item.postsPerWeek} posts / week` : null}
             {item.updatedAt ? (
               <span className="block">Updated {dayMonth(item.updatedAt)}</span>
             ) : null}
           </span>
         </span>
-        <span className="mt-3 grid grid-cols-3 gap-1.5">
-          <MiniStat label="Likes" value={compact(item.avgLikes)} />
-          <MiniStat label="Views" value={compact(item.avgViews)} />
-          <MiniStat label="Comments" value={compact(item.avgComments)} />
+        {/* Only what the platform shows publicly. */}
+        <span className="mt-3 grid auto-cols-fr grid-flow-col gap-1.5">
+          {item.avgLikes !== null ? <MiniStat label="Likes" value={compact(item.avgLikes)} /> : null}
+          {item.avgViews !== null ? <MiniStat label="Views" value={compact(item.avgViews)} /> : null}
+          {item.avgComments !== null ? <MiniStat label="Comments" value={compact(item.avgComments)} /> : null}
         </span>
       </PlatformLink>
     </li>

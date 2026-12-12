@@ -171,9 +171,9 @@ export function CampaignMembers({ campaignId, embedded = false, onChanged }: { c
     if (!picked.length) return;
     setInviting(true);
     if (await send("POST", { userIds: picked })) {
-      toast.success(picked.length === 1 ? "Teammate added." : `${picked.length} teammates added.`);
+      toast.success(picked.length === 1 ? "Invitation sent." : `${picked.length} invitations sent.`);
       setPicked([]);
-      setTab("members");
+      setTab("invites");
     }
     setInviting(false);
   }
@@ -223,7 +223,7 @@ export function CampaignMembers({ campaignId, embedded = false, onChanged }: { c
       ? [
           { id: "applications", label: "Applications", count: data.campaign.pendingCount || undefined },
           { id: "invite", label: "Invite brand team", count: data.candidates.length },
-          { id: "invites", label: "Partner invitations" },
+          { id: "invites", label: "Invitations" },
         ]
       : []),
   ];
@@ -380,8 +380,8 @@ export function CampaignMembers({ campaignId, embedded = false, onChanged }: { c
 
           {tab === "invite" && isLead ? (
             <section className="@container card p-5 sm:p-6">
-              <h2 className="section-title">Add people from {data.campaign.brand.name}</h2>
-              <p className="mt-1 text-[12.5px] text-ink-soft">Only members of the brand can be invited. They join straight away as Collaborators.</p>
+              <h2 className="section-title">Invite people from {data.campaign.brand.name}</h2>
+              <p className="mt-1 text-[12.5px] text-ink-soft">Only members of the brand can be invited. They join as Collaborators once they accept.</p>
               {data.candidates.length ? (
                 <>
                   <div className="relative mt-4">
@@ -416,12 +416,12 @@ export function CampaignMembers({ campaignId, embedded = false, onChanged }: { c
                       {picked.length === candidates.length && candidates.length ? "Clear selection" : "Select all"}
                     </button>
                     <button type="button" className="btn btn-primary" disabled={!picked.length || inviting} onClick={invite}>
-                      <PlusIcon className="h-4 w-4" /> {inviting ? "Adding…" : `Add ${picked.length || ""} ${picked.length === 1 ? "person" : "people"}`.replace("  ", " ")}
+                      <PlusIcon className="h-4 w-4" /> {inviting ? "Sending…" : `Invite ${picked.length || ""} ${picked.length === 1 ? "person" : "people"}`.replace("  ", " ")}
                     </button>
                   </div>
                 </>
               ) : (
-                <p className="mt-4 text-[12.5px] text-ink-faint">Everyone in the brand is already in this campaign. Add people to the brand from its team page first.</p>
+                <p className="mt-4 text-[12.5px] text-ink-faint">Everyone in the brand is already in this campaign or has an invitation waiting. Invite people to the brand from its team page first.</p>
               )}
             </section>
           ) : null}

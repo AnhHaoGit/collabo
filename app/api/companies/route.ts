@@ -2,6 +2,7 @@ import { jsonError } from "@/lib/api-response";
 import {
   agencyOfUser,
   createCompany,
+  isInAnyBrand,
   listCompaniesForUser,
 } from "@/lib/db/companies";
 import { parseCompanyFields } from "@/lib/profile";
@@ -47,6 +48,11 @@ export async function POST(request: Request) {
   if (kind === "agency" && (await agencyOfUser(current.id))) {
     return jsonError("You already work for an agency. Leave it before you create another one.", 409);
   }
+
+  if (kind === "brand" && (await isInAnyBrand(current.id))) {
+    return jsonError("You already belong to a brand. Leave it before you create another one.", 409);
+  }
+
   const result = parseCompanyFields(payload, kind);
 
   if (!result.fields) {

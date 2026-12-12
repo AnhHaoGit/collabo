@@ -32,6 +32,8 @@ import {
   WrapText,
 } from "lucide-react";
 import { Modal } from "@/components/campaigns/controls";
+import { PlatformIcon } from "@/components/platform-icon";
+import { BRAND_LOGOS } from "@/components/platform-logos";
 import { ContextMenu, modKey, useMenu, type MenuEntry } from "@/components/files/context-menu";
 import {
   COLUMN_TYPES,
@@ -81,7 +83,32 @@ function cellCss(style: CellStyle | undefined): React.CSSProperties | undefined 
   };
 }
 
-const STATUS_TONES = ["muted", "info", "warn", "ok", "ok", "ok", "danger", "info", "warn", "muted", "info", "warn"];
+/* Common words keep one meaning everywhere; any other option takes the next colour. */
+const OPTION_MEANING: [RegExp, string][] = [
+  [/late|overdue|reject|cancel|declin/i, "rose"],
+  [/\bnot\b|to do|draft|passed/i, "slate"],
+  [/paid|approved|done|booked|complete/i, "green"],
+  [/posted|published|live$/i, "teal"],
+  [/progress|contacted|invoiced/i, "blue"],
+  [/wait|pending|review|negotiat/i, "amber"],
+];
+const OPTION_TONES = ["violet", "blue", "amber", "teal", "rose", "green", "orange", "slate"];
+
+function optionTone(option: string, options: string[]): string {
+  const known = OPTION_MEANING.find(([pattern]) => pattern.test(option));
+  return known ? known[1] : OPTION_TONES[Math.max(0, options.indexOf(option)) % OPTION_TONES.length];
+}
+
+/** One choice, drawn the same way in the cell and in its menu. Platforms show their logo. */
+function OptionPill({ option, options }: { option: string; options: string[] }) {
+  const platform = option in BRAND_LOGOS;
+  return (
+    <span className="option-pill" data-tone={platform ? "plain" : optionTone(option, options)}>
+      {platform ? <PlatformIcon platform={option} className="!h-[18px] !w-[18px] !rounded-[5px] !shadow-none !ring-0" /> : <span className="option-dot" aria-hidden />}
+      <span className="truncate">{option}</span>
+    </span>
+  );
+}
 
 type Point = { r: number; c: number };
 
@@ -111,12 +138,12 @@ export function SheetEditor({ sheet, readOnly, onChange }: { sheet: SheetData; r
   const [columnEdit, setColumnEdit] = useState<{ index: number; name: string; type: ColumnType; options: string } | null>(null);
   const [history, setHistory] = useState({ undo: 0, redo: 0 });
   const gridRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLInputElement | HTMLSelectElement | null>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
   const dragging = useRef(false);
   const pressedFocused = useRef(false);
   const past = useRef<SheetData[]>([]);
   const future = useRef<SheetData[]>([]);
-  const { menu, close: closeMenu, fromEvent, fromButton } = useMenu();
+  const { menu, close: closeMenu, fromEvent, fromButton, openAt } = useMenu();
 
   const evaluated = useMemo(() => evaluateSheet(sheet.rows), [sheet.rows]);
   const columns = sheet.columns;
@@ -189,9 +216,32 @@ export function SheetEditor({ sheet, readOnly, onChange }: { sheet: SheetData; r
 
   function startEdit(initial?: string) {
     if (readOnly) return;
+    if (columns[c]?.type === "status") return openOptions(r, c);
     setAnchor({ r, c });
     setDraft(initial ?? raw);
     setEditing(true);
+  }
+
+  /** The choices of a status cell, opened right under it. */
+  function openOptions(row: number, index: number) {
+    const item = columns[index];
+    const cell = gridRef.current?.querySelector<HTMLElement>(`td[data-cell="${row}:${index}"]`);
+    if (readOnly || !item || !cell) return;
+    select({ r: row, c: index });
+    const options = item.options.length ? item.options : DEFAULT_STATUS_OPTIONS;
+    const value = sheet.rows[row]?.[index] ?? "";
+    const pick = (next: string) => {
+      if (next !== value) setCell(row, index, next);
+      gridRef.current?.focus();
+    };
+    const rect = cell.getBoundingClientRect();
+    openAt(rect.left, rect.bottom + 4, [
+      { heading: item.name },
+      ...options.map((option) => ({ label: option, content: <OptionPill option={option} options={options} />, checked: option === value, onSelect: () => pick(option) })),
+      "divider",
+      { label: "Clear", icon: <Eraser className="h-3.5 w-3.5" />, disabled: !value, onSelect: () => pick("") },
+      { label: "Edit options…", icon: <Settings2 className="h-3.5 w-3.5" />, onSelect: () => editColumn(index) },
+    ]);
   }
 
   function commit(move: "down" | "right" | "none" = "none") {
@@ -552,34 +602,6 @@ export function SheetEditor({ sheet, readOnly, onChange }: { sheet: SheetData; r
   const cellLabel = multi ? `${columnLetter(left)}${top + 1}:${columnLetter(right)}${bottom + 1}` : `${columnLetter(c)}${r + 1}`;
   const editor = (() => {
     if (!editing || !column) return null;
-    if (column.type === "status") {
-      return (
-        <select
-          ref={(node) => {
-            inputRef.current = node;
-          }}
-          className="sheet-input"
-          value={draft}
-          onChange={(event) => {
-            setCell(r, c, event.target.value);
-            setEditing(false);
-            gridRef.current?.focus();
-          }}
-          onBlur={() => setEditing(false)}
-          onKeyDown={(event) => {
-            if (event.key === "Escape") {
-              setEditing(false);
-              gridRef.current?.focus();
-            }
-          }}
-        >
-          <option value="">—</option>
-          {(column.options.length ? column.options : DEFAULT_STATUS_OPTIONS).map((option) => (
-            <option key={option} value={option}>{option}</option>
-          ))}
-        </select>
-      );
-    }
     return (
       <input
         ref={(node) => {
@@ -796,6 +818,7 @@ export function SheetEditor({ sheet, readOnly, onChange }: { sheet: SheetData; r
                     return (
                       <td
                         key={item.id}
+                        data-cell={`${row}:${index}`}
                         data-selected={focused}
                         data-in-range={inRange && multi ? "true" : undefined}
                         data-frozen={row < sheet.frozen}
@@ -830,9 +853,27 @@ export function SheetEditor({ sheet, readOnly, onChange }: { sheet: SheetData; r
                       >
                         {focused && editing ? (
                           editor
-                        ) : item.type === "status" && text ? (
-                          <span className="sheet-cell">
-                            <span className="tone-pill !py-0.5" data-tone={STATUS_TONES[Math.max(0, item.options.indexOf(text)) % STATUS_TONES.length]}>{text}</span>
+                        ) : item.type === "status" && (text || !readOnly) ? (
+                          <span className="sheet-cell option-cell">
+                            {text ? <OptionPill option={text} options={item.options} /> : null}
+                            {!readOnly ? (
+                              <button
+                                type="button"
+                                tabIndex={-1}
+                                className="option-toggle"
+                                aria-label={`Choose ${item.name}`}
+                                aria-haspopup="menu"
+                                onPointerDown={(event) => event.stopPropagation()}
+                                onDoubleClick={(event) => event.stopPropagation()}
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  if (editing) commit();
+                                  openOptions(row, index);
+                                }}
+                              >
+                                <ChevronDown className="h-3.5 w-3.5" aria-hidden />
+                              </button>
+                            ) : null}
                           </span>
                         ) : item.type === "link" && /^https?:\/\//i.test(text) ? (
                           <span className="sheet-cell">

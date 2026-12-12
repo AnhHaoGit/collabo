@@ -7,6 +7,7 @@ import {
   PlayIcon,
 } from "@/components/icons";
 import type { MediaItem } from "@/lib/profile";
+import { youtubeId } from "@/lib/social-links";
 
 /** A uniform grid of photos and videos. Click any tile to open it larger. */
 export function Gallery({
@@ -79,7 +80,7 @@ export function Gallery({
               aria-label={item.caption || `Open item ${index + 1}`}
             >
               <span className="block aspect-[4/5] w-full">
-                {item.kind === "video" ? (
+                {item.kind === "video" && !youtubeId(item.url) ? (
                   <video
                     src={item.url}
                     className="h-full w-full object-cover"
@@ -90,7 +91,7 @@ export function Gallery({
                 ) : (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
-                    src={item.url}
+                    src={item.kind === "video" ? `https://i.ytimg.com/vi/${youtubeId(item.url)}/hqdefault.jpg` : item.url}
                     alt={item.caption || ""}
                     className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.04]"
                     referrerPolicy="no-referrer"
@@ -146,7 +147,16 @@ export function Gallery({
               </button>
 
               <div className="min-w-0 flex-1 overflow-hidden rounded-2xl bg-black">
-                {active.kind === "video" ? (
+                {active.kind === "video" && youtubeId(active.url) ? (
+                  <iframe
+                    src={`https://www.youtube-nocookie.com/embed/${youtubeId(active.url)}`}
+                    title={active.caption || "YouTube video"}
+                    className="aspect-video w-full"
+                    allow="encrypted-media; picture-in-picture; fullscreen"
+                    referrerPolicy="strict-origin-when-cross-origin"
+                    allowFullScreen
+                  />
+                ) : active.kind === "video" ? (
                   <video
                     src={active.url}
                     className="max-h-[75vh] w-full"

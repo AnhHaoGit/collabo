@@ -1,5 +1,6 @@
 "use client";
 
+import { youtubeId } from "@/lib/social-links";
 import { useRef, useState } from "react";
 import { toast } from "react-toastify";
 import { PlusIcon, TrashIcon } from "@/components/icons";
@@ -261,7 +262,7 @@ export function MediaUploader({
               className="overflow-hidden rounded-2xl border border-line bg-cream"
             >
               <div className="relative h-32 bg-mist">
-                {item.kind === "video" ? (
+                {item.kind === "video" && !youtubeId(item.url) ? (
                   <video
                     src={item.url}
                     className="h-full w-full object-cover"
@@ -271,7 +272,7 @@ export function MediaUploader({
                 ) : (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
-                    src={item.url}
+                    src={item.kind === "video" ? `https://i.ytimg.com/vi/${youtubeId(item.url)}/hqdefault.jpg` : item.url}
                     alt={item.caption || label}
                     className="h-full w-full object-cover"
                     referrerPolicy="no-referrer"
