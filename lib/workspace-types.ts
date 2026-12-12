@@ -17,6 +17,7 @@ export const WORKSPACE_TABS = [
   "contracts",
   "charts",
   "sales",
+  "awareness",
   "activity",
 ] as const;
 

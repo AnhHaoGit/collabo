@@ -85,7 +85,7 @@ export function ImportForm({ url, view, onClose, onSaved }: FormProps) {
   }
 
   const ready = file && map ? REQUIRED_FIELDS.every((field) => map[field] >= 0) : false;
-  const result = file && map && ready ? buildLines(file.rows, { map, amount, products, creatorId, partners: view.partners, keepOthers }) : null;
+  const result = file && map && ready ? buildLines(file.rows, { map, amount, products, creatorId, partners: [...view.partners, ...view.links.map((link) => ({ creatorId: link.creatorId, codes: [link.code], commission: null }))], keepOthers }) : null;
   const lines = result?.lines ?? [];
   const sales = lines.filter((line) => isSale(line.status));
   const days = lines.map((line) => line.day).sort();

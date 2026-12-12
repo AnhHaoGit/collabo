@@ -1,4 +1,5 @@
 import { ObjectId, type Collection } from "mongodb";
+import { readDueBrands } from "@/lib/db/campaign-awareness";
 import { readDuePosts } from "@/lib/db/campaign-posts";
 import { getDatabase } from "@/lib/mongodb";
 import type { SocialStat } from "@/lib/profile";
@@ -216,6 +217,7 @@ export function startSocialStatsLoop() {
     try {
       await readDueAccounts({ limit: 10 });
       await readDuePosts({ limit: 10 });
+      await readDueBrands({ limit: 10 });
     } catch (error) {
       console.error("[social]", error instanceof Error ? error.message : error);
     } finally {

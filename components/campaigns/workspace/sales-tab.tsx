@@ -2,17 +2,19 @@
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { toast } from "react-toastify";
-import { Check, CircleAlert, Coins, Copy, PencilLine, ShoppingBag, Ticket, Upload } from "lucide-react";
+import { Check, CircleAlert, Coins, Copy, FileText, PencilLine, ShoppingBag, Ticket, Upload } from "lucide-react";
 import { Avatar } from "@/components/avatar";
 import { api, errorText } from "@/components/planner/shared";
 import { EmptyBox, ListSkeleton, SectionHead, type TabProps } from "@/components/campaigns/workspace/shared";
 import { NoData, Panel, RankBars, TimeChart, compact, full, percent, type DayMark, type DayValue } from "@/components/campaigns/workspace/charts";
 import { CodesForm, CostsForm, OrderForm, money } from "@/components/campaigns/workspace/sales-forms";
 import { ImportForm } from "@/components/campaigns/workspace/sales-import";
+import { Alerts, Funnel, LinkForm, LinksPanel } from "@/components/campaigns/workspace/sales-links";
 import { OrderList } from "@/components/campaigns/workspace/sales-orders";
+import { alertsOf, forecast } from "@/lib/sales-alerts";
 import { ORDER_STATUSES, ORDER_STATUS_LABEL, SALES_CHANNELS, breakEven, commissionOf, isSale, spendOf, summarize, unitMargin, type SalesBucket, type SalesChannel, type SalesSummary, type SalesView } from "@/lib/sales-types";
 
-type FormName = "costs" | "codes" | "order" | "import";
+type FormName = "costs" | "codes" | "order" | "import" | "link";
 type Metric = "orders" | "units" | "revenue";
 const METRICS: { id: Metric; label: string }[] = [{ id: "orders", label: "Orders" }, { id: "units", label: "Units" }, { id: "revenue", label: "Revenue" }];
 const PERIODS = [{ days: 7, label: "7 days" }, { days: 30, label: "30 days" }, { days: 365, label: "All" }];
@@ -206,7 +208,7 @@ function UnitPanel({ view, rate, sold }: { view: SalesView; rate: number; sold: 
 /* ------------------------------------------------------------------ */
 
 /** What the campaign sold, what it cost and what is left. */
-export function SalesTab({ campaignId }: TabProps) {
+export function SalesTab({ campaignId, data }: TabProps) {
   const url = `/api/campaigns/${campaignId}/sales`;
   const [view, setView] = useState<SalesView | null>(null);
   const [failed, setFailed] = useState("");
@@ -235,6 +237,7 @@ export function SalesTab({ campaignId }: TabProps) {
   const manage = view?.access.money ?? false;
   const header = (
     <SectionHead title="Sales" hint={view?.access.own ? "The orders that came in with your code, and your commission." : "What the campaign sold, what it cost and what is left."}>
+      {view && !view.access.own ? <a className="btn btn-secondary btn-sm" href={`/app/print/campaign/${campaignId}?print=1`} target="_blank" rel="noreferrer"><FileText className="h-3.5 w-3.5" /> PDF report</a> : null}
       {manage ? (
         <>
           <button type="button" className="btn btn-secondary btn-sm" onClick={() => setForm("costs")}><Coins className="h-3.5 w-3.5" /> Costs</button>
@@ -256,7 +259,7 @@ export function SalesTab({ campaignId }: TabProps) {
   }
 
   const formProps = { url, view, onClose: () => setForm(null), onSaved: load };
-  const modal = form === "costs" ? <CostsForm {...formProps} /> : form === "codes" ? <CodesForm {...formProps} /> : form === "order" ? <OrderForm {...formProps} /> : form === "import" ? <ImportForm {...formProps} /> : null;
+  const modal = form === "costs" ? <CostsForm {...formProps} /> : form === "codes" ? <CodesForm {...formProps} /> : form === "order" ? <OrderForm {...formProps} /> : form === "import" ? <ImportForm {...formProps} /> : form === "link" ? <LinkForm {...formProps} shops={view.shops} /> : null;
 
   const { costs, access } = view;
   const people = new Map(view.creators.map((person) => [person.id, person]));
@@ -265,6 +268,8 @@ export function SalesTab({ campaignId }: TabProps) {
   const buckets = picked ? view.buckets.filter((row) => row.creatorId === picked) : view.buckets;
   const sum = summarize(buckets, view);
   const spend = spendOf(view, picked);
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" });
+  const run = { start: data.campaign.startDate, end: data.campaign.endDate, today };
   const profit = sum.margin === null ? null : sum.margin - spend.amount;
   const everyOrder = sum.orders + sum.returned + sum.cancelled;
   const lost = sum.returned + sum.cancelled;
@@ -312,6 +317,9 @@ export function SalesTab({ campaignId }: TabProps) {
         {header}
         {setup}
         {mine}
+        <Alerts items={alertsOf(view, run)} />
+        {view.links.length || view.posts.length ? <Funnel view={view} sum={sum} creatorId="" /> : null}
+        {manage || view.links.length ? <LinksPanel url={url} view={view} creatorId="" onAdd={() => setForm("link")} onChanged={load} /> : null}
         {manage && costs && costs.products.length ? (
           <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-2">
             <BreakEvenPanel view={view} sum={sum} spend={spend.amount} onCosts={() => setForm("costs")} />
@@ -402,6 +410,8 @@ export function SalesTab({ campaignId }: TabProps) {
         </ul>
       ) : null}
 
+      <Alerts items={alertsOf(view, run)} />
+
       <div className={`grid grid-cols-2 gap-3 ${access.own ? "sm:grid-cols-3 xl:grid-cols-5" : "sm:grid-cols-4"}`}>
         {costs ? <Tile label={profit !== null && profit < 0 ? "Loss" : "Profit"} value={profit === null ? "—" : short(profit)} title={profit === null ? undefined : money(profit)} tone={toneOf(profit)} note={profit === null ? "A cost is missing" : "After all costs"} /> : null}
         <Tile label="Revenue" value={short(sum.revenue)} title={money(sum.revenue)} note={sum.orders ? `${money(Math.round(sum.revenue / sum.orders))} per order` : "No sales yet"} />
@@ -457,18 +467,29 @@ export function SalesTab({ campaignId }: TabProps) {
             <div className="grid gap-5">
               {view.kpis.map((kpi) => {
                 const whole = summarize(view.buckets, view);
-                return <Progress key={kpi.id} label={kpi.metric} value={kpi.metric === "Orders" ? whole.orders : whole.revenue} target={kpi.target!} show={kpi.metric === "Orders" ? full : short} />;
+                const show = kpi.metric === "Orders" ? full : short;
+                const expected = forecast(view.buckets, kpi.metric === "Orders" ? "orders" : "revenue", run.start, run.end, today);
+                return (
+                  <div key={kpi.id}>
+                    <Progress label={kpi.metric} value={kpi.metric === "Orders" ? whole.orders : whole.revenue} target={kpi.target!} show={show} />
+                    <p className="mt-1.5 text-[11.5px] leading-snug text-ink-faint">{expected !== null ? `Heading for about ${show(expected)} by the end, at the pace of the last two weeks.` : run.start && today < run.start ? "A forecast appears a few days after the campaign starts." : ""}</p>
+                  </div>
+                );
               })}
             </div>
           </Panel>
         ) : null}
       </div>
 
+      <Funnel view={view} sum={sum} creatorId={picked} />
+
       {!access.own ? (
         <Panel title="Creators ranked" hint={costs ? "Highest profit first. Costs of the whole campaign are not split between creators." : "Highest revenue first."}>
           <FactList rows={creatorRows} onPick={sellerOptions.length > 1 && !picked ? setCreator : undefined} />
         </Panel>
       ) : null}
+
+      <LinksPanel url={url} view={view} creatorId={picked} onAdd={() => setForm("link")} onChanged={load} />
 
       <Panel title="Products"><FactList rows={productRows} /></Panel>
 

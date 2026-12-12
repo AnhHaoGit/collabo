@@ -2,7 +2,9 @@ import { randomUUID } from "node:crypto";
 import { ObjectId, type Collection, type Filter } from "mongodb";
 import { getDatabase } from "@/lib/mongodb";
 import { peopleMap } from "@/lib/db/documents";
+import { linksOf } from "@/lib/db/campaign-links";
 import { logAction, type Result, type Space } from "@/lib/db/workspace";
+import type { PostNumbers } from "@/lib/post-types";
 import { bestStatus } from "@/lib/sales-import";
 import {
   NO_COSTS,
@@ -101,6 +103,10 @@ function accessOf(space: Space, costs: SalesCosts): SalesView["access"] {
   return { money: brand || (space.me.origin === "agency" && costs.shareWithAgency), share: brand, own: space.me.origin === "kol" };
 }
 
+export async function salesAccess(space: Space): Promise<SalesView["access"]> {
+  return accessOf(space, (await settingsOf(space)).costs);
+}
+
 const DENIED = fail("Only the brand, or an agency the brand shares costs with, can change sales.", 403);
 
 /** Creators and agencies of the campaign can bring in sales. */
@@ -117,7 +123,7 @@ export async function salesView(space: Space): Promise<SalesView> {
   const access = accessOf(space, costs);
   const mine = access.own ? { creatorId: space.viewer.id } : {};
   const db = await getDatabase();
-  const [buckets, imports, posts] = await Promise.all([
+  const [buckets, imports, posts, tracked] = await Promise.all([
     orders
       .aggregate<SalesBucket>([
         { $match: { campaignId: space.id, ...mine } },
@@ -141,7 +147,8 @@ export async function salesView(space: Space): Promise<SalesView> {
           ])
           .toArray()
       : [],
-    db.collection<{ creatorId: string; platform: string; title: string; publishedAt: string }>("campaign_posts").find({ campaignId: space.id, ...mine, publishedAt: { $ne: "" } }, { projection: { creatorId: 1, platform: 1, title: 1, publishedAt: 1 } }).limit(200).toArray(),
+    db.collection<{ creatorId: string; platform: string; title: string; publishedAt: string; numbers: PostNumbers }>("campaign_posts").find({ campaignId: space.id, ...mine }, { projection: { creatorId: 1, platform: 1, title: 1, publishedAt: 1, numbers: 1 } }).limit(200).toArray(),
+    linksOf(space.id, access.own ? space.viewer.id : undefined),
   ]);
 
   const visible = access.own ? partners.filter((partner) => partner.creatorId === space.viewer.id) : partners;
@@ -158,7 +165,14 @@ export async function salesView(space: Space): Promise<SalesView> {
     costs: access.money ? costs : null,
     budget: access.money ? { total: budget.total, lines: budget.allocation.flatMap((line) => (line.amount ? [{ label: line.label, amount: line.amount }] : [])) } : null,
     kpis: access.own ? [] : goals.kpis.filter((kpi) => kpi.target && (kpi.metric === "Orders" || kpi.metric === "Revenue")),
-    posts: posts.map((post) => ({ day: new Date(post.publishedAt).toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }), platform: post.platform, title: post.title, creatorId: post.creatorId })),
+    posts: posts.map(({ publishedAt, platform, title, creatorId, numbers }) => ({
+      day: publishedAt ? new Date(publishedAt).toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }) : "",
+      platform, title, creatorId, views: numbers.views,
+      reactions: (numbers.likes ?? 0) + (numbers.comments ?? 0) + (numbers.shares ?? 0) + (numbers.saves ?? 0),
+    })),
+    links: tracked.links,
+    linkDays: tracked.days,
+    shops: space.campaign.fields.products.items.flatMap((product) => product.links.filter((link) => link.url).map((link) => ({ name: `${product.name} · ${link.platform}`, url: link.url }))),
     imports: imports.map((row) => ({ id: row._id, name: row.name, at: row.at.toISOString(), by: people.get(row.by)?.username ?? "", orders: row.orders })),
   };
 }

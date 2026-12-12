@@ -2,6 +2,7 @@
    All money is in whole VND. */
 
 import type { CampaignKpi, PersonRef } from "@/lib/campaign-types";
+import type { LinkDay, TrackLink } from "@/lib/link-types";
 
 export const SALES_CHANNELS = ["TikTok Shop", "Shopee", "Lazada", "Website", "Social media", "Other"] as const;
 export type SalesChannel = (typeof SALES_CHANNELS)[number];
@@ -63,7 +64,12 @@ export type SalesView = {
   costs: SalesCosts | null;
   budget: { total: number | null; lines: { label: string; amount: number }[] } | null;
   kpis: CampaignKpi[];
-  posts: { day: string; platform: string; title: string; creatorId: string }[];
+  /** day is "" when the platform does not show the date. views is null when it does not show views. */
+  posts: { day: string; platform: string; title: string; creatorId: string; views: number | null; reactions: number }[];
+  links: TrackLink[];
+  /** Shop pages from the campaign info, offered when making a link. */
+  shops: { name: string; url: string }[];
+  linkDays: LinkDay[];
   imports: { id: string; name: string; at: string; by: string; orders: number }[];
 };
 
