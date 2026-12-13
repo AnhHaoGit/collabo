@@ -1,8 +1,9 @@
 /* Campaign sales: orders, costs and the profit they leave. Shared by API and UI.
-   All money is in whole VND. */
+   All money is in the campaign's own currency, see lib/money.ts. */
 
 import type { CampaignKpi, PersonRef } from "@/lib/campaign-types";
 import type { LinkDay, TrackLink } from "@/lib/link-types";
+import { roundMoney } from "@/lib/money";
 
 export const SALES_CHANNELS = ["TikTok Shop", "Shopee", "Lazada", "Website", "Social media", "Other"] as const;
 export type SalesChannel = (typeof SALES_CHANNELS)[number];
@@ -55,6 +56,8 @@ export type SalesView = {
     /** Creators only get their own orders. */
     own: boolean;
   };
+  currency: string;
+  timezone: string;
   buckets: SalesBucket[];
   products: SalesProduct[];
   partners: SalesPartner[];
@@ -117,7 +120,7 @@ export type SalesSummary = {
   margin: number | null;
 };
 
-type Rates = Pick<SalesView, "costs" | "partners" | "commission">;
+type Rates = Pick<SalesView, "costs" | "partners" | "commission" | "currency">;
 
 export function commissionOf(creatorId: string, { partners, commission }: Pick<Rates, "partners" | "commission">): number {
   if (!creatorId) return 0;
@@ -143,11 +146,14 @@ export function summarize(buckets: SalesBucket[], rates: Rates): SalesSummary {
     if (fee) out.fees += (row.revenue * fee.percent) / 100 + fee.fixed * row.orders;
     out.commission += (row.revenue * commissionOf(row.creatorId, rates)) / 100;
   }
-  out.fees = Math.round(out.fees);
-  out.commission = Math.round(out.commission);
-  out.handling = out.orders * costs.perOrder;
-  out.returns = out.returned * costs.perReturn;
-  const margin = out.goods === null || !rates.costs ? null : out.revenue - out.goods - out.fees - out.commission - out.handling - out.returns;
+  const round = (value: number) => roundMoney(value, rates.currency);
+  out.revenue = round(out.revenue);
+  out.goods = out.goods === null ? null : round(out.goods);
+  out.fees = round(out.fees);
+  out.commission = round(out.commission);
+  out.handling = round(out.orders * costs.perOrder);
+  out.returns = round(out.returned * costs.perReturn);
+  const margin = out.goods === null || !rates.costs ? null : round(out.revenue - out.goods - out.fees - out.commission - out.handling - out.returns);
   return { ...out, margin };
 }
 
@@ -160,11 +166,11 @@ export function spendOf(view: Pick<SalesView, "costs" | "budget">, creatorId = "
 }
 
 /** What one sale of one product leaves before campaign spend. null when its price or cost is unknown. */
-export function unitMargin(product: SalesProduct, channel: SalesChannel, rate: number, costs: SalesCosts): number | null {
+export function unitMargin(product: SalesProduct, channel: SalesChannel, rate: number, costs: SalesCosts, currency: string): number | null {
   const cost = costs.products.find((item) => item.id === product.id)?.cost;
   if (cost === undefined || !product.price) return null;
   const fee = costs.channels.find((item) => item.channel === channel);
-  return Math.round(product.price - cost - (product.price * (fee?.percent ?? 0)) / 100 - (fee?.fixed ?? 0) - costs.perOrder - (product.price * rate) / 100);
+  return roundMoney(product.price - cost - (product.price * (fee?.percent ?? 0)) / 100 - (fee?.fixed ?? 0) - costs.perOrder - (product.price * rate) / 100, currency);
 }
 
 /** Sales still needed before the campaign pays for itself. null when a sale loses money. */

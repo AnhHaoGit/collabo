@@ -7,7 +7,8 @@ import { Avatar } from "@/components/avatar";
 import { readError } from "@/components/campaigns/controls";
 import { MailIcon } from "@/components/icons";
 import { EmptyState } from "@/components/ui";
-import { INVITE_STATUS_LABEL, ORIGIN_LABEL, formatDate, formatVnd, type CampaignInviteView } from "@/lib/campaign-types";
+import { INVITE_STATUS_LABEL, ORIGIN_LABEL, formatDate, type CampaignInviteView } from "@/lib/campaign-types";
+import { formatMoney } from "@/lib/money";
 
 /** Invitations sent for a campaign: brand teammates, KOLs and agency members. */
 export function PartnerInvites({ campaignId }: { campaignId: string }) {
@@ -62,7 +63,7 @@ export function PartnerInvites({ campaignId }: { campaignId: string }) {
                 <span className="block truncate text-[14px] font-semibold text-ink">{invite.invitee.username}</span>
                 <span className="block truncate text-[12px] text-ink-faint">
                   {ORIGIN_LABEL[invite.origin]}{invite.company ? ` · ${invite.company.name}` : ""} · by {invite.invitedBy.username} · {formatDate(invite.createdAt)}
-                  {invite.offeredFee !== null ? ` · ${formatVnd(invite.offeredFee)}` : ""}
+                  {invite.offeredFee !== null ? ` · ${formatMoney(invite.offeredFee, invite.campaign.currency)}` : ""}
                 </span>
               </span>
             </Link>

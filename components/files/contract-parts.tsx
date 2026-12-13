@@ -19,8 +19,9 @@ import {
   type ContractTerms,
   type ContractView,
 } from "@/lib/doc-types";
+import { MoneyInput } from "@/components/campaigns/money";
+import { exampleAmount, formatAmount, formatMoney, splitMoney } from "@/lib/money";
 
-const vnd = (value: number | null) => (value ? `${new Intl.NumberFormat("vi-VN").format(value)} ₫` : "—");
 const day = (value: string) => (value ? new Date(`${value}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "—");
 const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
@@ -67,9 +68,10 @@ function NumberField({ label, value, onChange, suffix, min = 0, max, disabled, h
   );
 }
 
-export function ContractTermsForm({ terms, onChange, readOnly }: { terms: ContractTerms; onChange: (next: ContractTerms) => void; readOnly: boolean }) {
+export function ContractTermsForm({ terms, currency, onChange, readOnly }: { terms: ContractTerms; currency: string; onChange: (next: ContractTerms) => void; readOnly: boolean }) {
   const set = <K extends keyof ContractTerms>(key: K, value: ContractTerms[K]) => onChange({ ...terms, [key]: value });
   const percent = terms.payments.reduce((sum, item) => sum + item.percent, 0);
+  const parts = splitMoney(terms.fee ?? 0, terms.payments.map((item) => item.percent), currency);
   const dateIssue = terms.startDate && terms.endDate && terms.endDate < terms.startDate;
 
   return (
@@ -142,26 +144,8 @@ export function ContractTermsForm({ terms, onChange, readOnly }: { terms: Contra
       <Section icon={<Wallet className="h-4 w-4" />} title="Fee and payment">
         <div className="grid gap-3 @lg:grid-cols-[1fr_180px]">
           <label className="block">
-            <span className="field-label">Total fee (VND)</span>
-            <div className="relative">
-              <input
-                className="field pr-10"
-                inputMode="numeric"
-                placeholder="15.000.000"
-                value={terms.fee === null ? "" : new Intl.NumberFormat("vi-VN").format(terms.fee)}
-                disabled={readOnly}
-                aria-invalid={terms.fee === null}
-                onChange={(event) => {
-                  const digits = event.target.value.replace(/\D/g, "");
-                  if (digits.length > 12) {
-                    toast.warning("That fee is too large.", { toastId: "fee-max" });
-                    return;
-                  }
-                  set("fee", digits ? Number(digits) : null);
-                }}
-              />
-              <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-[13px] text-ink-faint">₫</span>
-            </div>
+            <span className="field-label">Total fee</span>
+            <MoneyInput currency={currency} placeholder={formatAmount(exampleAmount(750, currency), currency)} value={terms.fee} max={100_000_000_000} disabled={readOnly} invalid={terms.fee === null} onChange={(fee) => set("fee", fee)} />
           </label>
           <NumberField label="Pay within" suffix="days" max={120} value={terms.paymentDays} disabled={readOnly} onChange={(value) => set("paymentDays", value)} />
         </div>
@@ -184,7 +168,7 @@ export function ContractTermsForm({ terms, onChange, readOnly }: { terms: Contra
                   <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[12px] text-ink-faint">%</span>
                 </div>
                 <input className="field" type="date" value={item.dueDate} disabled={readOnly} onChange={(event) => set("payments", terms.payments.map((p, i) => (i === index ? { ...p, dueDate: event.target.value } : p)))} aria-label="Due date" />
-                <span className="text-right text-[13px] font-semibold text-ink @xl:text-left">{terms.fee ? vnd(Math.round((terms.fee * item.percent) / 100)) : "—"}</span>
+                <span className="text-right text-[13px] font-semibold text-ink @xl:text-left">{terms.fee ? formatMoney(parts[index], currency) : "—"}</span>
                 {!readOnly ? (
                   <button type="button" className="icon-button h-10 w-10 justify-self-end" aria-label="Remove payment" onClick={() => set("payments", terms.payments.filter((_, i) => i !== index))}>
                     <Trash2 className="h-4 w-4" />
@@ -400,7 +384,7 @@ function SummaryList({ contract }: { contract: ContractView }) {
       <Row label="Type">{PAIR_META[contract.pairType].label}</Row>
       <Row label="Dates">{day(t.startDate)} – {day(t.endDate)}</Row>
       <Row label="Deliverables">{t.deliverables.reduce((sum, item) => sum + item.quantity, 0)} item(s) on {[...new Set(t.deliverables.map((item) => item.platform))].join(", ") || "—"}</Row>
-      <Row label="Fee">{vnd(t.fee)}{t.fee ? (t.vatIncluded ? " incl. VAT" : " before VAT") : ""}</Row>
+      <Row label="Fee">{formatMoney(t.fee, contract.campaign.currency)}{t.fee ? (t.vatIncluded ? " incl. VAT" : " before VAT") : ""}</Row>
       <Row label="Payments">{t.payments.map((item) => `${item.percent}%`).join(" + ") || "—"}</Row>
       <Row label="Usage rights">{t.usageMonths ? `${t.usageMonths} months` : "None"}</Row>
       <Row label="Exclusivity">{t.exclusivityDays ? `${t.exclusivityDays} days` : "None"}</Row>

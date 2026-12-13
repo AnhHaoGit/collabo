@@ -2,7 +2,9 @@
  * Campaign data shared by the browser and the server: choice lists, field
  * types, section rules and the shapes the API returns.
  */
+import { DEFAULT_CURRENCY } from "@/lib/money";
 import { COMPANY_INDUSTRIES, NICHES, LANGUAGES, STORE_PLATFORMS } from "@/lib/profile";
+import { DEFAULT_ZONE, dayIn } from "@/lib/zone";
 
 /* ------------------------------------------------------------------ */
 /* Choice lists                                                        */
@@ -80,7 +82,7 @@ export const KPI_METRICS = [
   "New followers",
 ] as const;
 
-export const KPI_UNITS = ["people", "views", "%", "clicks", "orders", "VND", "followers"] as const;
+export const KPI_UNITS = ["people", "views", "%", "clicks", "orders", "followers"] as const;
 
 export const MEASUREMENT_METHODS = [
   "Discount code",
@@ -275,6 +277,10 @@ export type CampaignFields = {
     collaborationTypes: string[];
     description: string;
     tags: string[];
+    /** Every amount of the campaign is in this currency. */
+    currency: string;
+    /** Days of the campaign start and end at midnight here. */
+    timezone: string;
   };
   products: { items: CampaignProduct[] };
   goals: {
@@ -471,6 +477,8 @@ export function createEmptyCampaign(contactUserId = ""): CampaignFields {
       collaborationTypes: [],
       description: "",
       tags: [],
+      currency: DEFAULT_CURRENCY,
+      timezone: DEFAULT_ZONE,
     },
     products: { items: [createEmptyProduct()] },
     goals: {
@@ -803,6 +811,8 @@ export type CampaignViewer = {
   /** Member of the brand that owns the campaign. */
   sameBrand: boolean;
   canEdit: boolean;
+  /** Amounts are already written down, so the currency can't change any more. */
+  currencyLocked: boolean;
   application: { id: string; status: ApplicationStatus; reason: string } | null;
   canApply: boolean;
   applyBlockedReason: string;
@@ -839,6 +849,7 @@ export type CampaignInviteView = {
     endDate: string;
     /** Follows the brand's budget visibility. */
     budgetText: string;
+    currency: string;
   };
   invitee: PersonRef;
   invitedBy: PersonRef;
@@ -857,6 +868,7 @@ export type BookableCampaign = {
   name: string;
   brand: CompanyRef;
   status: CampaignStatus;
+  currency: string;
   canInvite: boolean;
   reason: string;
 };
@@ -897,6 +909,8 @@ export type CampaignSummaryCard = {
   endDate: string;
   estimated: boolean;
   applicationDeadline: string;
+  timezone: string;
+  currency: string;
   budgetLabel: string;
   memberCount: number;
   pendingCount: number;
@@ -909,40 +923,6 @@ export type CampaignSummaryCard = {
 /* Formatting                                                          */
 /* ------------------------------------------------------------------ */
 
-export function formatVnd(value: number | null | undefined): string {
-  if (!value) {
-    return "—";
-  }
-
-  return `${new Intl.NumberFormat("vi-VN").format(value)} ₫`;
-}
-
-export function compactVnd(value: number): string {
-  if (value >= 1_000_000_000) return `${trim(value / 1_000_000_000)}B ₫`;
-  if (value >= 1_000_000) return `${trim(value / 1_000_000)}M ₫`;
-  if (value >= 1_000) return `${trim(value / 1_000)}K ₫`;
-  return `${value} ₫`;
-}
-
-function trim(value: number): string {
-  return value.toFixed(value >= 10 ? 0 : 1).replace(/\.0$/, "");
-}
-
-/** Budget words a partner sees, following the brand's visibility choice. */
-export function budgetLabel(total: number | null, visibility: string): string {
-  if (!total) return "Budget not set";
-  if (visibility === "hidden") return "Budget on request";
-  if (visibility === "exact") return compactVnd(total);
-
-  const steps = [10e6, 50e6, 100e6, 300e6, 500e6, 1e9, 5e9];
-  const upper = steps.find((step) => total <= step);
-  const lowerIndex = upper ? steps.indexOf(upper) - 1 : steps.length - 1;
-  const lower = lowerIndex >= 0 ? steps[lowerIndex] : 0;
-
-  if (!upper) return `Over ${compactVnd(steps[steps.length - 1])}`;
-  return lower ? `${compactVnd(lower)}–${compactVnd(upper)}` : `Under ${compactVnd(upper)}`;
-}
-
 export function formatDate(value: string): string {
   if (!value) return "—";
   const date = new Date(value.length === 10 ? `${value}T00:00:00` : value);
@@ -952,11 +932,9 @@ export function formatDate(value: string): string {
 }
 
 /** Whole days from today to a yyyy-mm-dd date. Negative when it has passed. */
-export function daysUntil(value: string): number | null {
+export function daysUntil(value: string, zone: string): number | null {
   if (!isDate(value)) return null;
-  const today = new Date();
-  const start = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
-  return Math.round((Date.parse(value) - start) / 86_400_000);
+  return Math.round((Date.parse(value) - Date.parse(dayIn(zone))) / 86_400_000);
 }
 
 /** Share of sections with every required field filled, 0–100. */

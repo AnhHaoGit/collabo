@@ -16,7 +16,8 @@ const mouse = (run: () => void) => (event: PointerEvent) => {
   if (event.pointerType === "mouse") run();
 };
 
-export function Panel({ title, hint, action, className = "", children }: { title: string; hint?: string; action?: ReactNode; className?: string; children: ReactNode }) {
+/** `top` keeps short content under the title when a taller card sits beside it. */
+export function Panel({ title, hint, action, className = "", top = false, children }: { title: string; hint?: string; action?: ReactNode; className?: string; top?: boolean; children: ReactNode }) {
   return (
     <section className={`card flex min-w-0 flex-col p-4 sm:p-6 ${className}`}>
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -26,7 +27,7 @@ export function Panel({ title, hint, action, className = "", children }: { title
         </div>
         {action}
       </div>
-      <div className="mt-5 flex min-h-0 flex-1 flex-col justify-center">{children}</div>
+      <div className={`mt-5 flex min-h-0 flex-1 flex-col ${top ? "" : "justify-center"}`}>{children}</div>
     </section>
   );
 }
@@ -232,7 +233,7 @@ export type BarRow = { id: string; label: string; lead?: ReactNode; note?: strin
 export function RankBars({ rows, onPick, pickLabel }: { rows: BarRow[]; onPick?: (id: string) => void; pickLabel?: string }) {
   const max = Math.max(...rows.map((row) => row.value), 1);
   return (
-    <ul className="grid grid-cols-[minmax(0,1fr)] gap-1">
+    <ul className="-mx-2 grid grid-cols-[minmax(0,1fr)] gap-1">
       {rows.map((row) => {
         const body = (
           <>

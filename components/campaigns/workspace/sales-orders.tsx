@@ -7,11 +7,12 @@ import { timeAgo } from "@/components/files/shared";
 import { api, errorText } from "@/components/planner/shared";
 import { ListSkeleton, PersonLine } from "@/components/campaigns/workspace/shared";
 import { NoData, full, longDay } from "@/components/campaigns/workspace/charts";
-import { money } from "@/components/campaigns/workspace/sales-forms";
 import { ORDER_STATUSES, ORDER_STATUS_LABEL, SALES_LIMITS, type SalesOrder, type SalesView } from "@/lib/sales-types";
+import { useCampaignPlace } from "@/components/campaigns/money";
 
 /** Every order, newest first. People who manage sales can fix or remove one. */
 export function OrderList({ url, view, creatorId, onChanged }: { url: string; view: SalesView; creatorId: string; onChanged: () => Promise<void> }) {
+  const { money } = useCampaignPlace();
   const [status, setStatus] = useState("");
   const [typed, setTyped] = useState("");
   const [search, setSearch] = useState("");
@@ -80,14 +81,14 @@ export function OrderList({ url, view, creatorId, onChanged }: { url: string; vi
         {failed ? <p role="alert" className="alert alert-error">{failed}</p> : !result ? <ListSkeleton /> : !result.items.length ? <NoData title="No orders match" text="Try another status or search." /> : (
           <ul className="divide-y divide-line">
             {result.items.map((order) => (
-              <li key={order.id} className={`grid gap-3 py-3.5 first:pt-0 last:pb-0 lg:items-center lg:gap-4 ${edit ? "lg:grid-cols-[minmax(0,1fr)_9rem_10rem_9rem_auto]" : "lg:grid-cols-[minmax(0,1fr)_9rem_10rem_9rem]"}`}>
-                <div className="min-w-0">
+              <li key={order.id} className={`grid items-center gap-x-2 gap-y-2.5 py-3.5 first:pt-0 last:pb-0 xl:gap-4 ${edit ? "grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] xl:grid-cols-[minmax(0,1fr)_9rem_10rem_9rem_auto]" : "grid-cols-[minmax(0,1fr)_auto] xl:grid-cols-[minmax(0,1fr)_9rem_10rem_9rem]"}`}>
+                <div className="col-span-full min-w-0 xl:col-auto">
                   <p className="truncate text-[13px] font-medium text-ink" title={order.productLabel}>{order.productLabel}</p>
                   <p className="mt-0.5 break-words text-[11.5px] leading-relaxed text-ink-faint">
                     {longDay(order.day)} · {order.channel} · {order.orderNo ? `#${order.orderNo}` : `${full(order.orders)} order${order.orders === 1 ? "" : "s"} by hand`}{order.code ? ` · ${order.code}` : ""}
                   </p>
                 </div>
-                <p className="flex items-baseline justify-between gap-2 lg:block lg:text-right"><span className="block text-[13px] font-semibold tabular-nums text-ink">{money(order.revenue)}</span><span className="text-[11.5px] text-ink-faint">{full(order.units)} unit{order.units === 1 ? "" : "s"}</span></p>
+                <p className="col-span-full flex items-baseline gap-2 xl:col-auto xl:block xl:text-right"><span className="block text-[13px] font-semibold tabular-nums text-ink">{money(order.revenue)}</span><span className="text-[11.5px] text-ink-faint">{full(order.units)} unit{order.units === 1 ? "" : "s"}</span></p>
                 {edit ? (
                   <>
                     <select className="field !py-2 !text-[12.5px]" value={order.creator?.id ?? ""} disabled={busy === order.id} aria-label={`Creator of ${order.orderNo || order.productLabel}`} onChange={(event) => act(order.id, () => api(`${url}/orders/${order.id}`, { method: "PATCH", json: { creatorId: event.target.value } }), "Order updated.")}>

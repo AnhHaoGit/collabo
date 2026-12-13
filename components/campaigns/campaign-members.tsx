@@ -24,7 +24,6 @@ import {
   CAMPAIGN_ROLE_META,
   ORIGIN_LABEL,
   formatDate,
-  formatVnd,
   type ActivityEntry,
   type ApplicationStatus,
   type CampaignApplicationView,
@@ -33,6 +32,7 @@ import {
   type CampaignSummaryCard,
   type PersonRef,
 } from "@/lib/campaign-types";
+import { formatMoney } from "@/lib/money";
 
 type Snapshot = {
   campaign: CampaignSummaryCard;
@@ -339,7 +339,7 @@ export function CampaignMembers({ campaignId, embedded = false, onChanged }: { c
                     {application.message ? <p className="mt-3 line-clamp-3 whitespace-pre-line rounded-xl bg-cream px-3.5 py-3 text-[13px] leading-relaxed text-ink-soft">{application.message}</p> : null}
                     {application.proposedFee !== null || application.feeNegotiable ? (
                       <p className="mt-2 text-[12.5px] text-ink-soft">
-                        Fee: <span className="font-semibold text-ink">{application.proposedFee !== null ? formatVnd(application.proposedFee) : "Open to discuss"}</span>
+                        Fee: <span className="font-semibold text-ink">{application.proposedFee !== null ? formatMoney(application.proposedFee, data.campaign.currency) : "Open to discuss"}</span>
                         {application.proposedFee !== null && application.feeNegotiable ? " · negotiable" : ""}
                       </p>
                     ) : null}

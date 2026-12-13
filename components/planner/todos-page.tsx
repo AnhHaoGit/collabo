@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { Modal } from "@/components/campaigns/controls";
 import { PageHeader, PageShell } from "@/components/ui";
+import { WorkspaceTabs } from "@/components/workspace-nav";
 import { FromChatTag, api, errorText } from "@/components/planner/shared";
 import { TodoFields, draftFromTodo, emptyTodo, todoPayload, type TodoDraft } from "@/components/planner/todo-form";
 import { describeOffset, formatWhen, relativeTime, startOfDay, type TodoItem } from "@/lib/planner-types";
@@ -245,6 +246,7 @@ export function TodosPage() {
           <Plus className="h-4 w-4" /> New task
         </button>
       </PageHeader>
+      <WorkspaceTabs />
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_300px]">
         <section className="min-w-0 space-y-5">

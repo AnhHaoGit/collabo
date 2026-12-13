@@ -20,7 +20,7 @@ export function Alerts({ items }: { items: Alert[] }) {
   return (
     <section className="card min-w-0 p-4 sm:p-6">
       <h3 className="section-title">Needs a look <span className="chip-count">{items.length}</span></h3>
-      <ul className="mt-4 grid gap-3 lg:grid-cols-2">
+      <ul className={`mt-4 grid gap-3 ${items.length > 1 ? "lg:grid-cols-2" : ""}`}>
         {items.map((item) => (
           <li key={item.id} className="flex items-start gap-3 rounded-2xl border border-line bg-cream/60 px-4 py-3">
             <CircleAlert className={`mt-0.5 h-4 w-4 shrink-0 ${item.tone === "bad" ? "text-danger" : "text-ink-soft"}`} />
@@ -54,14 +54,16 @@ export function Funnel({ view, sum, creatorId }: { view: SalesView; sum: SalesSu
           /* More orders than clicks means people bought without the link, so a share says nothing. */
           const rate = step.value !== null && before?.value && step.value <= before.value ? (step.value / before.value) * 100 : null;
           return (
-            <li key={step.label} className="flex min-w-0 flex-1 flex-col items-center gap-1 lg:flex-row">
+            <li key={step.label} className={`flex min-w-0 flex-col items-center gap-1 lg:flex-row lg:items-stretch ${index ? "lg:flex-[1_1_4rem]" : "lg:flex-[1_1_0]"}`}>
               {index ? (
-                <span className="flex shrink-0 items-center gap-1 px-1 text-[11.5px] tabular-nums text-ink-soft lg:w-16 lg:flex-col" title={rate === null ? undefined : `${step.label} for every 100 ${before!.label.toLowerCase()}`}>
+                <span className="flex shrink-0 items-center gap-1 px-1 text-[11.5px] tabular-nums text-ink-soft lg:w-16 lg:flex-col lg:justify-center" title={rate === null ? undefined : `${step.label} for every 100 ${before!.label.toLowerCase()}`}>
                   <ArrowDown className="h-3.5 w-3.5 lg:hidden" aria-hidden /><ArrowRight className="hidden h-3.5 w-3.5 lg:block" aria-hidden />
                   {rate === null ? "—" : rate > 0 && rate < 0.01 ? "<0.01%" : percent(rate)}
+                  {/* A step without a number is skipped, so say what the share is of. */}
+                  {rate !== null && before !== steps[index - 1] ? <span className="text-[11px] text-ink-faint">of {before!.label.toLowerCase()}</span> : null}
                 </span>
               ) : null}
-              <span className="w-full min-w-0 flex-1 rounded-2xl border border-line bg-cream/60 px-4 py-3 text-center">
+              <span className="flex w-full min-w-0 flex-col justify-center rounded-2xl border border-line bg-cream/60 px-4 py-3 text-center lg:w-auto lg:flex-1">
                 <span className="block text-[12px] text-ink-soft">{step.label}</span>
                 <span className="mt-0.5 block text-[1.25rem] font-semibold leading-tight tabular-nums text-ink" title={step.value === null ? undefined : full(step.value)}>{compact(step.value)}</span>
                 {step.value === null ? <span className="text-[11.5px] text-ink-faint">{step.missing}</span> : null}

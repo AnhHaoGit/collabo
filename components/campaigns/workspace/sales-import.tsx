@@ -7,11 +7,12 @@ import { Modal } from "@/components/campaigns/controls";
 import { api, errorText } from "@/components/planner/shared";
 import { FileSource, type PickedFile } from "@/components/campaigns/workspace/file-source";
 import { longDay } from "@/components/campaigns/workspace/charts";
-import { money, type FormProps } from "@/components/campaigns/workspace/sales-forms";
+import { type FormProps } from "@/components/campaigns/workspace/sales-forms";
 import { FIELD_LABEL, IMPORT_FIELDS, REQUIRED_FIELDS, buildLines, detect, guessProduct, plain, productNames, toStatus, type AmountKind, type ColumnMap, type ImportField } from "@/lib/sales-import";
 import { READ_LIMITS, columnQuestion, mergeColumns, titleRow, valuesOf } from "@/lib/sales-read";
 import type { Cell } from "@/lib/sheet-read";
 import { ORDER_STATUS_LABEL, ORDER_STATUSES, SALES_CHANNELS, SALES_LIMITS, isSale, type ImportLine, type OrderStatus } from "@/lib/sales-types";
+import { useCampaignPlace } from "@/components/campaigns/money";
 
 const AMOUNT_LABEL: Record<AmountKind, string> = { line: "all units on the line", unit: "one unit", order: "the whole order" };
 
@@ -33,6 +34,7 @@ function partsOf(lines: ImportLine[]): ImportLine[][] {
 }
 
 export function ImportForm({ url, view, onClose, onSaved }: FormProps) {
+  const { currency, zone, money } = useCampaignPlace();
   const [file, setFile] = useState<{ name: string; header: string[]; rows: Cell[][] } | null>(null);
   const [map, setMap] = useState<ColumnMap | null>(null);
   const [amount, setAmount] = useState<AmountKind>("line");
@@ -125,7 +127,7 @@ export function ImportForm({ url, view, onClose, onSaved }: FormProps) {
   }
 
   const ready = file && map ? REQUIRED_FIELDS.every((field) => map[field] >= 0) : false;
-  const result = file && map && ready ? buildLines(file.rows, { map, amount, products, statuses, issues, creatorId, partners: [...view.partners, ...view.links.map((link) => ({ creatorId: link.creatorId, codes: [link.code], commission: null }))], keepOthers }) : null;
+  const result = file && map && ready ? buildLines(file.rows, { map, amount, products, statuses, issues, creatorId, partners: [...view.partners, ...view.links.map((link) => ({ creatorId: link.creatorId, codes: [link.code], commission: null }))], keepOthers, currency, zone }) : null;
   const lines = result?.lines ?? [];
   const sales = lines.filter((line) => isSale(line.status));
   const days = lines.map((line) => line.day).sort();

@@ -7,6 +7,7 @@
 import { sanitizeHtml } from "@/components/files/shared";
 import { PAIR_META, PARTY_LABEL, SMART_FIELDS, smartFieldText, type CellStyle, type DocumentView, type SheetData, type SmartField } from "@/lib/doc-types";
 import { columnLetter, evaluateSheet } from "@/lib/sheet-formula";
+import { DEFAULT_CURRENCY, currencyInfo, formatMoney, moneyText } from "@/lib/money";
 
 export type ExportFormat = "docx" | "pdf" | "html" | "xlsx" | "csv";
 
@@ -127,7 +128,6 @@ function download(blob: Blob, name: string) {
   setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
 
-const vnd = (value: number | null) => (value ? `${new Intl.NumberFormat("vi-VN").format(value)} ₫` : "—");
 const day = (value: string) => (value ? new Date(`${value}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "—");
 const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
@@ -152,7 +152,7 @@ function contractHtml(file: DocumentView): string {
   const terms = contract.terms;
   const rows: [string, string][] = [
     ["Dates", `${day(terms.startDate)} – ${day(terms.endDate)}`],
-    ["Total fee", `${vnd(terms.fee)}${terms.fee ? (terms.vatIncluded ? " (VAT included)" : " (before VAT)") : ""}`],
+    ["Total fee", `${formatMoney(terms.fee, file.contract!.campaign.currency)}${terms.fee ? (terms.vatIncluded ? " (VAT included)" : " (before VAT)") : ""}`],
     ["Payments", smartFieldText("payments", contract)],
     ["Usage rights", smartFieldText("usage", contract)],
     ["Exclusivity", smartFieldText("exclusivity", contract)],
@@ -406,6 +406,13 @@ function excelDate(value: string): number | null {
   return Math.round((Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])) - Date.UTC(1899, 11, 30)) / 86_400_000);
 }
 
+/** The same look as in the sheet: 1,200 ₫ or $1,200.50. */
+function excelMoney(currency: string | undefined): string {
+  const sample = moneyText(1, currency ?? DEFAULT_CURRENCY);
+  const digits = currencyInfo(currency).decimals ? "#,##0.00" : "#,##0";
+  return sample.split("1").map((part) => (part ? `"${part}"` : "")).join(digits).replace('" ', ' "');
+}
+
 function xlsxBlob(sheet: SheetData, title: string): Blob {
   const values = evaluateSheet(sheet.rows);
   const fonts: string[] = ['<font><sz val="11"/><name val="Arial"/></font>'];
@@ -476,7 +483,7 @@ function xlsxBlob(sheet: SheetData, title: string): Blob {
 
   const cols = sheet.columns.map((column, c) => `<col min="${c + 1}" max="${c + 1}" width="${Math.max(8, Math.round(column.width / 7))}" customWidth="1"/>`).join("");
   const name = xml(title.replace(/[\\/?*[\]:]/g, " ").slice(0, 31).trim() || "Sheet1");
-  const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="3"><numFmt numFmtId="164" formatCode="#,##0 &quot;₫&quot;"/><numFmt numFmtId="165" formatCode="0.##&quot;%&quot;"/><numFmt numFmtId="166" formatCode="dd/mm/yyyy"/></numFmts><fonts count="${fonts.length}">${fonts.join("")}</fonts><fills count="${fills.length}">${fills.join("")}</fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="${xfs.length}">${xfs.join("")}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+  const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="3"><numFmt numFmtId="164" formatCode="${xml(excelMoney(sheet.currency))}"/><numFmt numFmtId="165" formatCode="0.##&quot;%&quot;"/><numFmt numFmtId="166" formatCode="dd/mm/yyyy"/></numFmts><fonts count="${fonts.length}">${fonts.join("")}</fonts><fills count="${fills.length}">${fills.join("")}</fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="${xfs.length}">${xfs.join("")}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
 
   return zip({
     "[Content_Types].xml":

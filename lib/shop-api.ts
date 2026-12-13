@@ -13,7 +13,8 @@ export type MarketKind = Exclude<ShopKind, "website">;
 export type Tokens = { access: string; refresh: string; expiresAt: number };
 export type ShopRef = { shopId: string; cipher: string };
 export type ShopLine = { name: string; units: number; amount: number; status: OrderStatus };
-export type ShopOrder = { orderNo: string; createdAt: number; lines: ShopLine[] };
+/** foreign is the currency of an order that is not in the campaign's currency. Those amounts are left out. */
+export type ShopOrder = { orderNo: string; createdAt: number; lines: ShopLine[]; foreign?: string };
 /** Who brought an order in, as the shop's own affiliate program says. */
 export type Credit = { orderNo: string; creator: string; returned: boolean };
 
@@ -93,7 +94,7 @@ async function tiktokTokens(step: "get" | "refresh", values: Record<string, stri
 
 const TIKTOK_STATUS: Record<string, OrderStatus> = { DELIVERED: "completed", COMPLETED: "completed", CANCELLED: "cancelled" };
 
-async function* tiktokOrders(shop: ShopRef, token: string, from: number, to: number): AsyncGenerator<ShopOrder[]> {
+async function* tiktokOrders(shop: ShopRef, token: string, currency: string, from: number, to: number): AsyncGenerator<ShopOrder[]> {
   let next = "";
   do {
     const data = await tiktokCall("/order/202309/orders/search", token, { shop_cipher: shop.cipher, page_size: "50", sort_field: "update_time", sort_order: "ASC", ...(next ? { page_token: next } : {}) }, { update_time_ge: from, update_time_lt: to });
@@ -102,9 +103,10 @@ async function* tiktokOrders(shop: ShopRef, token: string, from: number, to: num
       .map((order) => ({
         orderNo: text(order.id),
         createdAt: Number(order.create_time),
+        foreign: rows(order.line_items).map((line) => text(line.currency)).find((code) => code && code !== currency),
         /* One line is one unit. */
         lines: rows(order.line_items)
-          .filter((line) => text(line.currency) === "VND" && line.is_gift !== true)
+          .filter((line) => text(line.currency) === currency && line.is_gift !== true)
           .map((line) => ({ name: text(line.product_name), units: 1, amount: Number(line.sale_price), status: TIKTOK_STATUS[text(line.display_status) || text(order.status)] ?? "pending" })),
       }));
     next = text(data.next_page_token);
@@ -158,7 +160,7 @@ async function shopeeTokens(path: string, body: Json): Promise<Tokens> {
 
 const SHOPEE_STATUS: Record<string, OrderStatus> = { COMPLETED: "completed", CANCELLED: "cancelled", TO_RETURN: "returned" };
 
-async function* shopeeOrders(shop: ShopRef, token: string, from: number, to: number): AsyncGenerator<ShopOrder[]> {
+async function* shopeeOrders(shop: ShopRef, token: string, currency: string, from: number, to: number): AsyncGenerator<ShopOrder[]> {
   let cursor = "";
   let more = true;
   while (more) {
@@ -167,11 +169,12 @@ async function* shopeeOrders(shop: ShopRef, token: string, from: number, to: num
     if (ids.length) {
       const detail = await shopeeCall("/api/v2/order/get_order_detail", token, shop.shopId, { order_sn_list: ids.join(","), response_optional_fields: "item_list" });
       yield rows(detail.order_list)
-        .filter((order) => order.order_status !== "UNPAID" && (!order.currency || order.currency === "VND"))
+        .filter((order) => order.order_status !== "UNPAID")
         .map((order) => ({
           orderNo: text(order.order_sn),
           createdAt: Number(order.create_time),
-          lines: rows(order.item_list).map((item) => {
+          foreign: order.currency && order.currency !== currency ? text(order.currency) : undefined,
+          lines: rows(order.currency && order.currency !== currency ? [] : order.item_list).map((item) => {
             const units = Number(item.model_quantity_purchased);
             const back = Number(item.returned_qty) || 0;
             const status = SHOPEE_STATUS[text(order.order_status)] ?? "pending";
@@ -223,5 +226,5 @@ export function renewTokens(kind: MarketKind, refresh: string, shopId: string): 
 }
 
 /** Times are in seconds. */
-export const readOrders = (kind: MarketKind, ...rest: [ShopRef, string, number, number]) => (kind === "tiktok" ? tiktokOrders : shopeeOrders)(...rest);
+export const readOrders = (kind: MarketKind, ...rest: [ShopRef, string, string, number, number]) => (kind === "tiktok" ? tiktokOrders : shopeeOrders)(...rest);
 export const readCredits = (kind: MarketKind, ...rest: [ShopRef, string, number, number]) => (kind === "tiktok" ? tiktokCredits : shopeeCredits)(...rest);

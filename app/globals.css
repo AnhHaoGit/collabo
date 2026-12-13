@@ -1836,9 +1836,6 @@ html[data-theme="dark"] .doc-paper span[style*="background-color"]:not([style^="
   z-index: 20;
   margin: 1.1rem -0.25rem 0;
   padding: 0.4rem 0.25rem;
-  background-color: color-mix(in srgb, var(--color-ivory) 88%, transparent);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
 }
 @media (max-width: 1023.98px) {
   .workspace-tabs { top: calc(var(--top-bar-h) + env(safe-area-inset-top)); }
@@ -1846,7 +1843,9 @@ html[data-theme="dark"] .doc-paper span[style*="background-color"]:not([style^="
 .workspace-tabs [role="tablist"] {
   border: 1px solid var(--color-line);
   border-radius: 9999px;
-  background-color: color-mix(in srgb, var(--color-white) 75%, transparent);
+  background-color: color-mix(in srgb, var(--color-white) 96%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   padding: 0.3rem;
   scrollbar-width: none;
 }

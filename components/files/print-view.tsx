@@ -5,9 +5,9 @@ import { Printer } from "lucide-react";
 import { api, errorText } from "@/components/planner/shared";
 import { filledHtml } from "@/lib/file-export";
 import { CONTRACT_STATUS_META, PAIR_META, PARTY_LABEL, smartFieldText, type CellStyle, type DocumentView } from "@/lib/doc-types";
+import { DEFAULT_CURRENCY, formatMoney, moneyText } from "@/lib/money";
 import { evaluateSheet } from "@/lib/sheet-formula";
 
-const vnd = (value: number | null) => (value ? `${new Intl.NumberFormat("vi-VN").format(value)} ₫` : "—");
 const day = (value: string) => (value ? new Date(`${value}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "—");
 const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
@@ -76,7 +76,7 @@ export function PrintView({ id }: { id: string }) {
                 <tbody>
                   {[
                     ["Dates", `${day(contract.terms.startDate)} – ${day(contract.terms.endDate)}`],
-                    ["Total fee", `${vnd(contract.terms.fee)}${contract.terms.fee ? (contract.terms.vatIncluded ? " (VAT included)" : " (before VAT)") : ""}`],
+                    ["Total fee", `${formatMoney(contract.terms.fee, contract.campaign.currency)}${contract.terms.fee ? (contract.terms.vatIncluded ? " (VAT included)" : " (before VAT)") : ""}`],
                     ["Payments", smartFieldText("payments", contract)],
                     ["Usage rights", smartFieldText("usage", contract)],
                     ["Exclusivity", smartFieldText("exclusivity", contract)],
@@ -126,7 +126,7 @@ export function PrintView({ id }: { id: string }) {
                   <tr key={row}>
                     {cells.map((_, index) => {
                       const value = values[file.sheet!.rows.indexOf(cells)]?.[index];
-                      const shown = value?.error ? "#ERROR" : typeof value?.value === "number" && file.sheet!.columns[index].type === "currency" ? vnd(value.value) : String(value?.value ?? "");
+                      const shown = value?.error ? "#ERROR" : typeof value?.value === "number" && file.sheet!.columns[index].type === "currency" ? moneyText(value.value, file.sheet!.currency ?? DEFAULT_CURRENCY) : String(value?.value ?? "");
                       return <td key={index} className="border border-line px-2 py-1.5" style={cellCss(file.sheet!.styles?.[`${file.sheet!.rows.indexOf(cells)}:${index}`])}>{shown}</td>;
                     })}
                   </tr>

@@ -12,6 +12,7 @@ import {
   type CompanyRef,
 } from "@/lib/campaign-types";
 import { openFileHref } from "@/lib/chat-types";
+import { useCampaignPlace } from "@/components/campaigns/money";
 
 /* ------------------------------------------------------------------ */
 /* Modal                                                               */
@@ -198,7 +199,8 @@ export function NumberInput({
   invalid?: boolean;
   ariaLabel?: string;
 }) {
-  const shown = value === null ? "" : decimals ? String(value) : new Intl.NumberFormat("vi-VN").format(value);
+  const { count } = useCampaignPlace();
+  const shown = value === null ? "" : decimals ? String(value) : count(value);
 
   return (
     <div className="relative">
@@ -493,8 +495,8 @@ export function StatusBadge({ status, className = "" }: { status: CampaignStatus
 }
 
 /** "Closes in 3 days" style hint for an application deadline. */
-export function DeadlineHint({ date, status }: { date: string; status: CampaignStatus }) {
-  const days = daysUntil(date);
+export function DeadlineHint({ date, zone, status }: { date: string; zone: string; status: CampaignStatus }) {
+  const days = daysUntil(date, zone);
   if (days === null || status !== "recruiting") return null;
   if (days < 0) return <span className="text-[11.5px] font-medium text-ink-faint">Applications closed</span>;
   const urgent = days <= 3;

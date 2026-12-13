@@ -5,45 +5,40 @@ import { usePathname, useRouter } from "next/navigation";
 import { signOut, useSession } from "next-auth/react";
 import { useState } from "react";
 import { ChevronDown, Menu } from "lucide-react";
+import { Avatar } from "@/components/avatar";
 import { Brand } from "@/components/brand";
 import {
-  CalendarIcon,
+  BriefcaseIcon,
   CampaignsIcon,
   ChatIcon,
-  FileIcon,
   HeartIcon,
   HomeIcon,
   LogoutIcon,
   MoreIcon,
-  NoteIcon,
   SearchIcon,
-  TodoIcon,
-  UserIcon,
 } from "@/components/icons";
 import { usePreferences } from "@/components/preferences";
 import { SettingsMenu } from "@/components/settings-menu";
 import { useLive } from "@/components/live/live-provider";
 import { useNavCollapsed } from "@/components/nav-state";
+import { inWorkspace } from "@/components/workspace-nav";
 
 const NAV_ITEMS = [
   { href: "/app", labelKey: "home", icon: HomeIcon, exact: true },
   { href: "/app/search", labelKey: "search", icon: SearchIcon, exact: false },
   { href: "/app/chats", labelKey: "chats", icon: ChatIcon, exact: false },
-  { href: "/app/profile", labelKey: "profile", icon: UserIcon, exact: false },
+  { href: "/app/calendar", labelKey: "workspace", icon: BriefcaseIcon, exact: false },
 ] as const;
 
 const MORE_ITEMS = [
-  { href: "/app/calendar", labelKey: "calendar", icon: CalendarIcon },
-  { href: "/app/todos", labelKey: "todos", icon: TodoIcon },
-  { href: "/app/notes", labelKey: "notes", icon: NoteIcon },
-  { href: "/app/files", labelKey: "files", icon: FileIcon },
   { href: "/app/favourites", labelKey: "favourites", icon: HeartIcon },
   { href: "/app/campaigns", labelKey: "campaigns", icon: CampaignsIcon },
 ] as const;
 
-/** Small top bar: brand, settings and sign out. Phones only. */
+/** Small top bar: brand, settings, sign out and the profile picture. Phones only. */
 export function MobileTopBar() {
   const router = useRouter();
+  const { data: session } = useSession();
   const { t } = usePreferences();
   const [signingOut, setSigningOut] = useState(false);
 
@@ -71,12 +66,15 @@ export function MobileTopBar() {
         >
           <LogoutIcon className="h-4 w-4" />
         </button>
+        <Link href="/app/profile" className="shrink-0 rounded-full transition-opacity hover:opacity-80" aria-label={t.app.profile} title={t.app.profile}>
+          <Avatar src={session?.user?.avatarUrl} name={session?.user?.username ?? "Collabo member"} size="sm" />
+        </Link>
       </div>
     </header>
   );
 }
 
-/** Bottom tab bar: four main tabs plus a "More" sheet for the rest. */
+/** Bottom tab bar: the main pages plus, for brands, a "More" sheet. */
 export function MobileBottomNav() {
   const pathname = usePathname();
   const { t } = usePreferences();
@@ -85,9 +83,10 @@ export function MobileBottomNav() {
   const [moreOpen, setMoreOpen] = useState(false);
   const [collapsed, setCollapsed] = useNavCollapsed();
   /* All campaigns is a brand page. */
-  const extra = MORE_ITEMS.filter(
-    (item) => item.href !== "/app/campaigns" || session?.user?.role === "brand",
-  );
+  const isBrand = session?.user?.role === "brand";
+  const extra = MORE_ITEMS.filter((item) => item.href !== "/app/campaigns" || isBrand);
+  /* With a single page left, it takes the place of the More button. */
+  const tabs = isBrand ? NAV_ITEMS : [...NAV_ITEMS, ...extra.map((item) => ({ ...item, exact: false }))];
   const moreActive = extra.some((item) => pathname.startsWith(item.href));
 
   const tabClass = (active: boolean) =>
@@ -107,7 +106,7 @@ export function MobileBottomNav() {
             className="rise absolute inset-x-3 bottom-[calc(76px+env(safe-area-inset-bottom))] rounded-[24px] border border-line bg-white p-3 shadow-lift"
             onClick={(event) => event.stopPropagation()}
           >
-            <ul className="grid grid-cols-3 gap-2">
+            <ul className="grid grid-cols-2 gap-2">
               {extra.map((item) => {
                 const Icon = item.icon;
                 const active = pathname.startsWith(item.href);
@@ -150,11 +149,13 @@ export function MobileBottomNav() {
         className="mobile-bottom-nav fixed inset-x-0 bottom-0 z-40 border-t border-line/80 bg-ivory/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden"
       >
         <ul className="grid grid-cols-[repeat(5,minmax(0,1fr))_2rem]">
-          {NAV_ITEMS.map((item) => {
+          {tabs.map((item) => {
             const Icon = item.icon;
             const active = item.exact
               ? pathname === item.href
-              : pathname.startsWith(item.href);
+              : item.labelKey === "workspace"
+                ? inWorkspace(pathname)
+                : pathname.startsWith(item.href);
 
             return (
               <li key={item.href}>
@@ -177,19 +178,21 @@ export function MobileBottomNav() {
               </li>
             );
           })}
-          <li>
-            <button
-              type="button"
-              className={tabClass(moreActive || moreOpen)}
-              aria-expanded={moreOpen}
-              onClick={() => setMoreOpen((value) => !value)}
-            >
-              <span className={iconClass(moreActive || moreOpen)}>
-                <MoreIcon className="h-[18px] w-[18px]" />
-              </span>
-              <span className="max-w-full truncate">{t.app.more}</span>
-            </button>
-          </li>
+          {isBrand ? (
+            <li>
+              <button
+                type="button"
+                className={tabClass(moreActive || moreOpen)}
+                aria-expanded={moreOpen}
+                onClick={() => setMoreOpen((value) => !value)}
+              >
+                <span className={iconClass(moreActive || moreOpen)}>
+                  <MoreIcon className="h-[18px] w-[18px]" />
+                </span>
+                <span className="max-w-full truncate">{t.app.more}</span>
+              </button>
+            </li>
+          ) : null}
           <li className="flex">
             <button
               type="button"

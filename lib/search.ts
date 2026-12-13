@@ -1,12 +1,13 @@
 import {
   OBJECTIVES,
   STATUS_META,
-  budgetLabel,
   daysUntil,
   formatDate,
   labelOf,
 } from "@/lib/campaign-types";
 import type { CompanyView } from "@/lib/company-types";
+import { DEFAULT_CURRENCY, budgetLabel, currencyOf, roughSize } from "@/lib/money";
+import { zoneOf } from "@/lib/zone";
 import type { CampaignDocument } from "@/lib/db/campaigns";
 import type { ProfileUser } from "@/lib/profile";
 import type { SearchCard, SearchFilters } from "@/lib/search-types";
@@ -383,7 +384,7 @@ function visibleBudget(document: CampaignDocument): number | null {
 
 function isOpen(document: CampaignDocument): boolean {
   const f = document.fields;
-  const deadline = daysUntil(f.timeline.applicationDeadline);
+  const deadline = daysUntil(f.timeline.applicationDeadline, zoneOf(f));
   return (
     (document.status === "recruiting" || document.status === "active") &&
     f.resources.acceptingApplications &&
@@ -424,10 +425,13 @@ export function matchesCampaignFilters(
   const locations = values(filters, "locations");
   if (locations.length && !hasAny(f.audience.locations, locations)) return false;
 
+  const currency = typeof filters.currency === "string" ? filters.currency : "";
+  if (currency && currencyOf(f) !== currency) return false;
+
   const budgetMin = number(filters, "budgetMin");
   if (budgetMin !== null) {
     const budget = visibleBudget(document);
-    if (budget === null || budget < budgetMin) return false;
+    if (budget === null || budget < budgetMin || currencyOf(f) !== (currency || DEFAULT_CURRENCY)) return false;
   }
 
   return true;
@@ -435,7 +439,7 @@ export function matchesCampaignFilters(
 
 export function campaignCard(document: CampaignDocument): SearchCard {
   const f = document.fields;
-  const deadline = daysUntil(f.timeline.applicationDeadline);
+  const deadline = daysUntil(f.timeline.applicationDeadline, zoneOf(f));
   const far = 8.64e15;
   const deadlineBadge =
     document.status === "recruiting" && deadline !== null && deadline >= 0 && deadline <= 7
@@ -460,7 +464,7 @@ export function campaignCard(document: CampaignDocument): SearchCard {
       .filter(Boolean)
       .slice(0, 3),
     stats: [
-      { label: "Budget", value: budgetLabel(f.budget.total, f.budget.visibility).replace("Budget ", "") },
+      { label: "Budget", value: budgetLabel(f.budget.total, f.budget.visibility, currencyOf(f)).replace("Budget ", "") },
       { label: "Starts", value: f.timeline.startDate ? formatDate(f.timeline.startDate) : "—" },
       { label: "Members", value: String(document.members.length) },
     ],
@@ -480,7 +484,7 @@ export function campaignCard(document: CampaignDocument): SearchCard {
     sortKeys: {
       deadline: f.timeline.applicationDeadline ? -Date.parse(f.timeline.applicationDeadline) : -far,
       start: f.timeline.startDate ? -Date.parse(f.timeline.startDate) : -far,
-      budget: visibleBudget(document) ?? 0,
+      budget: roughSize(visibleBudget(document), currencyOf(f)),
       members: document.members.length,
       newest: document.publishedAt ? document.publishedAt.getTime() : 0,
     },

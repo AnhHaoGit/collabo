@@ -2,6 +2,7 @@
 
 import type { CompanyRef, PersonRef } from "@/lib/campaign-types";
 import { COST_TYPE_LABEL, type CostKind } from "@/lib/sales-read";
+import { DEFAULT_CURRENCY, formatMoney, splitMoney } from "@/lib/money";
 
 export type DocKind = "doc" | "sheet" | "contract";
 export type DocAccess = "view" | "edit";
@@ -35,7 +36,7 @@ export type ColumnType = "text" | "number" | "currency" | "percent" | "date" | "
 export const COLUMN_TYPES: { value: ColumnType; label: string; hint: string }[] = [
   { value: "text", label: "Text", hint: "Any text" },
   { value: "number", label: "Number", hint: "1,250" },
-  { value: "currency", label: "Money (VND)", hint: "15.000.000 ₫" },
+  { value: "currency", label: "Money", hint: "An amount" },
   { value: "percent", label: "Percent", hint: "30%" },
   { value: "date", label: "Date", hint: "Pick a day" },
   { value: "status", label: "Status", hint: "Pick from a list" },
@@ -65,7 +66,7 @@ export type CellStyle = {
 
 /** Raw cell input. A value that starts with "=" is a formula.
     `styles` is keyed by "row:column" (0-based). */
-export type SheetData = { columns: SheetColumn[]; rows: string[][]; frozen: number; styles?: Record<string, CellStyle> };
+export type SheetData = { columns: SheetColumn[]; rows: string[][]; frozen: number; styles?: Record<string, CellStyle>; /** Currency of the money columns. Dong when it is not set. */ currency?: string };
 
 /** Text and fill colours offered in docs and sheets (works in light and dark). */
 export const PALETTE = ["#1f2421", "#6b7280", "#b91c1c", "#c2410c", "#b45309", "#15803d", "#0f766e", "#1d4ed8", "#6d28d9", "#be185d"];
@@ -193,7 +194,7 @@ export type ContractPartyView = {
 };
 
 export type ContractView = {
-  campaign: { id: string; name: string; brand: CompanyRef };
+  campaign: { id: string; name: string; brand: CompanyRef; currency: string };
   pairType: PairType;
   status: ContractStatus;
   terms: ContractTerms;
@@ -430,13 +431,13 @@ export function templateSheet(id: TemplateId, products: string[] = []): SheetDat
   return { columns, rows: blankRows(20, columns.length), frozen: 0 };
 }
 
-export function templateHtml(id: TemplateId, campaignName = "", products: string[] = []): string {
+export function templateHtml(id: TemplateId, campaignName = "", products: string[] = [], currency = DEFAULT_CURRENCY): string {
   const name = campaignName ? escapeText(campaignName) : "Campaign";
   const table = (head: string[], rows: string[][]) => `<table><tbody><tr>${head.map((cell) => `<th>${cell}</th>`).join("")}</tr>${rows.map((row) => `<tr>${row.map((cell) => `<td>${cell}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
   if (id === "cost-summary") {
     return [
       `<h1>${name} — costs</h1>`,
-      `<p>Fill in the Amount column. Write money in VND and shop fees in percent. Empty rows are skipped. Then open Sales, Costs, Fill from a file.</p>`,
+      `<p>Fill in the Amount column. Write money in ${currency} and shop fees in percent. Empty rows are skipped. Then open Sales, Costs, Fill from a file.</p>`,
       table(["Type", "Name", "Amount", "Creator"], costLines(products).map(([kind, label]) => [COST_TYPE_LABEL[kind], escapeText(label), "", ""])),
       `<h2>Notes</h2><p></p>`,
     ].join("");
@@ -600,7 +601,7 @@ export function emptyTerms(start = "", end = ""): ContractTerms {
 export function smartFieldText(id: SmartField, contract: Pick<ContractView, "campaign" | "parties" | "terms">): string {
   const terms = contract.terms;
   const [a, b] = contract.parties;
-  const vnd = (value: number | null) => (value ? `${new Intl.NumberFormat("vi-VN").format(value)} ₫` : "—");
+  const money = (value: number | null) => formatMoney(value, contract.campaign.currency);
   const day = (value: string) => (value ? new Date(`${value}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "—");
   switch (id) {
     case "campaign":
@@ -618,17 +619,19 @@ export function smartFieldText(id: SmartField, contract: Pick<ContractView, "cam
     case "end":
       return day(terms.endDate);
     case "fee":
-      return `${vnd(terms.fee)}${terms.fee ? (terms.vatIncluded ? " (VAT included)" : " (before VAT)") : ""}`;
+      return `${money(terms.fee)}${terms.fee ? (terms.vatIncluded ? " (VAT included)" : " (before VAT)") : ""}`;
     case "deliverables":
       return terms.deliverables.length
         ? terms.deliverables.map((item) => `${item.quantity} × ${item.platform} ${item.format.toLowerCase()}${item.dueDate ? ` by ${day(item.dueDate)}` : ""}`).join("; ")
         : "—";
-    case "payments":
+    case "payments": {
+      const parts = splitMoney(terms.fee ?? 0, terms.payments.map((item) => item.percent), contract.campaign.currency);
       return terms.payments.length
         ? terms.payments
-            .map((item) => `${item.label} ${item.percent}%${terms.fee ? ` (${vnd(Math.round((terms.fee * item.percent) / 100))})` : ""}${item.dueDate ? ` by ${day(item.dueDate)}` : ""}`)
+            .map((item, index) => `${item.label} ${item.percent}%${terms.fee ? ` (${money(parts[index])})` : ""}${item.dueDate ? ` by ${day(item.dueDate)}` : ""}`)
             .join("; ")
         : "—";
+    }
     case "paymentDays":
       return String(terms.paymentDays);
     case "usage":

@@ -38,6 +38,7 @@ import {
   formatBytes,
   readError,
 } from "@/components/campaigns/controls";
+import { MoneyInput } from "@/components/campaigns/money";
 import {
   APPLICATION_STATUS_LABEL,
   CAMPAIGN_ROLE_META,
@@ -52,7 +53,6 @@ import {
   USAGE_RIGHTS,
   daysUntil,
   formatDate,
-  formatVnd,
   labelOf,
   APPLY_LIMITS,
   applicationIssues,
@@ -61,6 +61,8 @@ import {
   type CampaignStatus,
   type CampaignView,
 } from "@/lib/campaign-types";
+import { timezoneShort } from "@/lib/profile";
+import { exampleAmount, formatAmount, formatCount, formatMoney, isCurrency } from "@/lib/money";
 import { openFileHref } from "@/lib/chat-types";
 
 type Detail = { campaign: CampaignView; activity: ActivityEntry[] };
@@ -154,7 +156,9 @@ export function CampaignDetail({
   const isMember = Boolean(viewer.role);
   const canSeeTeam = isMember || viewer.sameBrand;
   const primaryKpi = f.goals.kpis.find((kpi) => kpi.primary) ?? f.goals.kpis[0];
-  const deadline = daysUntil(f.timeline.applicationDeadline);
+  const deadline = daysUntil(f.timeline.applicationDeadline, f.overview.timezone);
+
+  const kpiText = (target: number | null, unit: string) => (!target ? "—" : isCurrency(unit) ? formatMoney(target, f.overview.currency) : formatCount(target, f.overview.currency));
 
   async function duplicate() {
     setBusy("duplicate");
@@ -340,7 +344,7 @@ export function CampaignDetail({
 
           <div className="mt-5 grid grid-cols-1 gap-2.5 @md:grid-cols-2 @4xl:grid-cols-4">
             <StatTile icon={<SparklesIcon className="h-[18px] w-[18px]" />} label="Objective" value={labelOf(OBJECTIVES, f.overview.objective) || "—"} />
-            <StatTile icon={<ChartIcon className="h-[18px] w-[18px]" />} label="Budget" value={campaign.full ? formatVnd(f.budget.total) : campaign.budgetText} />
+            <StatTile icon={<ChartIcon className="h-[18px] w-[18px]" />} label="Budget" value={campaign.full ? formatMoney(f.budget.total, f.overview.currency) : campaign.budgetText} />
             <StatTile icon={<CalendarIcon className="h-[18px] w-[18px]" />} label={f.timeline.estimated ? "Dates (estimated)" : "Dates"} value={`${formatDate(f.timeline.startDate)} – ${formatDate(f.timeline.endDate)}`} />
             <StatTile icon={<UsersIcon className="h-[18px] w-[18px]" />} label="Members" value={`${campaign.memberCount}${f.requirements.creatorCount ? ` / ${f.requirements.creatorCount} wanted` : ""}`} />
           </div>
@@ -365,7 +369,7 @@ export function CampaignDetail({
                   <div className="accent-campaign accent-soft rounded-2xl p-4">
                     <p className="text-[11px] font-semibold uppercase tracking-[0.12em]">Main KPI</p>
                     <p className="mt-1 text-[1.6rem] font-semibold leading-tight">
-                      {primaryKpi.target ? new Intl.NumberFormat("vi-VN").format(primaryKpi.target) : "—"} <span className="text-[14px] font-medium">{primaryKpi.unit}</span>
+                      {kpiText(primaryKpi.target, primaryKpi.unit)} <span className="text-[14px] font-medium">{isCurrency(primaryKpi.unit) ? "" : primaryKpi.unit}</span>
                     </p>
                     <p className="text-[13px]">{primaryKpi.metric}</p>
                   </div>
@@ -374,7 +378,7 @@ export function CampaignDetail({
                   {f.goals.kpis.filter((kpi) => kpi !== primaryKpi).map((kpi) => (
                     <div key={kpi.id} className="info-tile">
                       <p className="meta-label">{kpi.metric}</p>
-                      <p className="mt-1 text-[16px] font-semibold text-ink">{kpi.target ? new Intl.NumberFormat("vi-VN").format(kpi.target) : "—"} <span className="text-[12px] font-normal text-ink-faint">{kpi.unit}</span></p>
+                      <p className="mt-1 text-[16px] font-semibold text-ink">{kpiText(kpi.target, kpi.unit)} <span className="text-[12px] font-normal text-ink-faint">{isCurrency(kpi.unit) ? "" : kpi.unit}</span></p>
                     </div>
                   ))}
                   <Fact label="Other objectives"><List items={f.overview.secondaryObjectives.map((v) => labelOf(OBJECTIVES, v))} empty="None" /></Fact>
@@ -410,7 +414,7 @@ export function CampaignDetail({
                   </ul>
                 ) : null}
                 <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
-                  <Fact label="Retail price">{formatVnd(product.price)}</Fact>
+                  <Fact label="Retail price">{formatMoney(product.price, f.overview.currency)}</Fact>
                   <Fact label="Samples">{product.sampleProvided ? `${product.sampleQuantity ?? 1} per partner · ${labelOf(SAMPLE_RETURN, product.sampleReturn).toLowerCase()}` : "No samples"}</Fact>
                 </div>
                 {product.links.length ? (
@@ -477,7 +481,7 @@ export function CampaignDetail({
                 <div className="grid gap-2.5 sm:grid-cols-2">
                   <Fact label="Partners"><List items={f.requirements.partnerTypes.map((v) => labelOf(PARTNER_TYPES, v))} empty="Anyone" /></Fact>
                   <Fact label="Creator size"><List items={f.requirements.tiers.map((v) => labelOf(CREATOR_TIERS, v))} empty="Any size" /></Fact>
-                  <Fact label="Min followers">{f.requirements.minFollowers ? new Intl.NumberFormat("vi-VN").format(f.requirements.minFollowers) : "No minimum"}</Fact>
+                  <Fact label="Min followers">{f.requirements.minFollowers ? formatCount(f.requirements.minFollowers, f.overview.currency) : "No minimum"}</Fact>
                   <Fact label="Min engagement">{f.requirements.minEngagementRate ? `${f.requirements.minEngagementRate}%` : "No minimum"}</Fact>
                   <Fact label="Niches"><List items={f.requirements.niches} empty="Any" /></Fact>
                   <Fact label="Location"><List items={f.requirements.locations} empty="Anywhere" /></Fact>
@@ -494,9 +498,10 @@ export function CampaignDetail({
             <>
               <SectionCard title="Budget & pay">
                 <div className="grid gap-2.5 sm:grid-cols-2">
-                  <Fact label="Total budget">{campaign.full ? formatVnd(f.budget.total) : campaign.budgetText}</Fact>
+                  <Fact label="Total budget">{campaign.full ? formatMoney(f.budget.total, f.overview.currency) : campaign.budgetText}</Fact>
+                  <Fact label="Currency">{f.overview.currency}</Fact>
                   <Fact label="Pay model">{labelOf(COMPENSATION_MODELS, f.budget.compensationModel)}</Fact>
-                  <Fact label="Fee per partner">{f.budget.feeMin || f.budget.feeMax ? `${formatVnd(f.budget.feeMin)} – ${formatVnd(f.budget.feeMax)}` : "Discussed per partner"}</Fact>
+                  <Fact label="Fee per partner">{f.budget.feeMin || f.budget.feeMax ? `${formatMoney(f.budget.feeMin, f.overview.currency)} – ${formatMoney(f.budget.feeMax, f.overview.currency)}` : "Discussed per partner"}</Fact>
                   {f.budget.commissionRate ? <Fact label="Commission">{f.budget.commissionRate}% per order</Fact> : null}
                 </div>
                 {campaign.full ? (
@@ -509,7 +514,7 @@ export function CampaignDetail({
                             const share = f.budget.total && line.amount ? Math.round((line.amount / f.budget.total) * 100) : 0;
                             return (
                               <li key={line.id}>
-                                <div className="flex justify-between text-[13px]"><span className="text-ink">{line.label}</span><span className="text-ink-soft">{formatVnd(line.amount)} · {share}%</span></div>
+                                <div className="flex justify-between text-[13px]"><span className="text-ink">{line.label}</span><span className="text-ink-soft">{formatMoney(line.amount, f.overview.currency)} · {share}%</span></div>
                                 <div className="progress mt-1"><div className="progress-fill" style={{ width: `${Math.min(100, share)}%` }} /></div>
                               </li>
                             );
@@ -535,7 +540,7 @@ export function CampaignDetail({
                 )}
               </SectionCard>
 
-              <SectionCard title="Timeline" description={f.timeline.estimated ? "Dates are estimates and may move." : undefined}>
+              <SectionCard title="Timeline" description={`Days follow ${timezoneShort(f.overview.timezone)}.${f.timeline.estimated ? " Dates are estimates and may move." : ""}`}>
                 <ol className="relative ml-2 border-l border-line pl-5">
                   {[
                     ...(f.timeline.applicationDeadline ? [{ id: "deadline", name: "Applications close", date: f.timeline.applicationDeadline, owner: "", notes: "" }] : []),
@@ -545,7 +550,7 @@ export function CampaignDetail({
                   ]
                     .sort((a, b) => (a.date || "9999").localeCompare(b.date || "9999"))
                     .map((item) => {
-                      const past = (daysUntil(item.date) ?? 1) < 0;
+                      const past = (daysUntil(item.date, f.overview.timezone) ?? 1) < 0;
                       return (
                         <li key={item.id} className="relative pb-5 last:pb-0">
                           <span className={`absolute -left-[27px] top-1 h-3 w-3 rounded-full ring-4 ring-white ${past ? "bg-sage" : "bg-line"}`} />
@@ -774,7 +779,7 @@ function ApplyCard({ campaign, deadline, busy, onApply, onWithdraw, onLeave, onR
           {invite.message ? <p className="whitespace-pre-line rounded-xl bg-cream px-3.5 py-3 text-[13px] leading-relaxed text-ink-soft">“{invite.message}”</p> : null}
           <dl className="mt-3 grid gap-1.5 text-[12.5px]">
             {invite.offeredFee !== null ? (
-              <div className="flex justify-between gap-3"><dt className="text-ink-faint">Offered fee</dt><dd className="font-semibold text-ink">{formatVnd(invite.offeredFee)}</dd></div>
+              <div className="flex justify-between gap-3"><dt className="text-ink-faint">Offered fee</dt><dd className="font-semibold text-ink">{formatMoney(invite.offeredFee, invite.campaign.currency)}</dd></div>
             ) : null}
             {invite.company ? (
               <div className="flex justify-between gap-3"><dt className="text-ink-faint">Joining for</dt><dd className="font-semibold text-ink">{invite.company.name}</dd></div>
@@ -837,7 +842,7 @@ function ApplyCard({ campaign, deadline, busy, onApply, onWithdraw, onLeave, onR
           </>
         )}
         <div className="mt-4">
-          <DeadlineHint date={f.timeline.applicationDeadline} status={campaign.status} />
+          <DeadlineHint date={f.timeline.applicationDeadline} zone={f.overview.timezone} status={campaign.status} />
         </div>
       </div>
     </div>
@@ -871,6 +876,7 @@ function ApplyModal({ open, campaign, onClose, onDone }: {
   const patch = (next: Partial<typeof draft>) => setDraft((current) => ({ ...current, ...next }));
   const err = (key: string) => (tried && issues[key] ? <span className="mt-1 block text-[11.5px] text-danger">{issues[key]}</span> : null);
   const fee = campaign.fields.budget;
+  const { currency } = campaign.fields.overview;
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -922,24 +928,19 @@ function ApplyModal({ open, campaign, onClose, onDone }: {
         {needsFee ? (
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="block">
-              <span className="field-label"><span>Your fee (VND) <span className="text-danger">*</span></span></span>
-              <input
-                className="field"
-                type="number"
-                inputMode="numeric"
-                min={0}
-                step={100000}
-                value={draft.proposedFee ?? ""}
+              <span className="field-label"><span>Your fee <span className="text-danger">*</span></span></span>
+              <MoneyInput
+                currency={currency}
+                value={draft.proposedFee}
                 disabled={draft.feeNegotiable && draft.proposedFee === null}
-                onChange={(event) => patch({ proposedFee: event.target.value === "" ? null : Number(event.target.value) })}
-                placeholder={fee.feeMin || fee.feeMax ? `Brand range ${formatVnd(fee.feeMin)} – ${formatVnd(fee.feeMax)}` : "e.g. 15000000"}
-                aria-invalid={Boolean(tried && issues.proposedFee)}
+                onChange={(proposedFee) => patch({ proposedFee })}
+                placeholder={fee.feeMin || fee.feeMax ? `${formatMoney(fee.feeMin, currency)} – ${formatMoney(fee.feeMax, currency)}` : `e.g. ${formatAmount(exampleAmount(750, currency), currency)}`}
+                invalid={Boolean(tried && issues.proposedFee)}
               />
               <span className="mt-2 flex items-center gap-2 text-[12.5px] text-ink-soft">
                 <input type="checkbox" className="h-4 w-4 accent-[var(--color-sage)]" checked={draft.feeNegotiable} onChange={(event) => patch({ feeNegotiable: event.target.checked })} id="fee-open" />
                 <label htmlFor="fee-open">Open to discuss</label>
               </span>
-              {draft.proposedFee ? <span className="field-hint block">{formatVnd(draft.proposedFee)}</span> : null}
               {err("proposedFee")}
             </label>
             <label className="block">

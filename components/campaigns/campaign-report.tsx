@@ -4,13 +4,14 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Printer } from "lucide-react";
 import { api, errorText } from "@/components/planner/shared";
 import { compact, full, longDay, percent } from "@/components/campaigns/workspace/charts";
-import { money } from "@/components/campaigns/workspace/sales-forms";
 import type { DashboardData } from "@/components/campaigns/workspace/shared";
 import { SIGNAL_KINDS, SIGNAL_LABEL, phaseAverages, type Awareness } from "@/lib/awareness-types";
 import { formatDate } from "@/lib/campaign-types";
 import type { CampaignPosts } from "@/lib/post-types";
 import { alertsOf } from "@/lib/sales-alerts";
 import { breakEven, spendOf, summarize, type SalesView } from "@/lib/sales-types";
+import { moneyText, roundMoney } from "@/lib/money";
+import { dayIn } from "@/lib/zone";
 
 type Data = { dashboard: DashboardData; sales: SalesView; posts: CampaignPosts; awareness: Awareness };
 
@@ -56,11 +57,12 @@ export function CampaignReport({ campaignId }: { campaignId: string }) {
   if (!data) return <div className="print-light min-h-screen" />;
 
   const { dashboard: { campaign }, sales, posts, awareness } = data;
+  const money = (value: number) => moneyText(value, sales.currency);
   const sum = summarize(sales.buckets, sales);
   const spend = spendOf(sales);
-  const profit = sum.margin === null ? null : sum.margin - spend.amount;
+  const profit = sum.margin === null ? null : roundMoney(sum.margin - spend.amount, sales.currency);
   const needed = sum.margin !== null && sum.orders ? breakEven(spend.amount, sum.margin / sum.orders) : null;
-  const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" });
+  const today = dayIn(sales.timezone);
   const alerts = alertsOf(sales, { start: campaign.startDate, end: campaign.endDate, today });
   const people = new Map(sales.creators.map((person) => [person.id, person.username]));
   const clicks = sales.links.reduce((total, link) => total + link.clicks, 0);

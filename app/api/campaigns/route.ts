@@ -17,6 +17,7 @@ import {
   type CampaignScope,
 } from "@/lib/db/campaigns";
 import { findCompanyById } from "@/lib/db/companies";
+import { currencyOf, roughSize } from "@/lib/money";
 
 const PAGE_SIZE = 12;
 
@@ -57,7 +58,7 @@ function sortDocuments(documents: CampaignDocument[], sort: Sort): CampaignDocum
       (a.fields.timeline.startDate || far).localeCompare(b.fields.timeline.startDate || far),
     deadline: (a: CampaignDocument, b: CampaignDocument) =>
       (a.fields.timeline.applicationDeadline || far).localeCompare(b.fields.timeline.applicationDeadline || far),
-    budget: (a: CampaignDocument, b: CampaignDocument) => (b.fields.budget.total ?? 0) - (a.fields.budget.total ?? 0),
+    budget: (a: CampaignDocument, b: CampaignDocument) => roughSize(b.fields.budget.total, currencyOf(b.fields)) - roughSize(a.fields.budget.total, currencyOf(a.fields)),
     members: (a: CampaignDocument, b: CampaignDocument) => b.members.length - a.members.length,
     name: (a: CampaignDocument, b: CampaignDocument) =>
       a.fields.overview.name.localeCompare(b.fields.overview.name, "vi"),

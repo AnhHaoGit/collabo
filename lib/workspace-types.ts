@@ -73,7 +73,7 @@ export const PAYMENT_STATUS_META: Record<PaymentStatus, { label: string; tone: s
 
 export type PaymentInfo = {
   amount: number;
-  currency: "VND" | "USD";
+  currency: string;
   paidOn: string;
   reference: string;
   payee: PersonRef | null;

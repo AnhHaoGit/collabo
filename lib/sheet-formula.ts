@@ -103,7 +103,7 @@ function toNumber(value: CellValue | CellValue[]): number {
   if (Array.isArray(value)) return toNumber(value[0] ?? null);
   if (typeof value === "number") return value;
   if (value === null || value === "") return 0;
-  const parsed = Number(String(value).replace(/[,\s₫%]/g, ""));
+  const parsed = Number(String(value).replace(/[,\s\p{Sc}%]/gu, ""));
   if (Number.isNaN(parsed)) throw new Error("Not a number");
   return parsed;
 }
@@ -113,8 +113,8 @@ function flatNumbers(values: (CellValue | CellValue[])[]): number[] {
   for (const value of values) {
     for (const item of Array.isArray(value) ? value : [value]) {
       if (typeof item === "number") out.push(item);
-      else if (typeof item === "string" && item.trim() !== "" && !Number.isNaN(Number(item.replace(/[,\s₫%]/g, "")))) {
-        out.push(Number(item.replace(/[,\s₫%]/g, "")));
+      else if (typeof item === "string" && item.trim() !== "" && !Number.isNaN(Number(item.replace(/[,\s\p{Sc}%]/gu, "")))) {
+        out.push(Number(item.replace(/[,\s\p{Sc}%]/gu, "")));
       }
     }
   }

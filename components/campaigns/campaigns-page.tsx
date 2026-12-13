@@ -428,7 +428,7 @@ export function CampaignCard({ card }: { card: CampaignSummaryCard }) {
               <Stat icon={<UsersIcon className="h-3 w-3" />} label="Members" value={String(card.memberCount)} />
             </div>
             <div className="mt-2 min-h-[18px]">
-              <DeadlineHint date={card.applicationDeadline} status={card.status} />
+              <DeadlineHint date={card.applicationDeadline} zone={card.timezone} status={card.status} />
             </div>
           </div>
         )}

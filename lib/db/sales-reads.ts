@@ -2,6 +2,7 @@ import { askModel, isAiConfigured } from "@/lib/ai-search";
 import { productsOf, salesAccess } from "@/lib/db/campaign-sales";
 import { peopleMap } from "@/lib/db/documents";
 import type { Result, Space } from "@/lib/db/workspace";
+import { currencyInfo, currencyOf, roundMoney } from "@/lib/money";
 import { getDatabase } from "@/lib/mongodb";
 import { IMPORT_FIELDS, type AmountKind, type ColumnMap } from "@/lib/sales-import";
 import { COST_KINDS, READ_LIMITS, type CostFinding, type CostReading } from "@/lib/sales-read";
@@ -75,7 +76,7 @@ async function readValues(space: Space, input: Input): Promise<Result<Values>> {
   const answer = await askModel(
     "order-file",
     [
-      "These values come from the order export of an online shop in Vietnam. Sort them. Answer once for every value, with its i.",
+      "These values come from the order export of an online shop. Its words can be in any language. Sort them. Answer once for every value, with its i.",
       "statuses: what each order status means.",
       '- "completed": the customer has the goods. - "pending": placed, paid, packing or shipping, not there yet. - "returned": goods or money went back. - "cancelled": never delivered, also failed delivery sent back to the shop and unpaid orders.',
       'issues: the same for the cancel or return column. Use "none" when nothing was cancelled or returned, or when the request was rejected or withdrawn. A request still open is "none".',
@@ -110,21 +111,25 @@ async function readCosts(space: Space, input: Input): Promise<Result<CostReading
   if (rows.join("").length > READ_LIMITS.costChars) return fail("This file is too long. Keep only the costs of this campaign.", 413);
   const products = productsOf(space);
   const people = [...(await peopleMap(space.campaign.members.filter((member) => member.origin !== "brand").map((member) => member.userId))).values()];
+  const currency = currencyOf(space.campaign.fields);
+  const info = currencyInfo(currency);
   const answer = await askModel(
     "cost-file",
     [
-      "A brand in Vietnam keeps the costs of an influencer campaign in this file. Copy the costs out of it. Cells are split by |. The files differ: some are tables, some are notes.",
+      "A brand keeps the costs of an influencer campaign in this file. Copy the costs out of it. Cells are split by |. The files differ: some are tables, some are notes.",
       "Give one item for each cost. row is the number in front of the line the amount is written on.",
       "kind:",
       "- product: what the brand pays to make or buy ONE unit of a campaign product (giá vốn, giá nhập). product is its i in the list. A line with 100 units, 85.000 each and 8.500.000 in total gives 85000, never the total. If the line only has a total and a quantity, divide. Never the selling price.",
       "- shop_percent: a fee of a shop in percent of the order (phí sàn, phí thanh toán, phí dịch vụ). amount 5 means 5%. In Excel 0.05 can mean 5%. Give each fee of a shop as its own item.",
-      "- shop_fixed: a fee of a shop in VND for each order.",
+      `- shop_fixed: a fee of a shop in ${currency} for each order.`,
       "- per_order: packing or delivery the brand pays for each order.",
       "- per_return: what one returned order costs.",
       "- campaign: money spent once on the campaign: creator fees, ads, samples, production, gifts. creator is the i of the creator it was paid to, or -1 when it is for everyone or the person is not in the list. Use the amount really planned or paid for the whole line, quantity included.",
       `shop is one of ${SALES_CHANNELS.join(", ")}, or an empty string. product and creator are -1 when they do not apply.`,
       "label: a short name for the cost in the file's own words, at most 60 characters.",
-      'amount: in VND as a plain number. Vietnam writes 200.000 for two hundred thousand; 8tr = 8000000, 1tr5 = 1500000, 500k = 500000. When a title says the unit is "nghìn đồng" or "triệu đồng", multiply.',
+      currency === "VND"
+        ? 'amount: in VND as a plain number. Vietnam writes 200.000 for two hundred thousand; 8tr = 8000000, 1tr5 = 1500000, 500k = 500000. When a title says the unit is "nghìn đồng" or "triệu đồng", multiply.'
+        : `amount: in ${currency} (${info.name}, ${info.symbol}) as a plain number${info.decimals ? ", with its cents: 1,234.50 and 1.234,50 are both 1234.5" : ", without decimals"}. 500k = 500000, 1.2M = 1200000. When a title says the unit is thousands or millions, multiply.`,
       "Do not make items of: totals and subtotals, revenue, selling prices, empty amounts, creator commission in percent of sales, money in another currency, products that are not in the list. When planned and actual amounts are both there, use the actual one if it is filled.",
       "Put the lines you left out that do hold a cost into left, with a short reason in plain English. Do not list titles, empty lines or revenue there.",
       "Never invent or guess a number.",
@@ -148,7 +153,7 @@ async function readCosts(space: Space, input: Input): Promise<Result<CostReading
     const kind = COST_KINDS.find((name) => name === item.kind);
     const row = typeof item.row === "number" && rows[item.row] ? item.row : -1;
     const percent = kind === "shop_percent";
-    const amount = typeof item.amount === "number" && Number.isFinite(item.amount) ? (percent ? Math.round(item.amount * 100) / 100 : Math.round(item.amount)) : 0;
+    const amount = typeof item.amount === "number" && Number.isFinite(item.amount) ? (percent ? Math.round(item.amount * 100) / 100 : roundMoney(item.amount, currency)) : 0;
     if (!kind || row < 0 || amount <= 0 || amount > (percent ? 100 : SALES_LIMITS.money)) return [];
     const productId = kind === "product" ? products[Number(item.product)]?.id ?? "" : "";
     const channel = percent || kind === "shop_fixed" ? SALES_CHANNELS.find((name) => name === item.shop) ?? "" : "";

@@ -2,7 +2,7 @@ import { jsonError } from "@/lib/api-response";
 import { currentViewer } from "@/lib/campaign-api";
 import { companiesOf } from "@/lib/db/campaigns";
 import { findCompanyById } from "@/lib/db/companies";
-import { findUsersByIds } from "@/lib/db/users";
+import { findUserProfileById, findUsersByIds } from "@/lib/db/users";
 
 /** Brands the member can create for, and each brand's team for the contact picker. */
 export async function GET() {
@@ -10,7 +10,7 @@ export async function GET() {
   if (!viewer) return jsonError("You need to sign in first.", 401);
   if (viewer.role !== "brand") return jsonError("Only brand accounts can create campaigns.", 403);
 
-  const { brands } = await companiesOf(viewer.id);
+  const [{ brands }, me] = await Promise.all([companiesOf(viewer.id), findUserProfileById(viewer.id)]);
 
   const teams = await Promise.all(
     brands.map(async (brand) => {
@@ -28,5 +28,5 @@ export async function GET() {
     }),
   );
 
-  return Response.json({ brands: teams, me: viewer.id });
+  return Response.json({ brands: teams, me: viewer.id, timezone: me?.timezone ?? "" });
 }

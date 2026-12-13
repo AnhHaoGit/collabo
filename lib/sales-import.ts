@@ -1,7 +1,9 @@
 /* Turns the rows of a shop's order file into order lines. */
 
+import { roundMoney } from "@/lib/money";
 import type { Cell } from "@/lib/sheet-read";
 import { normalCode, type ImportLine, type OrderStatus, type SalesPartner, type SalesProduct } from "@/lib/sales-types";
+import { writesMonthFirst } from "@/lib/zone";
 
 export const IMPORT_FIELDS = ["orderNo", "day", "product", "units", "amount", "status", "issue", "code"] as const;
 export type ImportField = (typeof IMPORT_FIELDS)[number];
@@ -50,7 +52,7 @@ export function toNumber(value: Cell): number | null {
   const comma = text.lastIndexOf(",");
   if (dot >= 0 && comma >= 0) text = dot > comma ? text.replace(/,/g, "") : text.replace(/\./g, "").replace(",", ".");
   /* 200.000 and 1,250,000 are thousands here, not fractions. */
-  else if (/^-?\d{1,3}([.,]\d{3})+$/.test(text)) text = text.replace(/[.,]/g, "");
+  else if (/^-?[1-9]\d{0,2}([.,]\d{3})+$/.test(text)) text = text.replace(/[.,]/g, "");
   else text = text.replace(",", ".");
   const number = Number(text);
   return Number.isFinite(number) ? number : null;
@@ -62,12 +64,14 @@ function isoDay(year: number, month: number, day: number): string {
   return year > 2000 && year < 2100 && date.getUTCMonth() === month - 1 && date.getUTCDate() === day ? `${year}-${two(month)}-${two(day)}` : "";
 }
 
-/** Dates are day first, as in Vietnam, unless the column itself shows the month comes first. */
-export function monthFirst(values: Cell[]): boolean {
-  return values.some((value) => {
+/** Is 3/4/2026 the 4th of March? The column itself often shows it. If not, the campaign's place decides. */
+export function monthFirst(values: Cell[], usual: boolean): boolean {
+  for (const value of values) {
     const match = String(value).match(/^(\d{1,2})[/.-](\d{1,2})[/.-]\d{4}/);
-    return match !== null && Number(match[2]) > 12;
-  });
+    if (match && Number(match[2]) > 12) return true;
+    if (match && Number(match[1]) > 12) return false;
+  }
+  return usual;
 }
 
 export function toDay(value: Cell, usOrder = false): string {
@@ -157,6 +161,8 @@ export type ImportOptions = {
   /** Every order belongs to this creator. "" reads the code column. */
   creatorId: string;
   partners: SalesPartner[];
+  currency: string;
+  zone: string;
   /** Keep orders that do not belong to a creator. */
   keepOthers: boolean;
 };
@@ -177,7 +183,7 @@ export function buildLines(rows: Cell[][], options: ImportOptions): ImportResult
   const { map } = options;
   const owner = new Map(options.partners.flatMap((partner) => partner.codes.map((code) => [normalCode(code), partner.creatorId] as const)));
   const at = (row: Cell[], field: ImportField) => (map[field] < 0 ? "" : row[map[field]] ?? "");
-  const usOrder = monthFirst(rows.map((row) => at(row, "day")));
+  const usOrder = monthFirst(rows.map((row) => at(row, "day")), writesMonthFirst(options.zone));
   const skipped = { unreadable: 0, product: 0, creator: 0 };
   const unknown = new Map<string, string>();
 
@@ -221,12 +227,12 @@ export function buildLines(rows: Cell[][], options: ImportOptions): ImportResult
         skipped.creator += 1;
         continue;
       }
-      const revenue = Math.round(options.amount === "unit" ? item.amount * item.units : options.amount === "order" ? (items[0].amount * item.units) / allUnits : item.amount);
+      const revenue = roundMoney(options.amount === "unit" ? item.amount * item.units : options.amount === "order" ? (items[0].amount * item.units) / allUnits : item.amount, options.currency);
       const key = `${item.orderNo}\n${item.label}\n${item.status}`;
       const same = merged.get(key);
       if (same) {
         same.units += item.units;
-        same.revenue += revenue;
+        same.revenue = roundMoney(same.revenue + revenue, options.currency);
       } else merged.set(key, { orderNo: item.orderNo, day: item.day, productId, productLabel: item.label, creatorId, code, status: item.status, units: item.units, revenue });
     }
   }

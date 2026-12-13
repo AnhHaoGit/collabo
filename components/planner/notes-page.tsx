@@ -5,6 +5,7 @@ import { toast } from "react-toastify";
 import { Copy, Pencil, Pin, PinOff, Plus, Search, StickyNote, Trash2, X } from "lucide-react";
 import { Modal } from "@/components/campaigns/controls";
 import { PageHeader, PageShell } from "@/components/ui";
+import { WorkspaceTabs } from "@/components/workspace-nav";
 import { FromChatTag, SwatchPicker, api, errorText } from "@/components/planner/shared";
 import { NOTE_COLORS, formatWhen, type NoteColor, type NoteItem } from "@/lib/planner-types";
 
@@ -239,6 +240,7 @@ export function NotesPage() {
           <Plus className="h-4 w-4" /> New note
         </button>
       </PageHeader>
+      <WorkspaceTabs />
 
       <div className="mx-auto mb-8 max-w-xl" ref={quickRef}>
         {quickOpen ? (

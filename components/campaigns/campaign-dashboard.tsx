@@ -42,6 +42,7 @@ import { AwarenessTab } from "@/components/campaigns/workspace/awareness-tab";
 import { ActivityTab } from "@/components/campaigns/workspace/activity-tab";
 import { formatDate } from "@/lib/campaign-types";
 import { WORKSPACE_TABS, type WorkspaceTab } from "@/lib/workspace-types";
+import { CampaignPlace } from "@/components/campaigns/money";
 
 const TAB_META: Record<WorkspaceTab, { label: string; icon: ReactNode }> = {
   overview: { label: "Overview", icon: <LayoutDashboard className="h-4 w-4" /> },
@@ -92,8 +93,21 @@ export function CampaignDashboard({ campaignId }: { campaignId: string }) {
   }, [load]);
 
   useEffect(() => {
-    const selected = document.querySelector<HTMLElement>('.workspace-tabs [aria-selected="true"]');
-    selected?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    /* Keep the open tab in sight. Only the tab bar moves, never the page. */
+    let width = 0;
+    const show = () => {
+      if (window.innerWidth === width) return;
+      width = window.innerWidth;
+      const selected = document.querySelector<HTMLElement>('.workspace-tabs [aria-selected="true"]');
+      const bar = selected?.parentElement;
+      if (!selected || !bar) return;
+      const box = selected.getBoundingClientRect();
+      const frame = bar.getBoundingClientRect();
+      bar.scrollLeft += box.left + box.width / 2 - (frame.left + frame.width / 2);
+    };
+    show();
+    window.addEventListener("resize", show);
+    return () => window.removeEventListener("resize", show);
   }, [tab, data]);
 
   const go = useCallback((next: string) => {
@@ -183,22 +197,24 @@ export function CampaignDashboard({ campaignId }: { campaignId: string }) {
         </div>
       </nav>
 
-      <div className="mt-5 min-w-0" role="tabpanel">
-        {active === "overview" ? <OverviewTab {...props} /> : null}
-        {active === "info" ? <CampaignDetail campaignId={campaignId} embedded /> : null}
-        {active === "members" ? <CampaignMembers campaignId={campaignId} embedded onChanged={load} /> : null}
-        {active === "deliverables" ? <DeliverablesTab {...props} /> : null}
-        {active === "todos" ? <TodosTab {...props} /> : null}
-        {active === "calendar" ? <CalendarTab {...props} /> : null}
-        {active === "notes" ? <NotesTab {...props} /> : null}
-        {active === "files" ? <FilesTab {...props} /> : null}
-        {active === "media" ? <MediaTab {...props} /> : null}
-        {active === "contracts" ? <ContractsTab {...props} /> : null}
-        {active === "charts" ? <ChartsTab {...props} /> : null}
-        {active === "sales" ? <SalesTab {...props} /> : null}
-        {active === "awareness" ? <AwarenessTab {...props} /> : null}
-        {active === "activity" ? <ActivityTab {...props} /> : null}
-      </div>
+      <CampaignPlace currency={campaign.currency} zone={campaign.timezone}>
+        <div className="mt-5 min-w-0" role="tabpanel">
+          {active === "overview" ? <OverviewTab {...props} /> : null}
+          {active === "info" ? <CampaignDetail campaignId={campaignId} embedded /> : null}
+          {active === "members" ? <CampaignMembers campaignId={campaignId} embedded onChanged={load} /> : null}
+          {active === "deliverables" ? <DeliverablesTab {...props} /> : null}
+          {active === "todos" ? <TodosTab {...props} /> : null}
+          {active === "calendar" ? <CalendarTab {...props} /> : null}
+          {active === "notes" ? <NotesTab {...props} /> : null}
+          {active === "files" ? <FilesTab {...props} /> : null}
+          {active === "media" ? <MediaTab {...props} /> : null}
+          {active === "contracts" ? <ContractsTab {...props} /> : null}
+          {active === "charts" ? <ChartsTab {...props} /> : null}
+          {active === "sales" ? <SalesTab {...props} /> : null}
+          {active === "awareness" ? <AwarenessTab {...props} /> : null}
+          {active === "activity" ? <ActivityTab {...props} /> : null}
+        </div>
+      </CampaignPlace>
     </PageShell>
   );
 }

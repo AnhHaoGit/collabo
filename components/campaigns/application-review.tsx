@@ -14,7 +14,6 @@ import {
   CAMPAIGN_ROLE_META,
   ORIGIN_LABEL,
   formatDate,
-  formatVnd,
   type ApplicationStatus,
   type CampaignApplicationView,
   type CampaignStatus,
@@ -22,6 +21,7 @@ import {
   type MemberOrigin,
   type CampaignRole,
 } from "@/lib/campaign-types";
+import { formatMoney } from "@/lib/money";
 import type { CompanyView } from "@/lib/company-types";
 
 type HistoryItem = {
@@ -41,6 +41,7 @@ type ReviewData = {
     name: string;
     brand: { id: string; name: string; logoUrl: string };
     lockedAgency: CompanyRef | null;
+    currency: string;
     budgetFeeMin: number | null;
     budgetFeeMax: number | null;
   };
@@ -160,10 +161,10 @@ export function ApplicationReview({ campaignId, applicationId }: { campaignId: s
 
             <div className="mt-4 grid gap-3 xl:grid-cols-2">
               <Fact icon={<Wallet className="h-4 w-4" />} label="Proposed fee">
-                {app.proposedFee !== null ? formatVnd(app.proposedFee) : app.feeNegotiable ? "Open to discuss" : "—"}
+                {app.proposedFee !== null ? formatMoney(app.proposedFee, campaign.currency) : app.feeNegotiable ? "Open to discuss" : "—"}
                 {app.proposedFee !== null && app.feeNegotiable ? <span className="text-ink-faint"> · negotiable</span> : null}
                 {campaign.budgetFeeMin || campaign.budgetFeeMax ? (
-                  <span className="mt-0.5 block text-[11.5px] text-ink-faint">Your range {formatVnd(campaign.budgetFeeMin)} – {formatVnd(campaign.budgetFeeMax)}</span>
+                  <span className="mt-0.5 block text-[11.5px] text-ink-faint">Your range {formatMoney(campaign.budgetFeeMin, campaign.currency)} – {formatMoney(campaign.budgetFeeMax, campaign.currency)}</span>
                 ) : null}
               </Fact>
               <Fact icon={<CalendarDays className="h-4 w-4" />} label="Available from">

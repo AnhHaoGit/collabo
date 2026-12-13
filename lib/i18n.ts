@@ -12,17 +12,17 @@ const en = {
     menu: "Menu",
   },
   hero: {
-    badge: "Built for KOL & KOC booking in Vietnam",
+    badge: "For brands, agencies and creators worldwide",
     titleA: "Launch a creator campaign in ",
     titleHi: "minutes",
     titleB: ".",
-    lead: "Collabo keeps the brief, the chat, the agreement, the samples, the budget and the revenue report in one thread — instead of Zalo, Messenger, Drive and a spreadsheet nobody updates.",
+    lead: "Collabo keeps the brief, the chat, the agreement, the samples, the budget and the revenue report in one thread, wherever your creators are. No more hunting through WhatsApp, email, Drive and a spreadsheet nobody updates.",
     primary: "Open Collabo",
     secondary: "See how it works",
     note: "Free to start · No card · Works in your browser",
     cardLabel: "Live campaign",
     cardTitle: "Glow serum launch",
-    cardMeta: "24 creators · 2 weeks · TikTok Shop",
+    cardMeta: "24 creators · 6 countries · 2 weeks",
     floatOne: "Draft approved",
     floatTwo: "Milestone due in 2 days",
     floatThree: "ROI 3.4×",
@@ -73,7 +73,7 @@ const en = {
     features: [
       {
         title: "Find the right creators",
-        copy: "Filter by niche, platform, reach, engagement, growth, region, price and rating. Describe it in plain Vietnamese, then confirm the filters Collabo reads.",
+        copy: "Filter by niche, platform, reach, engagement, growth, country, price and rating. Describe it in your own words, then confirm the filters Collabo reads.",
       },
       {
         title: "Agree in one place",
@@ -93,7 +93,7 @@ const en = {
       },
       {
         title: "Prove the result",
-        copy: "Import the marketplace CSV, match orders to creators, drop cancellations and read earnings, cost per order and ROI per creator.",
+        copy: "Import the order file from your shop, match orders to creators, drop cancellations and read earnings, cost per order and ROI per creator.",
       },
     ],
   },
@@ -133,7 +133,7 @@ const en = {
       {
         period: "Q2 2026",
         title: "Ten pilot brands",
-        copy: "Real campaigns with small shops and micro-KOC in Hà Nội and Hồ Chí Minh City.",
+        copy: "Real campaigns with small shops and micro-creators.",
       },
       {
         period: "Q3 2026",
@@ -142,7 +142,7 @@ const en = {
       },
       {
         period: "Q4 2026",
-        title: "Escrow and APIs",
+        title: "Shops and payments",
         copy: "Payment hold, marketplace APIs and signed e-contracts.",
       },
     ],
@@ -152,14 +152,14 @@ const en = {
     title: "Built in a week. Tested with real campaigns.",
     lead: "Numbers from our pilot plan and the hackathon week.",
     items: [
-      { value: "Top 3", label: "SME3 challenge, GDG-HUST Hackathon 2026" },
+      { value: "Top 3", label: "at the GDG-HUST Hackathon 2026" },
       { value: "10", label: "pilot campaigns booked through Collabo" },
       { value: "7 days", label: "from first commit to a working demo" },
     ],
     awards: [
       {
         title: "GDG-HUST Hackathon 2026",
-        copy: "Final round, SME3 challenge: collaboration between sellers, booking agencies and KOL/KOC.",
+        copy: "Final round, with a tool that helps sellers, agencies and creators work together.",
       },
       {
         title: "Pilot group",
@@ -177,11 +177,11 @@ const en = {
     lead: "Every plan includes profiles, chat, agreements, milestones and two-way reviews.",
     popular: "Most chosen",
     perMonth: "/month",
-    note: "Prices in VND, before tax. Cancel anytime. Collabo never holds your money.",
+    note: "Prices in US dollars, before tax. Cancel anytime. Collabo never holds your money.",
     plans: [
       {
         name: "Starter",
-        price: "0đ",
+        price: "$0",
         copy: "For one shop testing its first booking.",
         features: [
           "3 campaigns",
@@ -193,7 +193,7 @@ const en = {
       },
       {
         name: "Growth",
-        price: "490.000đ",
+        price: "$19",
         copy: "For shops that book creators every month.",
         features: [
           "Unlimited campaigns",
@@ -206,7 +206,7 @@ const en = {
       },
       {
         name: "Agency",
-        price: "1.490.000đ",
+        price: "$59",
         copy: "For agencies with many clients.",
         features: [
           "Everything in Growth",
@@ -222,7 +222,7 @@ const en = {
   faq: {
     eyebrow: "FAQ",
     title: "Questions people ask us first.",
-    lead: "Short answers about money, data and the marketplace files.",
+    lead: "Short answers about money, data and order files.",
     items: [
       {
         q: "Does Collabo hold the money?",
@@ -233,8 +233,8 @@ const en = {
         a: "Creators enter their numbers with a link and a screenshot, and the source stays on the profile. Verified badges arrive with the marketplace APIs.",
       },
       {
-        q: "Which marketplaces work?",
-        a: "Any marketplace that exports orders, commission and creator codes as a CSV. TikTok Shop and Shopee files work today.",
+        q: "Which shops and marketplaces work?",
+        a: "Any shop that lets you download orders as Excel or CSV, in any country. Collabo finds the right columns for you. Your own website can also send its orders directly.",
       },
       {
         q: "Does the AI search invent creators?",
@@ -261,8 +261,8 @@ const en = {
     tagline: "Where brands, agencies and creators collaborate.",
     product: "Product",
     workspace: "Workspace",
-    rights: "© 2026 Collabo. Built at GDG-HUST Hackathon.",
-    made: "Made in Việt Nam",
+    rights: "© 2026 Collabo. All rights reserved.",
+    made: "Made for creator teams everywhere",
   },
   settings: {
     title: "Settings",
@@ -283,6 +283,7 @@ const en = {
     todos: "To-do list",
     notes: "Notes",
     more: "More",
+    workspace: "Workspace",
     files: "Files",
     profile: "Profile",
     signOut: "Sign out",

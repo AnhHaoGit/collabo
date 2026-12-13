@@ -15,6 +15,7 @@ import {
   countView,
   deleteDraft,
   findCampaign,
+  hasAmounts,
   isInvited,
   isLead,
   memberOf,
@@ -22,6 +23,7 @@ import {
   updateCampaignFields,
 } from "@/lib/db/campaigns";
 import { findCompanyById } from "@/lib/db/companies";
+import { currencyOf } from "@/lib/money";
 
 export async function GET(request: Request, context: RouteContext) {
   const loaded = await loadCampaign(context);
@@ -68,6 +70,10 @@ export async function PATCH(request: Request, context: RouteContext) {
     const mustBeComplete = publish || campaign.status !== "draft";
 
     if (!fields.overview.name.trim()) return jsonError("Give the campaign a name first.", 422);
+
+    if (fields.overview.currency !== currencyOf(campaign.fields) && (await hasAmounts(campaign._id!.toString()))) {
+      return jsonError("This campaign already has amounts written down, so its currency can't change.", 409);
+    }
 
     if (mustBeComplete) {
       const issues = sectionIssues(fields);

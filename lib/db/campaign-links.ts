@@ -5,6 +5,7 @@ import { appUrl } from "@/lib/db/notify";
 import { logAction, type Result, type Space } from "@/lib/db/workspace";
 import { LINK_LIMITS, channelOf, cleanTarget, type LinkDay, type TrackLink } from "@/lib/link-types";
 import type { SalesChannel } from "@/lib/sales-types";
+import { DEFAULT_ZONE, dayIn, zoneOf } from "@/lib/zone";
 
 type LinkDocument = { _id?: ObjectId; campaignId: string; code: string; target: string; label: string; channel: SalesChannel; creatorId: string; clicks: number; people: number; createdBy: string; createdAt: Date };
 type DayDocument = { linkId: string; campaignId: string; day: string; clicks: number };
@@ -34,7 +35,6 @@ async function collections(): Promise<{ links: Collection<LinkDocument>; days: C
 
 const fail = (error: string, status = 422) => ({ ok: false as const, error, status });
 const text = (value: unknown, max: number) => (typeof value === "string" ? value.trim().slice(0, max) : "");
-const vnDay = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" });
 
 export async function linksOf(campaignId: string, creatorId?: string): Promise<{ links: TrackLink[]; days: LinkDay[] }> {
   const { links, days } = await collections();
@@ -102,7 +102,8 @@ export function isPerson(headers: Headers): boolean {
 
 export async function countVisit(link: { id: string; campaignId: string }, headers: Headers): Promise<void> {
   const { links, days, seen } = await collections();
-  const day = vnDay();
+  const campaign = await (await getDatabase()).collection<Space["campaign"]>("campaigns").findOne({ _id: new ObjectId(link.campaignId) }, { projection: { "fields.overview.timezone": 1 } });
+  const day = dayIn(campaign ? zoneOf(campaign.fields) : DEFAULT_ZONE);
   const address = headers.get("x-forwarded-for")?.split(",")[0].trim() || headers.get("x-real-ip") || "";
   const mark = createHash("sha256").update([process.env.AUTH_SECRET, day, link.id, address, headers.get("user-agent")].join("|")).digest("base64url");
   const first = await seen.insertOne({ _id: mark, at: new Date() }).then(() => true, () => false);

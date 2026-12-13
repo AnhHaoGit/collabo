@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { Modal } from "@/components/campaigns/controls";
 import { PageHeader, PageShell } from "@/components/ui";
+import { WorkspaceTabs } from "@/components/workspace-nav";
 import {
   EventFields,
   draftForDay,
@@ -255,6 +256,7 @@ export function CalendarPage() {
           <Plus className="h-4 w-4" /> New event
         </button>
       </PageHeader>
+      <WorkspaceTabs />
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
         <section className="card overflow-hidden p-0">

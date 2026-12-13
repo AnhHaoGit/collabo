@@ -6,6 +6,7 @@ import { findPost, readPost } from "@/lib/post-fetch";
 import { SocialFetchError } from "@/lib/social-fetch";
 import type { PostLink } from "@/lib/post-links";
 import type { SocialStatus } from "@/lib/social-types";
+import { dayIn, zoneOf } from "@/lib/zone";
 import { NO_NUMBERS, POST_LIMITS, POST_METRICS, type AddPostsResult, type CampaignPosts, type PostHistoryPoint, type PostNumbers } from "@/lib/post-types";
 
 type PostDocument = PostLink & {
@@ -58,16 +59,11 @@ async function collections(): Promise<{ posts: Collection<PostDocument>; history
 const enabled = () => process.env.SOCIAL_STATS !== "off";
 const fail = (error: string, status = 422) => ({ ok: false as const, error, status });
 
-/** Calendar day in Vietnam, where the audience is. */
-function dayOf(date: Date): string {
-  return date.toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" });
-}
-
 /* ------------------------------------------------------------------ */
 /* Reading                                                             */
 /* ------------------------------------------------------------------ */
 
-async function readOne(post: PostDocument): Promise<void> {
+async function readOne(post: PostDocument, zone: string): Promise<void> {
   const { posts, history } = await collections();
   const now = new Date();
   try {
@@ -87,7 +83,7 @@ async function readOne(post: PostDocument): Promise<void> {
     );
     /* The post was removed while it was being read. */
     if (!saved.matchedCount) return;
-    await history.updateOne({ postId: String(post._id), day: dayOf(now) }, { $set: { ...numbers, campaignId: post.campaignId } }, { upsert: true });
+    await history.updateOne({ postId: String(post._id), day: dayIn(zone, now) }, { $set: { ...numbers, campaignId: post.campaignId } }, { upsert: true });
   } catch (error) {
     if (!(error instanceof SocialFetchError)) console.error("[posts]", error instanceof Error ? error.message : error);
     const status = error instanceof SocialFetchError ? error.status : "unreadable";
@@ -102,7 +98,7 @@ async function readOne(post: PostDocument): Promise<void> {
 export async function readDuePosts({ campaignId, limit }: { campaignId?: string; limit: number }): Promise<void> {
   if (!enabled()) return;
   const { posts, history } = await collections();
-  const campaigns = (await getDatabase()).collection("campaigns");
+  const campaigns = (await getDatabase()).collection<Space["campaign"]>("campaigns");
   for (let done = 0; done < limit; done += 1) {
     const now = new Date();
     const post = await posts.findOneAndUpdate(
@@ -112,12 +108,13 @@ export async function readDuePosts({ campaignId, limit }: { campaignId?: string;
     );
     if (!post) return;
     /* The campaign was deleted: nobody can see these numbers any more. */
-    if (!(await campaigns.findOne({ _id: new ObjectId(post.campaignId) }, { projection: { _id: 1 } }))) {
+    const campaign = await campaigns.findOne({ _id: new ObjectId(post.campaignId) }, { projection: { "fields.overview.timezone": 1 } });
+    if (!campaign) {
       await posts.deleteMany({ campaignId: post.campaignId });
       await history.deleteMany({ campaignId: post.campaignId });
       continue;
     }
-    await readOne(post);
+    await readOne(post, zoneOf(campaign.fields));
     /* Be gentle with the platforms. */
     if (done < limit - 1) await new Promise((resolve) => setTimeout(resolve, 1000));
   }
@@ -129,7 +126,7 @@ export async function readDuePosts({ campaignId, limit }: { campaignId?: string;
 
 export async function listPosts(space: Space): Promise<CampaignPosts> {
   const { posts, history } = await collections();
-  const since = dayOf(new Date(Date.now() - HISTORY_DAYS * 24 * HOUR));
+  const since = dayIn(zoneOf(space.campaign.fields), new Date(Date.now() - HISTORY_DAYS * 24 * HOUR));
   const [rows, points] = await Promise.all([
     posts.find({ campaignId: space.id }).sort({ createdAt: -1 }).limit(POST_LIMITS.perCampaign).toArray(),
     history.find({ campaignId: space.id, day: { $gte: since } }).sort({ day: 1 }).toArray(),

@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import { Avatar } from "@/components/avatar";
 import { ChipSelect } from "@/components/form/chip-select";
 import { Field, SelectField, TextAreaField, TextField } from "@/components/form/fields";
@@ -15,6 +15,7 @@ import {
   TagInput,
   Toggle,
 } from "@/components/campaigns/controls";
+import { MoneyInput, useCampaignPlace } from "@/components/campaigns/money";
 import {
   BUDGET_LINES,
   BUDGET_VISIBILITY,
@@ -44,13 +45,13 @@ import {
   TONES,
   USAGE_RIGHTS,
   createEmptyProduct,
-  formatVnd,
   rowId,
   type CampaignFields,
   type CampaignProduct,
   type SectionKey,
 } from "@/lib/campaign-types";
-import type { MediaItem } from "@/lib/profile";
+import { CURRENCY_OPTIONS, isCurrency } from "@/lib/money";
+import { timezoneSelectOptions, type MediaItem } from "@/lib/profile";
 
 export type TeamMember = { id: string; username: string; avatarUrl: string; email: string; role: string };
 
@@ -60,6 +61,8 @@ export type SectionProps<K extends SectionKey> = {
   issues: Record<string, string>;
   show: boolean;
   team: TeamMember[];
+  /** Amounts are already written down somewhere in the campaign. */
+  currencyLocked: boolean;
 };
 
 const asOptions = (items: readonly string[]) => items.map((item) => ({ value: item, label: item }));
@@ -107,6 +110,7 @@ function AddRow({ label, onClick, disabled }: { label: string; onClick: () => vo
 
 export function OverviewSection(props: SectionProps<"overview">) {
   const { value, set } = props;
+  const zones = useMemo(() => timezoneSelectOptions(), []);
   return (
     <div className="grid gap-5">
       <div className="grid gap-4 @xl:grid-cols-2">
@@ -146,6 +150,23 @@ export function OverviewSection(props: SectionProps<"overview">) {
         <FieldError message={err(props, "collaborationTypes")} />
       </Field>
 
+      <div className="grid gap-4 @xl:grid-cols-2">
+        <label className="block min-w-0">
+          <span className="field-label">Currency</span>
+          <select className="field" value={value.currency} disabled={props.currencyLocked} onChange={(event) => set({ currency: event.target.value })}>
+            {CURRENCY_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+          </select>
+          <span className="field-hint block">{props.currencyLocked ? "Fees, costs, orders or payments are already written down, so this can't change." : "Every price, fee, cost and report uses it. Amounts you already typed are not converted."}</span>
+        </label>
+        <label className="block min-w-0">
+          <span className="field-label">Time zone</span>
+          <select className="field" value={value.timezone} onChange={(event) => set({ timezone: event.target.value })}>
+            {zones.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+          </select>
+          <span className="field-hint block">Deadlines, orders and daily charts follow the days there.</span>
+        </label>
+      </div>
+
       <div>
         <TextAreaField label="Description" value={value.description} maxLength={LIMITS.description} rows={6} placeholder="The story behind the campaign, what makes it interesting and what you expect from partners." onChange={(description) => set({ description })} />
         <FieldError message={err(props, "description")} />
@@ -168,6 +189,7 @@ function ProductEditor({ product, index, onChange, onRemove, removable, props }:
   removable: boolean;
   props: SectionProps<"products">;
 }) {
+  const { currency, example } = useCampaignPlace();
   return (
     <RowShell title={product.name || `Product ${index + 1}`} onRemove={onRemove} removable={removable}>
       <div className="grid gap-4 @xl:grid-cols-2">
@@ -189,7 +211,7 @@ function ProductEditor({ product, index, onChange, onRemove, removable, props }:
       </Field>
       <div className="grid gap-4 @xl:grid-cols-2">
         <Field as="div" label="Retail price">
-          <NumberInput value={product.price} suffix="VND" placeholder="350.000" onChange={(price) => onChange({ price })} ariaLabel="Retail price" />
+          <MoneyInput value={product.price} currency={currency} placeholder={example(17.5)} onChange={(price) => onChange({ price })} ariaLabel="Retail price" />
         </Field>
       </div>
 
@@ -261,6 +283,7 @@ export function ProductsSection(props: SectionProps<"products">) {
 export function GoalsSection(props: SectionProps<"goals">) {
   const { value, set } = props;
   const kpis = value.kpis;
+  const { currency, example, count } = useCampaignPlace();
   return (
     <div className="grid gap-5">
       <Group title="KPIs" hint="Mark one as the main KPI. It is shown first on the campaign.">
@@ -271,10 +294,12 @@ export function GoalsSection(props: SectionProps<"goals">) {
               <FieldError message={err(props, `${index}.metric`)} />
             </div>
             <Field as="div" label="Target" required>
-              <NumberInput value={kpi.target} decimals={kpi.unit === "%"} placeholder="500.000" onChange={(target) => set({ kpis: kpis.map((item) => (item.id === kpi.id ? { ...item, target } : item)) })} ariaLabel="Target" invalid={Boolean(err(props, `${index}.target`))} />
+              {isCurrency(kpi.unit)
+                ? <MoneyInput value={kpi.target} currency={currency} placeholder={example(10_000)} onChange={(target) => set({ kpis: kpis.map((item) => (item.id === kpi.id ? { ...item, target } : item)) })} ariaLabel="Target" invalid={Boolean(err(props, `${index}.target`))} />
+                : <NumberInput value={kpi.target} decimals={kpi.unit === "%"} placeholder={count(500_000)} onChange={(target) => set({ kpis: kpis.map((item) => (item.id === kpi.id ? { ...item, target } : item)) })} ariaLabel="Target" invalid={Boolean(err(props, `${index}.target`))} />}
               <FieldError message={err(props, `${index}.target`)} />
             </Field>
-            <SelectField label="Unit" value={kpi.unit} placeholder="—" options={asOptions(KPI_UNITS)} onChange={(unit) => set({ kpis: kpis.map((item) => (item.id === kpi.id ? { ...item, unit } : item)) })} />
+            <SelectField label="Unit" value={isCurrency(kpi.unit) ? currency : kpi.unit} placeholder="—" options={asOptions([...KPI_UNITS, currency])} onChange={(unit) => set({ kpis: kpis.map((item) => (item.id === kpi.id ? { ...item, unit } : item)) })} />
             <div className="flex items-center gap-2 pb-1">
               <button type="button" className="chip" data-active={kpi.primary} aria-pressed={kpi.primary} onClick={() => set({ kpis: kpis.map((item) => ({ ...item, primary: item.id === kpi.id })) })}>
                 Main
@@ -486,6 +511,7 @@ export function ContentSection(props: SectionProps<"content">) {
 
 export function BudgetSection(props: SectionProps<"budget">) {
   const { value, set } = props;
+  const { currency, example, money } = useCampaignPlace();
   const allocated = value.allocation.reduce((sum, line) => sum + (line.amount ?? 0), 0);
   const stagePercent = value.paymentStages.reduce((sum, stage) => sum + (stage.percent ?? 0), 0);
   const showCommission = value.compensationModel === "commission" || value.compensationModel === "hybrid";
@@ -494,7 +520,7 @@ export function BudgetSection(props: SectionProps<"budget">) {
     <div className="grid gap-5">
       <div className="grid gap-4 @xl:grid-cols-2">
         <Field as="div" label="Total budget" required>
-          <NumberInput value={value.total} suffix="VND" placeholder="200.000.000" onChange={(total) => set({ total })} ariaLabel="Total budget" invalid={Boolean(err(props, "total"))} />
+          <MoneyInput value={value.total} currency={currency} placeholder={example(10_000)} onChange={(total) => set({ total })} ariaLabel="Total budget" invalid={Boolean(err(props, "total"))} />
           <FieldError message={err(props, "total")} />
         </Field>
         <Field as="div" label="What partners see" required>
@@ -509,10 +535,10 @@ export function BudgetSection(props: SectionProps<"budget">) {
 
       <div className="grid gap-4 @2xl:grid-cols-3">
         <Field as="div" label="Fee per partner · from">
-          <NumberInput value={value.feeMin} suffix="VND" onChange={(feeMin) => set({ feeMin })} ariaLabel="Minimum fee" />
+          <MoneyInput value={value.feeMin} currency={currency} onChange={(feeMin) => set({ feeMin })} ariaLabel="Minimum fee" />
         </Field>
         <Field as="div" label="Fee per partner · to">
-          <NumberInput value={value.feeMax} suffix="VND" onChange={(feeMax) => set({ feeMax })} ariaLabel="Maximum fee" invalid={Boolean(err(props, "feeMax"))} />
+          <MoneyInput value={value.feeMax} currency={currency} onChange={(feeMax) => set({ feeMax })} ariaLabel="Maximum fee" invalid={Boolean(err(props, "feeMax"))} />
           <FieldError message={err(props, "feeMax")} />
         </Field>
         {showCommission ? (
@@ -523,14 +549,14 @@ export function BudgetSection(props: SectionProps<"budget">) {
         ) : null}
       </div>
 
-      <Group title="Budget split · members only" hint={value.total ? `Allocated ${formatVnd(allocated)} of ${formatVnd(value.total)}.` : "Optional."}>
+      <Group title="Budget split · members only" hint={value.total ? `Allocated ${money(allocated)} of ${money(value.total)}.` : "Optional."}>
         {value.allocation.map((line) => (
           <div key={line.id} className="flex flex-col gap-2 @md:flex-row @md:items-center">
             <select className="field @md:w-52" value={line.label} aria-label="Budget line" onChange={(event) => set({ allocation: value.allocation.map((item) => (item.id === line.id ? { ...item, label: event.target.value } : item)) })}>
               {BUDGET_LINES.map((label) => <option key={label} value={label}>{label}</option>)}
             </select>
             <div className="flex-1">
-              <NumberInput value={line.amount} suffix="VND" onChange={(amount) => set({ allocation: value.allocation.map((item) => (item.id === line.id ? { ...item, amount } : item)) })} ariaLabel="Amount" />
+              <MoneyInput value={line.amount} currency={currency} onChange={(amount) => set({ allocation: value.allocation.map((item) => (item.id === line.id ? { ...item, amount } : item)) })} ariaLabel="Amount" />
             </div>
             <button type="button" className="icon-button self-end @md:self-auto" aria-label="Remove line" onClick={() => set({ allocation: value.allocation.filter((item) => item.id !== line.id) })}>
               <TrashIcon className="h-4 w-4" />

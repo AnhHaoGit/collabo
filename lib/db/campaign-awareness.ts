@@ -8,6 +8,7 @@ import { spendOf } from "@/lib/sales-types";
 import { SocialFetchError, readSocialAccount } from "@/lib/social-fetch";
 import { parseSocialLink } from "@/lib/social-links";
 import type { SocialStatus } from "@/lib/social-types";
+import { DEFAULT_ZONE, dayIn, zoneOf } from "@/lib/zone";
 
 type AccountDocument = { brandId: string; key: string; platform: string; handle: string; url: string; followers: number | null; status: SocialStatus; fetchedAt: Date | null; nextAt: Date; failures: number };
 type HistoryDocument = { brandId: string; key: string; day: string; followers: number };
@@ -35,7 +36,8 @@ async function collections(): Promise<{ accounts: Collection<AccountDocument>; h
 }
 
 const fail = (error: string, status = 422) => ({ ok: false as const, error, status });
-const vnDay = (date: Date) => date.toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" });
+/* A brand account is shared by campaigns in different time zones, so its history keeps one fixed day. */
+const vnDay = (date: Date) => date.toLocaleDateString("en-CA", { timeZone: DEFAULT_ZONE });
 
 /** Follows the social accounts on the brand's profile. */
 async function syncAccounts(brandId: string): Promise<void> {
@@ -107,7 +109,7 @@ export async function saveSignal(space: Space, input: Record<string, unknown>): 
   const kind = SIGNAL_KINDS.find((item) => item === input.kind);
   const day = typeof input.day === "string" && /^20\d{2}-\d{2}-\d{2}$/.test(input.day) && !Number.isNaN(Date.parse(input.day)) ? input.day : "";
   if (!kind) return fail("Pick what you counted.");
-  if (!day || day > vnDay(new Date())) return fail("Pick a day that is not in the future.");
+  if (!day || day > dayIn(zoneOf(space.campaign.fields))) return fail("Pick a day that is not in the future.");
   if (typeof input.value !== "number" || !Number.isFinite(input.value) || input.value < 0 || input.value > 1e10) return fail("Enter a number of 0 or more.");
   const { signals } = await collections();
   await signals.updateOne({ campaignId: space.id, kind, day }, { $set: { value: Math.round(input.value), addedBy: space.viewer.id, createdAt: new Date() } }, { upsert: true });

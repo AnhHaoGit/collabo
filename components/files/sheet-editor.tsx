@@ -50,17 +50,18 @@ import {
   type SheetColumn,
   type SheetData,
 } from "@/lib/doc-types";
+import { DEFAULT_CURRENCY, exampleAmount, moneyText } from "@/lib/money";
 import { columnLetter, evaluateSheet, type Evaluated } from "@/lib/sheet-formula";
 
 const NUMERIC: ColumnType[] = ["number", "currency", "percent"];
 const HISTORY = 60;
 
-function formatValue(cell: Evaluated, column: SheetColumn): string {
+function formatValue(cell: Evaluated, column: SheetColumn, currency: string): string {
   if (cell.error) return "#ERROR";
   const value = cell.value;
   if (value === null || value === "") return "";
   if (typeof value === "number") {
-    if (column.type === "currency") return `${new Intl.NumberFormat("vi-VN").format(Math.round(value))} ₫`;
+    if (column.type === "currency") return moneyText(value, currency);
     if (column.type === "percent") return `${new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 }).format(value)}%`;
     return new Intl.NumberFormat("en-US", { maximumFractionDigits: 4 }).format(value);
   }
@@ -131,6 +132,7 @@ function Tool({ label, onClick, pressed, icon, disabled }: { label: string; onCl
 }
 
 export function SheetEditor({ sheet, readOnly, onChange }: { sheet: SheetData; readOnly: boolean; onChange: (next: SheetData) => void }) {
+  const currency = sheet.currency ?? DEFAULT_CURRENCY;
   const [anchor, setAnchor] = useState<Point>({ r: 0, c: 0 });
   const [sel, setSel] = useState<Point>({ r: 0, c: 0 });
   const [editing, setEditing] = useState(false);
@@ -812,7 +814,7 @@ export function SheetEditor({ sheet, readOnly, onChange }: { sheet: SheetData; r
                     const focused = row === r && index === c;
                     const inRange = rowInRange && index >= left && index <= right;
                     const value = evaluated[row]?.[index] ?? { value: null, error: null };
-                    const text = formatValue(value, item);
+                    const text = formatValue(value, item, currency);
                     const numeric = typeof value.value === "number";
                     const style = styleAt(row, index);
                     return (
@@ -930,7 +932,7 @@ export function SheetEditor({ sheet, readOnly, onChange }: { sheet: SheetData; r
               <span className="field-label">Type</span>
               <select className="field" value={columnEdit.type} onChange={(event) => setColumnEdit({ ...columnEdit, type: event.target.value as ColumnType })}>
                 {COLUMN_TYPES.map((item) => (
-                  <option key={item.value} value={item.value}>{item.label} — {item.hint}</option>
+                  <option key={item.value} value={item.value}>{item.value === "currency" ? `${item.label} (${currency}) — ${moneyText(exampleAmount(750, currency), currency)}` : `${item.label} — ${item.hint}`}</option>
                 ))}
               </select>
             </label>

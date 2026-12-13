@@ -32,6 +32,9 @@ import {
   rowId,
   type CampaignFields,
 } from "@/lib/campaign-types";
+import { CURRENCY_CODES, DEFAULT_CURRENCY, isCurrency, roundMoney } from "@/lib/money";
+import { TIMEZONES } from "@/lib/profile";
+import { DEFAULT_ZONE } from "@/lib/zone";
 
 type Raw = Record<string, unknown>;
 
@@ -124,6 +127,12 @@ export function parseCampaignFields(input: unknown): CampaignFields {
   const t = obj(raw.timeline);
   const res = obj(raw.resources);
 
+  const currency = one(o.currency, CURRENCY_CODES, DEFAULT_CURRENCY);
+  const amount = (value: unknown) => {
+    const read = num(value, LIMITS.money, true);
+    return read === null ? null : roundMoney(read, currency);
+  };
+
   const ageMin = num(a.ageMin, 65) ?? empty.audience.ageMin;
   const ageMax = num(a.ageMax, 65) ?? empty.audience.ageMax;
 
@@ -140,6 +149,8 @@ export function parseCampaignFields(input: unknown): CampaignFields {
       collaborationTypes: pick(o.collaborationTypes, COLLABORATION_TYPES),
       description: prose(o.description, LIMITS.description),
       tags: tags(o.tags, 12),
+      currency,
+      timezone: one(o.timezone, TIMEZONES, DEFAULT_ZONE),
     },
     products: {
       items: list(obj(raw.products).items, LIMITS.products).map((p) => ({
@@ -148,7 +159,7 @@ export function parseCampaignFields(input: unknown): CampaignFields {
         category: one(p.category, PRODUCT_CATEGORIES),
         description: prose(p.description, 1200),
         sellingPoints: tags(p.sellingPoints, 5, 120),
-        price: num(p.price),
+        price: amount(p.price),
         links: list(p.links, 6)
           .map((link) => ({
             platform: one(link.platform, PRODUCT_LINK_PLATFORMS, "Other"),
@@ -173,7 +184,7 @@ export function parseCampaignFields(input: unknown): CampaignFields {
           id: id(k.id, "k"),
           metric: text(k.metric, 60),
           target: num(k.target, LIMITS.money, true),
-          unit: text(k.unit, 20),
+          unit: isCurrency(k.unit) ? currency : text(k.unit, 20),
           primary: bool(k.primary, false),
         }));
         /* At most one primary KPI. */
@@ -235,16 +246,16 @@ export function parseCampaignFields(input: unknown): CampaignFields {
       adDisclosure: bool(c.adDisclosure, true),
     },
     budget: {
-      total: num(b.total),
+      total: amount(b.total),
       visibility: one(b.visibility, values(BUDGET_VISIBILITY), "range"),
       compensationModel: one(b.compensationModel, values(COMPENSATION_MODELS)),
-      feeMin: num(b.feeMin),
-      feeMax: num(b.feeMax),
+      feeMin: amount(b.feeMin),
+      feeMax: amount(b.feeMax),
       commissionRate: num(b.commissionRate, 100, true),
       allocation: list(b.allocation, 8).map((line) => ({
         id: id(line.id, "b"),
         label: text(line.label, 60),
-        amount: num(line.amount),
+        amount: amount(line.amount),
       })),
       paymentTerms: prose(b.paymentTerms, 1000),
       paymentStages: list(b.paymentStages, 6).map((stage) => ({

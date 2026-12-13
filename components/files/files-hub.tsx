@@ -12,6 +12,7 @@ import { ContextMenu, useMenu } from "@/components/files/context-menu";
 import { useFileActions } from "@/components/files/file-actions";
 import { ContractPill, KindIcon, VisibilityPill, timeAgo } from "@/components/files/shared";
 import { EmptyState, PageHeader, PageShell } from "@/components/ui";
+import { WorkspaceTabs } from "@/components/workspace-nav";
 import { DOC_KIND_META, PAIR_META, TEMPLATES, type DocKind, type DocumentSummary, type TemplateId } from "@/lib/doc-types";
 
 type Scope = "all" | "mine" | "shared";
@@ -164,6 +165,7 @@ export function FilesHub() {
           </button>
         </div>
       </PageHeader>
+      <WorkspaceTabs />
 
       {toSign.length ? (
         <section className="mb-6 rounded-panel border border-[#fde68a] bg-[#fffbeb] p-4 dark-warn sm:p-5">

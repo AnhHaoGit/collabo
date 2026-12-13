@@ -19,6 +19,7 @@ import {
 import { usePreferences } from "@/components/preferences";
 import { EmptyState, PageShell } from "@/components/ui";
 import { BrandLogo, Modal, readError } from "@/components/campaigns/controls";
+import { CampaignPlace } from "@/components/campaigns/money";
 import {
   AudienceSection,
   BudgetSection,
@@ -36,7 +37,6 @@ import {
   OBJECTIVES,
   SECTION_KEYS,
   SECTION_META,
-  budgetLabel,
   createEmptyCampaign,
   formatDate,
   labelOf,
@@ -46,6 +46,8 @@ import {
   type CampaignView,
   type SectionKey,
 } from "@/lib/campaign-types";
+import { budgetLabel } from "@/lib/money";
+import { DEFAULT_ZONE } from "@/lib/zone";
 
 type SetupBrand = { id: string; name: string; logoUrl: string; industries: string[]; team: TeamMember[] };
 
@@ -73,6 +75,7 @@ export function CampaignForm({ campaignId }: { campaignId?: string }) {
   const [brandId, setBrandId] = useState("");
   const [fields, setFields] = useState<CampaignFields>(() => createEmptyCampaign());
   const [status, setStatus] = useState<CampaignStatus>("draft");
+  const [currencyLocked, setCurrencyLocked] = useState(false);
   const [savedId, setSavedId] = useState(campaignId ?? "");
   const [active, setActive] = useState<SectionKey>("overview");
   const [visited, setVisited] = useState<Set<SectionKey>>(() => new Set());
@@ -95,7 +98,7 @@ export function CampaignForm({ campaignId }: { campaignId?: string }) {
       try {
         const setupResponse = await fetch("/api/campaigns/setup", { cache: "no-store" });
         if (!setupResponse.ok) throw new Error(await readError(setupResponse, t.toast.loadFailed));
-        const setup = (await setupResponse.json()) as { brands: SetupBrand[]; me: string };
+        const setup = (await setupResponse.json()) as { brands: SetupBrand[]; me: string; timezone: string };
         if (cancelled) return;
         setBrands(setup.brands);
 
@@ -108,13 +111,14 @@ export function CampaignForm({ campaignId }: { campaignId?: string }) {
           setFields(data.campaign.fields);
           setBrandId(data.campaign.brand.id);
           setStatus(data.campaign.status);
+          setCurrencyLocked(data.campaign.viewer.currencyLocked);
           setVisited(new Set(SECTION_KEYS));
         } else if (setup.brands.length) {
           const first = setup.brands[0];
           setBrandId(first.id);
           setFields((current) => ({
             ...current,
-            overview: { ...current.overview, industries: first.industries.slice(0, 3) },
+            overview: { ...current.overview, industries: first.industries.slice(0, 3), ...(setup.timezone && setup.timezone !== DEFAULT_ZONE ? { timezone: setup.timezone, currency: "USD" } : {}) },
             resources: { ...current.resources, contactUserId: setup.me },
           }));
         }
@@ -407,7 +411,9 @@ export function CampaignForm({ campaignId }: { campaignId?: string }) {
             )}
           </div>
 
-          <Section value={fields[active]} set={(patch) => update(active, patch)} issues={issues[active]} show={showErrors} team={team} />
+          <CampaignPlace currency={fields.overview.currency} zone={fields.overview.timezone}>
+            <Section value={fields[active]} set={(patch) => update(active, patch)} issues={issues[active]} show={showErrors} team={team} currencyLocked={currencyLocked} />
+          </CampaignPlace>
 
           <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5">
             <button type="button" className="btn btn-secondary" disabled={index === 0} onClick={() => goTo(SECTION_KEYS[index - 1])}>
@@ -448,7 +454,7 @@ export function CampaignForm({ campaignId }: { campaignId?: string }) {
           <SummaryRow label="Brand" value={brand?.name ?? "—"} />
           <SummaryRow label="Objective" value={labelOf(OBJECTIVES, fields.overview.objective)} />
           <SummaryRow label="Dates" value={`${formatDate(fields.timeline.startDate)} – ${formatDate(fields.timeline.endDate)}${fields.timeline.estimated ? " (estimated)" : ""}`} />
-          <SummaryRow label="Budget shown" value={budgetLabel(fields.budget.total, fields.budget.visibility)} />
+          <SummaryRow label="Budget shown" value={budgetLabel(fields.budget.total, fields.budget.visibility, fields.overview.currency)} />
           <SummaryRow label="Applications" value={fields.resources.acceptingApplications ? (fields.timeline.applicationDeadline ? `Open until ${formatDate(fields.timeline.applicationDeadline)}` : "Open") : "Closed"} />
         </dl>
         <p className="mt-3 flex items-start gap-2 text-[12px] text-ink-faint">

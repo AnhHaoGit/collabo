@@ -7,6 +7,7 @@ import { eventSwatch, formatWhen } from "@/lib/planner-types";
 import type { WorkspaceOverview } from "@/lib/workspace-types";
 import { ListSkeleton, PersonLine, SectionHead, type TabProps } from "@/components/campaigns/workspace/shared";
 import { LogList } from "@/components/campaigns/workspace/activity-tab";
+import { useCampaignPlace } from "@/components/campaigns/money";
 
 function Tile({ icon, value, label, sub, tone = "info", onClick }: { icon: ReactNode; value: string | number; label: string; sub?: string; tone?: string; onClick: () => void }) {
   return (
@@ -20,6 +21,7 @@ function Tile({ icon, value, label, sub, tone = "info", onClick }: { icon: React
 }
 
 export function OverviewTab({ campaignId, go }: TabProps) {
+  const { money } = useCampaignPlace();
   const [data, setData] = useState<WorkspaceOverview | null>(null);
   const [error, setError] = useState("");
 
@@ -68,7 +70,7 @@ export function OverviewTab({ campaignId, go }: TabProps) {
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <Tile icon={<Clapperboard className="h-4 w-4" />} value={c.deliverables} label="Creator content" sub={`${c.awaitingReview} to review · ${c.live} live`} onClick={() => go("deliverables")} />
           <Tile icon={<CheckSquare className="h-4 w-4" />} value={c.openTodos} label="Open to-dos" sub={c.overdueTodos ? `${c.overdueTodos} overdue` : "None overdue"} tone={c.overdueTodos ? "danger" : "ok"} onClick={() => go("todos")} />
-          <Tile icon={<Wallet className="h-4 w-4" />} value={c.paymentsConfirmed} label="Payments confirmed" sub={`${c.paidTotal.toLocaleString("vi-VN")} ₫ · ${c.paymentsPending} waiting`} tone={c.paymentsPending ? "warn" : "ok"} onClick={() => go("media")} />
+          <Tile icon={<Wallet className="h-4 w-4" />} value={c.paymentsConfirmed} label="Payments confirmed" sub={`${money(c.paidTotal)} · ${c.paymentsPending} waiting`} tone={c.paymentsPending ? "warn" : "ok"} onClick={() => go("media")} />
           <Tile icon={<FileSignature className="h-4 w-4" />} value={c.contractsSigned} label="Signed contracts" sub={`${c.contractsWaiting} waiting for signatures`} tone="ok" onClick={() => go("contracts")} />
           <Tile icon={<CalendarDays className="h-4 w-4" />} value={c.upcomingEvents} label="Upcoming events" onClick={() => go("calendar")} />
           <Tile icon={<StickyNote className="h-4 w-4" />} value={c.notes} label="Shared notes" tone="muted" onClick={() => go("notes")} />

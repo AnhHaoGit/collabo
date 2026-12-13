@@ -10,6 +10,9 @@ import { longDay } from "@/components/campaigns/workspace/charts";
 import type { FormProps } from "@/components/campaigns/workspace/sales-forms";
 import { SHOP_KINDS, SHOP_LABEL, SHOP_LIMITS, SHOP_RETURN, type ShopConnection, type ShopKind, type ShopReturn, type ShopsView } from "@/lib/shop-types";
 import type { SalesProduct } from "@/lib/sales-types";
+import { useCampaignPlace } from "@/components/campaigns/money";
+import { exampleAmount } from "@/lib/money";
+import { dayIn } from "@/lib/zone";
 
 const ABOUT: Record<ShopKind, string> = {
   tiktok: "Reads orders every 3 hours. The creator comes from TikTok's own affiliate report, so add each creator's TikTok username in Creator codes.",
@@ -30,10 +33,11 @@ export function useShopReturn() {
   }, []);
 }
 
-const dayAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" });
 
-function example(hookUrl: string, product: string, code: string): string {
-  const order = { id: "WEB-1001", date: dayAgo(0), status: "delivered", code, items: [{ name: product, quantity: 2, amount: 398000 }] };
+const dayAgo = (zone: string, days: number) => dayIn(zone, new Date(Date.now() - days * 86_400_000));
+
+function example(hookUrl: string, product: string, code: string, day: string, amount: number): string {
+  const order = { id: "WEB-1001", date: day, status: "delivered", code, items: [{ name: product, quantity: 2, amount }] };
   return `curl -X POST ${hookUrl} \\\n  -H "Authorization: Bearer YOUR_KEY" \\\n  -H "Content-Type: application/json" \\\n  -d '${JSON.stringify({ orders: [order] }, null, 2).replace(/'/g, "’")}'`;
 }
 
@@ -65,9 +69,10 @@ function Matches({ shop, products, busy, onSave }: { shop: ShopConnection; produ
 }
 
 export function ShopsForm({ url, view, onClose, onSaved }: FormProps) {
+  const { currency, zone } = useCampaignPlace();
   const [data, setData] = useState<ShopsView | null>(null);
   const [failed, setFailed] = useState("");
-  const [from, setFrom] = useState(dayAgo(30));
+  const [from, setFrom] = useState(dayAgo(zone, 30));
   const [keep, setKeep] = useState(false);
   const [busy, setBusy] = useState("");
   const [key, setKey] = useState("");
@@ -170,7 +175,7 @@ export function ShopsForm({ url, view, onClose, onSaved }: FormProps) {
                   </>
                 ) : ready ? (
                   <div className="mt-3 grid gap-3">
-                    {kind === "website" ? null : <label className="grid gap-1.5 sm:max-w-56"><span className="field-label">Orders since</span><input type="date" className="field" min={dayAgo(SHOP_LIMITS.historyDays)} max={dayAgo(0)} value={from} onChange={(event) => setFrom(event.target.value)} /></label>}
+                    {kind === "website" ? null : <label className="grid gap-1.5 sm:max-w-56"><span className="field-label">Orders since</span><input type="date" className="field" min={dayAgo(zone, SHOP_LIMITS.historyDays)} max={dayAgo(zone, 0)} value={from} onChange={(event) => setFrom(event.target.value)} /></label>}
                     <Toggle checked={keep} onChange={setKeep} label="Count orders without a creator" hint="Turn this on only if every sale of these products comes from the campaign." />
                     <button type="button" className="btn btn-primary btn-sm justify-self-start" disabled={Boolean(busy)} onClick={() => void connect(kind)}>{kind === "website" ? "Make a key" : `Connect ${SHOP_LABEL[kind]}`}</button>
                   </div>
@@ -189,11 +194,11 @@ export function ShopsForm({ url, view, onClose, onSaved }: FormProps) {
                     <ul className="mt-2 list-disc space-y-1 pl-5 text-[12px] leading-relaxed text-ink-soft">
                       <li>Send an order when it is placed, and again when its status changes. The same id replaces the old one.</li>
                       <li><strong>status</strong>: pending, delivered, returned or cancelled.</li>
-                      <li><strong>amount</strong>: what the buyer pays for all units of that item, in VND.</li>
+                      <li><strong>amount</strong>: what the buyer pays for all units of that item, in {currency}.</li>
                       <li><strong>code</strong>: the discount code. Without one, send the <code>utm_content</code> value of the page the buyer first opened. Tracking links add it.</li>
                     </ul>
-                    <pre className="mt-2 overflow-x-auto rounded-2xl border border-line bg-white p-3 text-[11.5px] leading-relaxed text-ink">{example(data.hookUrl, product, code)}</pre>
-                    <button type="button" className="btn btn-secondary btn-sm mt-2" onClick={() => void copy(example(data.hookUrl, product, code), "Example copied.")}><Copy className="h-3.5 w-3.5" /> Copy example</button>
+                    <pre className="mt-2 overflow-x-auto rounded-2xl border border-line bg-white p-3 text-[11.5px] leading-relaxed text-ink">{example(data.hookUrl, product, code, dayAgo(zone, 0), exampleAmount(19.9, currency))}</pre>
+                    <button type="button" className="btn btn-secondary btn-sm mt-2" onClick={() => void copy(example(data.hookUrl, product, code, dayAgo(zone, 0), exampleAmount(19.9, currency)), "Example copied.")}><Copy className="h-3.5 w-3.5" /> Copy example</button>
                   </details>
                 ) : null}
               </section>

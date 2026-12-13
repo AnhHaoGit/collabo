@@ -8,22 +8,19 @@ import { ChevronsLeft, ChevronsRight } from "lucide-react";
 import { Avatar } from "@/components/avatar";
 import { Brand } from "@/components/brand";
 import {
-  CalendarIcon,
+  BriefcaseIcon,
   CampaignsIcon,
   ChatIcon,
-  FileIcon,
   HeartIcon,
   HomeIcon,
   LogoutIcon,
-  NoteIcon,
   SearchIcon,
-  TodoIcon,
-  UserIcon,
 } from "@/components/icons";
 import { usePreferences } from "@/components/preferences";
 import { SettingsMenu } from "@/components/settings-menu";
 import { useLive } from "@/components/live/live-provider";
 import { useNavCollapsed } from "@/components/nav-state";
+import { WORKSPACE_ITEMS, inWorkspace } from "@/components/workspace-nav";
 import {
   SEARCH_KINDS,
   SEARCH_KIND_META,
@@ -32,15 +29,11 @@ import { ROLE_META } from "@/lib/validation";
 
 const NAV_ITEMS = [
   { href: "/app", label: "home", icon: HomeIcon, exact: true },
-  { href: "/app/profile", label: "profile", icon: UserIcon, exact: false },
   { href: "/app/search", label: "search", icon: SearchIcon, exact: false },
   { href: "/app/campaigns", label: "campaigns", icon: CampaignsIcon, exact: false },
   { href: "/app/favourites", label: "favourites", icon: HeartIcon, exact: false },
   { href: "/app/chats", label: "chats", icon: ChatIcon, exact: false },
-  { href: "/app/calendar", label: "calendar", icon: CalendarIcon, exact: false },
-  { href: "/app/todos", label: "todos", icon: TodoIcon, exact: false },
-  { href: "/app/notes", label: "notes", icon: NoteIcon, exact: false },
-  { href: "/app/files", label: "files", icon: FileIcon, exact: false },
+  { href: "/app/calendar", label: "workspace", icon: BriefcaseIcon, exact: false },
 ] as const;
 
 export function Sidebar() {
@@ -92,8 +85,19 @@ export function Sidebar() {
           const Icon = item.icon;
           const active = item.exact
             ? pathname === item.href
-            : pathname.startsWith(item.href);
+            : item.label === "workspace"
+              ? inWorkspace(pathname)
+              : pathname.startsWith(item.href);
           const label = t.app[item.label];
+          /* Search and Workspace open their pages under the button on wide screens. */
+          const children =
+            !active || collapsed
+              ? []
+              : item.label === "search"
+                ? SEARCH_KINDS.map((kind) => ({ href: `/app/search/${kind}`, label: SEARCH_KIND_META[kind].label }))
+                : item.label === "workspace"
+                  ? WORKSPACE_ITEMS.map((page) => ({ href: page.href, label: t.app[page.label] }))
+                  : [];
 
           return (
             <Fragment key={item.href}>
@@ -114,16 +118,15 @@ export function Sidebar() {
                 ) : null}
               </Link>
 
-              {/* The four search sections open under Search on wide screens. */}
-              {item.href === "/app/search" && active && !collapsed ? (
+              {children.length ? (
                 <div className="flex flex-col gap-0.5 pl-[3.1rem]">
-                  {SEARCH_KINDS.map((kind) => {
-                    const current = pathname === `/app/search/${kind}`;
+                  {children.map((child) => {
+                    const current = pathname.startsWith(child.href);
 
                     return (
                       <Link
-                        key={kind}
-                        href={`/app/search/${kind}`}
+                        key={child.href}
+                        href={child.href}
                         className={`rounded-lg px-2 py-1 text-[12px] transition-colors ${
                           current
                             ? "bg-mist font-medium text-sage-dark"
@@ -131,7 +134,7 @@ export function Sidebar() {
                         }`}
                         aria-current={current ? "page" : undefined}
                       >
-                        {SEARCH_KIND_META[kind].label}
+                        {child.label}
                       </Link>
                     );
                   })}

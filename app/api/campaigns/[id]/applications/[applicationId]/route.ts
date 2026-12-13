@@ -9,6 +9,7 @@ import {
   isLead,
 } from "@/lib/db/campaigns";
 import { findCompanyById, getCompanyDetail } from "@/lib/db/companies";
+import { currencyOf } from "@/lib/money";
 
 type RouteContext = { params: Promise<{ id: string; applicationId: string }> };
 
@@ -50,6 +51,7 @@ export async function GET(_request: Request, context: RouteContext) {
       name: campaign.fields.overview.name,
       brand: { id: campaign.brandId, ...campaign.brandSnapshot },
       lockedAgency: locked ? { id: String(locked._id), name: locked.name, logoUrl: locked.logoUrl } : null,
+      currency: currencyOf(campaign.fields),
       budgetFeeMin: campaign.fields.budget.feeMin ?? null,
       budgetFeeMax: campaign.fields.budget.feeMax ?? null,
     },

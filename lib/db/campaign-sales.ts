@@ -5,7 +5,9 @@ import { peopleMap } from "@/lib/db/documents";
 import { linksOf } from "@/lib/db/campaign-links";
 import { logAction, type Result, type Space } from "@/lib/db/workspace";
 import type { PostNumbers } from "@/lib/post-types";
+import { currencyOf, roundMoney } from "@/lib/money";
 import { bestStatus } from "@/lib/sales-import";
+import { dayIn, zoneOf } from "@/lib/zone";
 import {
   NO_COSTS,
   ORDER_STATUSES,
@@ -80,9 +82,11 @@ function rate(value: unknown): number | null {
   return typeof value === "number" && value >= 0 && value <= 100 ? Math.round(value * 100) / 100 : null;
 }
 
-function today(): string {
-  return new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" });
+/** An amount in the campaign's currency, or null when it is not one. */
+function amountIn(space: Pick<Space, "campaign">, value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= SALES_LIMITS.money ? roundMoney(value, currencyOf(space.campaign.fields)) : null;
 }
+
 function dayFrom(value: unknown): string {
   const day = text(value, 10);
   const date = /^20\d{2}-\d{2}-\d{2}$/.test(day) ? new Date(`${day}T00:00:00Z`) : null;
@@ -155,8 +159,11 @@ export async function salesView(space: Space): Promise<SalesView> {
   const creatorIds = access.own ? [space.viewer.id] : [...new Set([...sellers(space), ...partners.map((partner) => partner.creatorId), ...buckets.map((row) => row.creatorId)])];
   const people = await peopleMap([...creatorIds, ...imports.map((row) => row.by)]);
   const { budget, goals } = space.campaign.fields;
+  const timezone = zoneOf(space.campaign.fields);
   return {
     access,
+    currency: currencyOf(space.campaign.fields),
+    timezone,
     buckets,
     products: productsOf(space),
     partners: visible,
@@ -166,7 +173,7 @@ export async function salesView(space: Space): Promise<SalesView> {
     budget: access.money ? { total: budget.total, lines: budget.allocation.flatMap((line) => (line.amount ? [{ label: line.label, amount: line.amount }] : [])) } : null,
     kpis: access.own ? [] : goals.kpis.filter((kpi) => kpi.target && (kpi.metric === "Orders" || kpi.metric === "Revenue")),
     posts: posts.map(({ publishedAt, platform, title, creatorId, numbers }) => ({
-      day: publishedAt ? new Date(publishedAt).toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }) : "",
+      day: publishedAt ? dayIn(timezone, new Date(publishedAt)) : "",
       platform, title, creatorId, views: numbers.views,
       reactions: (numbers.likes ?? 0) + (numbers.comments ?? 0) + (numbers.shares ?? 0) + (numbers.saves ?? 0),
     })),
@@ -213,21 +220,21 @@ export async function saveCosts(space: Space, input: Input): Promise<Result<null
 
   const known = new Set(productsOf(space).map((product) => product.id));
   const products = list(input.products, 100).flatMap((item) => {
-    const cost = whole(item.cost, SALES_LIMITS.money);
+    const cost = amountIn(space, item.cost);
     return cost !== null && known.has(String(item.id)) ? [{ id: String(item.id), cost }] : [];
   });
   const channels: ChannelFee[] = [];
   for (const item of list(input.channels, SALES_CHANNELS.length)) {
     const channel = SALES_CHANNELS.find((name) => name === item.channel);
     const percent = rate(item.percent);
-    const fixed = whole(item.fixed, SALES_LIMITS.money);
+    const fixed = amountIn(space, item.fixed);
     if (!channel || percent === null || fixed === null) return fail("Check the shop fees. A percentage goes from 0 to 100.");
     if (!channels.some((row) => row.channel === channel)) channels.push({ channel, percent, fixed });
   }
   const members = new Set(sellers(space));
   const spend: SpendLine[] = [];
   for (const item of list(input.spend, SALES_LIMITS.spend)) {
-    const amount = whole(item.amount, SALES_LIMITS.money);
+    const amount = amountIn(space, item.amount);
     const label = text(item.label, SALES_LIMITS.label);
     if (!label || amount === null) return fail("Each campaign cost needs a name and an amount.");
     const creatorId = text(item.creatorId, 40);
@@ -235,8 +242,8 @@ export async function saveCosts(space: Space, input: Input): Promise<Result<null
     const allowed = members.has(creatorId) || before.spend.some((line) => line.creatorId === creatorId);
     spend.push({ id: text(item.id, 40) || randomUUID(), label, amount, creatorId: allowed ? creatorId : "" });
   }
-  const perOrder = whole(input.perOrder, SALES_LIMITS.money);
-  const perReturn = whole(input.perReturn, SALES_LIMITS.money);
+  const perOrder = amountIn(space, input.perOrder);
+  const perReturn = amountIn(space, input.perReturn);
   if (perOrder === null || perReturn === null) return fail("Check the cost of each order and each return.");
 
   const costs: SalesCosts = { products, channels, perOrder, perReturn, spend, shareWithAgency: access.share ? input.shareWithAgency === true : before.shareWithAgency };
@@ -286,12 +293,12 @@ function readLine(space: Pick<Space, "campaign">, input: Input, channel: SalesCh
   if (creatorId && !sellers(space).includes(creatorId)) return "Pick a creator of this campaign.";
   const day = dayFrom(input.day);
   if (!day) return "Pick the day of the order.";
-  if (day > today()) return "The order date can't be in the future.";
+  if (day > dayIn(zoneOf(space.campaign.fields))) return "The order date can't be in the future.";
   const status = ORDER_STATUSES.find((item) => item === input.status);
   if (!status) return "Pick the order status.";
   const units = whole(input.units, SALES_LIMITS.units);
   if (!units) return "Enter how many units were sold.";
-  const revenue = whole(input.revenue, SALES_LIMITS.money);
+  const revenue = amountIn(space, input.revenue);
   if (revenue === null) return "Enter what the customer paid.";
   return { orderNo: text(input.orderNo, 60), day, channel, productId: product.id, productLabel: text(input.productLabel, 300) || product.name, creatorId, code: text(input.code, 60), status, units, revenue };
 }

@@ -6,7 +6,7 @@ import { Sparkles, TriangleAlert } from "lucide-react";
 import { Modal } from "@/components/campaigns/controls";
 import { api, errorText } from "@/components/planner/shared";
 import { FileSource, type PickedFile } from "@/components/campaigns/workspace/file-source";
-import { formatVnd } from "@/lib/campaign-types";
+import { useCampaignPlace } from "@/components/campaigns/money";
 import { COST_TYPE_LABEL, READ_LIMITS, checkCost, costRows, readCostTemplate, type CostFinding, type CostReading } from "@/lib/sales-read";
 import type { SalesView } from "@/lib/sales-types";
 import type { Cell } from "@/lib/sheet-read";
@@ -15,6 +15,7 @@ type Review = { name: string; rows: string[]; found: (CostFinding & { on: boolea
 
 /** Reads the costs of a file and lets the person check them before they go into the form. */
 export function CostFile({ url, view, onClose, onUse }: { url: string; view: SalesView; onClose: () => void; onUse: (found: CostFinding[]) => void }) {
+  const { currency, money } = useCampaignPlace();
   const [busy, setBusy] = useState("");
   const [review, setReview] = useState<Review | null>(null);
 
@@ -41,7 +42,7 @@ export function CostFile({ url, view, onClose, onUse }: { url: string; view: Sal
           toast.warn("The AI did not answer, so only the rows Collabo knows are read.");
         }
       }
-      if (!reading?.found.length) throw new Error("We found no costs in this file. Check that it has names and amounts in VND.");
+      if (!reading?.found.length) throw new Error(`We found no costs in this file. Check that it has names and amounts in ${currency}.`);
       const taken = new Set<string>();
       setReview({
         name: file.name,
@@ -96,7 +97,7 @@ export function CostFile({ url, view, onClose, onUse }: { url: string; view: Sal
                   <span className="min-w-0 flex-1">
                     <span className="flex flex-wrap items-baseline justify-between gap-x-3">
                       <span className="min-w-0 break-words text-[13px] font-medium text-ink">{row.kind === "product" ? productName(row.productId) : row.channel || row.label}</span>
-                      <span className="text-[13px] font-semibold tabular-nums text-ink">{row.kind === "shop_percent" ? `${row.amount}%` : formatVnd(row.amount)}</span>
+                      <span className="text-[13px] font-semibold tabular-nums text-ink">{row.kind === "shop_percent" ? `${row.amount}%` : money(row.amount)}</span>
                     </span>
                     <span className="block text-[11.5px] text-ink-faint">{COST_TYPE_LABEL[row.kind]}{row.creatorId ? ` · ${view.creators.find((person) => person.id === row.creatorId)?.username}` : ""}{row.channel && row.label ? ` · ${row.label}` : ""}</span>
                     <span className="mt-0.5 line-clamp-2 break-words text-[11.5px] text-ink-faint">From: {review.rows[row.row]}</span>

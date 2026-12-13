@@ -8,12 +8,11 @@ import { PlatformIcon } from "@/components/platform-icon";
 import { api, errorText } from "@/components/planner/shared";
 import { ListSkeleton, SectionHead, type TabProps } from "@/components/campaigns/workspace/shared";
 import { NoData, Panel, TimeChart, compact, full, longDay } from "@/components/campaigns/workspace/charts";
-import { money } from "@/components/campaigns/workspace/sales-forms";
 import { formatDate } from "@/lib/campaign-types";
 import { PHASE_LABEL, SIGNAL_HINT, SIGNAL_KINDS, SIGNAL_LABEL, phaseAverages, type Awareness, type Phase, type SignalKind } from "@/lib/awareness-types";
+import { useCampaignPlace } from "@/components/campaigns/money";
 
 const PHASES: Phase[] = ["before", "during", "after"];
-const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" });
 
 function Change({ from, to }: { from: number | null; to: number | null }) {
   if (from === null || to === null || !from) return null;
@@ -22,6 +21,7 @@ function Change({ from, to }: { from: number | null; to: number | null }) {
 }
 
 function SignalForm({ url, kind, onClose, onSaved }: { url: string; kind: SignalKind; onClose: () => void; onSaved: () => Promise<void> }) {
+  const { today } = useCampaignPlace();
   const [form, setForm] = useState({ kind, day: today() });
   const [value, setValue] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
@@ -94,6 +94,7 @@ function SignalPanel({ kind, data, onAdd, onRemove }: { kind: SignalKind; data: 
 
 /** Does the campaign make the brand better known? */
 export function AwarenessTab({ campaignId, go }: TabProps) {
+  const { money, today } = useCampaignPlace();
   const url = `/api/campaigns/${campaignId}/awareness`;
   const [data, setData] = useState<Awareness | null>(null);
   const [failed, setFailed] = useState("");
@@ -157,8 +158,8 @@ export function AwarenessTab({ campaignId, go }: TabProps) {
     { label: "Views", value: compact(views || null), note: data.posts ? `${data.posts} post${data.posts === 1 ? "" : "s"} in Charts` : "No posts yet" },
     { label: "Reactions", value: compact(reactions || null), note: "Likes, comments, shares, saves" },
     ...(spend ? [
-      { label: "Cost per 1,000 views", value: spend.amount && views ? money(Math.round((spend.amount / views) * 1000)) : "—", note: spend.planned ? "From the planned budget" : "All campaign costs" },
-      { label: "Cost per reaction", value: spend.amount && reactions ? money(Math.round(spend.amount / reactions)) : "—", note: spend.planned ? "From the planned budget" : "All campaign costs" },
+      { label: "Cost per 1,000 views", value: spend.amount && views ? money((spend.amount / views) * 1000) : "—", note: spend.planned ? "From the planned budget" : "All campaign costs" },
+      { label: "Cost per reaction", value: spend.amount && reactions ? money(spend.amount / reactions) : "—", note: spend.planned ? "From the planned budget" : "All campaign costs" },
     ] : []),
     { label: "Brand followers", value: compact(followers || null), note: gained ? `${gained > 0 ? "+" : "−"}${full(Math.abs(gained))} since we started counting` : "Read once a day" },
   ];

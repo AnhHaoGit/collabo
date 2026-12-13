@@ -8,13 +8,11 @@ import { Modal, NumberInput, TagInput, Toggle } from "@/components/campaigns/con
 import { api, errorText } from "@/components/planner/shared";
 import { CostFile } from "@/components/campaigns/workspace/cost-file";
 import type { CostFinding, CostKind } from "@/lib/sales-read";
-import { BUDGET_LINES, formatVnd } from "@/lib/campaign-types";
+import { BUDGET_LINES } from "@/lib/campaign-types";
 import { NO_COSTS, ORDER_STATUSES, ORDER_STATUS_LABEL, SALES_CHANNELS, SALES_LIMITS, type SalesView, type SpendLine } from "@/lib/sales-types";
+import { MoneyInput, useCampaignPlace } from "@/components/campaigns/money";
 
 export type FormProps = { url: string; view: SalesView; onClose: () => void; onSaved: () => Promise<void> };
-
-export const money = (value: number) => (value < 0 ? `−${formatVnd(-value)}` : value ? formatVnd(value) : "0 ₫");
-const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" });
 
 function Group({ title, hint, children }: { title: string; hint: string; children: ReactNode }) {
   return (
@@ -42,6 +40,7 @@ function Footer({ form, busy, label, onClose }: { form: string; busy: boolean; l
 type SpendDraft = Omit<SpendLine, "amount"> & { amount: number | null };
 
 export function CostsForm({ url, view, onClose, onSaved }: FormProps) {
+  const { currency, money } = useCampaignPlace();
   const saved = view.costs ?? NO_COSTS;
   const [products, setProducts] = useState(() => view.products.map((product) => ({ ...product, cost: saved.products.find((item) => item.id === product.id)?.cost ?? null })));
   const [channels, setChannels] = useState(() =>
@@ -139,9 +138,9 @@ export function CostsForm({ url, view, onClose, onSaved }: FormProps) {
             <label key={product.id} className="grid items-center gap-1.5 sm:grid-cols-[minmax(0,1fr)_12rem] sm:gap-4">
               <span className="min-w-0 text-[13px] text-ink">
                 <span className="block truncate">{product.name}</span>
-                <span className="text-[11.5px] text-ink-faint">{product.price ? `Sells for ${formatVnd(product.price)}` : "No price in the campaign info"}</span>
+                <span className="text-[11.5px] text-ink-faint">{product.price ? `Sells for ${money(product.price)}` : "No price in the campaign info"}</span>
               </span>
-              <NumberInput value={product.cost} max={SALES_LIMITS.money} suffix="₫" placeholder="Not set" ariaLabel={`Cost of one ${product.name}`} onChange={(cost) => setProducts((rows) => rows.map((row) => (row.id === product.id ? { ...row, cost } : row)))} />
+              <MoneyInput value={product.cost} max={SALES_LIMITS.money} currency={currency} placeholder="Not set" ariaLabel={`Cost of one ${product.name}`} onChange={(cost) => setProducts((rows) => rows.map((row) => (row.id === product.id ? { ...row, cost } : row)))} />
             </label>
           )) : <p className="rounded-2xl bg-cream/70 px-4 py-3 text-[12.5px] text-ink-soft">Add products in Campaign info first.</p>}
         </Group>
@@ -155,7 +154,7 @@ export function CostsForm({ url, view, onClose, onSaved }: FormProps) {
                   <input className="field !pr-9" inputMode="decimal" placeholder="0" value={row.percent} aria-label={`${row.channel} fee in percent of the order`} onChange={(event) => setChannels((rows) => rows.map((item, at) => (at === index ? { ...item, percent: event.target.value.replace(",", ".").replace(/[^\d.]/g, "").replace(/(\..*)\./g, "$1").slice(0, 6) } : item)))} />
                   <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-[12px] text-ink-faint">%</span>
                 </div>
-                <NumberInput value={row.fixed} max={SALES_LIMITS.money} suffix="₫/order" placeholder="0" ariaLabel={`${row.channel} fixed fee for each order`} onChange={(fixed) => setChannels((rows) => rows.map((item, at) => (at === index ? { ...item, fixed } : item)))} />
+                <MoneyInput value={row.fixed} max={SALES_LIMITS.money} currency={currency} unit="/order" placeholder="0" ariaLabel={`${row.channel} fixed fee for each order`} onChange={(fixed) => setChannels((rows) => rows.map((item, at) => (at === index ? { ...item, fixed } : item)))} />
               </div>
             ))}
           </div>
@@ -163,8 +162,8 @@ export function CostsForm({ url, view, onClose, onSaved }: FormProps) {
 
         <Group title="Delivery and returns" hint="Only what the shop pays, not the customer.">
           <div className="grid gap-3 sm:grid-cols-2">
-            <label className="grid gap-1.5"><span className="field-label">Packing and delivery per order</span><NumberInput value={perOrder} max={SALES_LIMITS.money} suffix="₫" placeholder="0" onChange={setPerOrder} /></label>
-            <label className="grid gap-1.5"><span className="field-label">Lost on each return</span><NumberInput value={perReturn} max={SALES_LIMITS.money} suffix="₫" placeholder="0" onChange={setPerReturn} /></label>
+            <label className="grid gap-1.5"><span className="field-label">Packing and delivery per order</span><MoneyInput value={perOrder} max={SALES_LIMITS.money} currency={currency} placeholder="0" onChange={setPerOrder} /></label>
+            <label className="grid gap-1.5"><span className="field-label">Lost on each return</span><MoneyInput value={perReturn} max={SALES_LIMITS.money} currency={currency} placeholder="0" onChange={setPerReturn} /></label>
           </div>
         </Group>
 
@@ -175,7 +174,7 @@ export function CostsForm({ url, view, onClose, onSaved }: FormProps) {
                 <li key={line.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 rounded-2xl border border-line bg-cream/50 p-3 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)_auto] sm:border-0 sm:bg-transparent sm:p-0">
                   <input className="field" list="spend-names" maxLength={SALES_LIMITS.label} placeholder="Name" value={line.label} aria-label="Cost name" onChange={(event) => editSpend(line.id, { label: event.target.value })} />
                   <button type="button" className="icon-button sm:order-last" aria-label={`Remove ${line.label || "this cost"}`} onClick={() => setSpend((rows) => rows.filter((row) => row.id !== line.id))}><Trash2 className="h-4 w-4" /></button>
-                  <div className="col-span-2 sm:col-span-1"><NumberInput value={line.amount} max={SALES_LIMITS.money} suffix="₫" placeholder="Amount" ariaLabel="Cost amount" onChange={(amount) => editSpend(line.id, { amount })} /></div>
+                  <div className="col-span-2 sm:col-span-1"><MoneyInput value={line.amount} max={SALES_LIMITS.money} currency={currency} placeholder="Amount" ariaLabel="Cost amount" onChange={(amount) => editSpend(line.id, { amount })} /></div>
                   <select className="field col-span-2 sm:col-span-1" value={line.creatorId} aria-label="Spent on" onChange={(event) => editSpend(line.id, { creatorId: event.target.value })}>
                     <option value="">Whole campaign</option>
                     {view.creators.map((creator) => <option key={creator.id} value={creator.id}>{creator.username}</option>)}
@@ -269,6 +268,7 @@ export function CodesForm({ url, view, onClose, onSaved }: FormProps) {
 /* ------------------------------------------------------------------ */
 
 export function OrderForm({ url, view, onClose, onSaved }: FormProps) {
+  const { currency, round, today } = useCampaignPlace();
   const only = view.products.length === 1 ? view.products[0] : null;
   const [form, setForm] = useState({ day: today(), channel: SALES_CHANNELS[0] as string, productId: only?.id ?? "", creatorId: "", status: "completed", orderNo: "" });
   const [orders, setOrders] = useState<number | null>(1);
@@ -278,7 +278,7 @@ export function OrderForm({ url, view, onClose, onSaved }: FormProps) {
   const set = (key: keyof typeof form) => (event: { target: { value: string } }) => setForm((current) => ({ ...current, [key]: event.target.value }));
   const price = view.products.find((product) => product.id === form.productId)?.price ?? null;
   /* Follows the price until someone types another amount. */
-  const revenue = typed === undefined ? (price && units ? price * units : null) : typed;
+  const revenue = typed === undefined ? (price && units ? round(price * units) : null) : typed;
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -320,7 +320,7 @@ export function OrderForm({ url, view, onClose, onSaved }: FormProps) {
         <label className="grid gap-1.5"><span className="field-label">Orders</span><NumberInput value={orders} max={SALES_LIMITS.units} onChange={setOrders} /></label>
         <label className="grid gap-1.5"><span className="field-label">Units sold</span><NumberInput value={units} max={SALES_LIMITS.units} onChange={setUnits} /></label>
         <label className="grid gap-1.5 sm:col-span-2"><span className="field-label">Customers paid in total</span>
-          <NumberInput value={revenue} max={SALES_LIMITS.money} suffix="₫" onChange={setTyped} />
+          <MoneyInput value={revenue} max={SALES_LIMITS.money} currency={currency} onChange={setTyped} />
           <span className="field-hint">After discounts, without the delivery fee.</span>
         </label>
         <label className="grid gap-1.5"><span className="field-label">Day</span><input type="date" className="field" max={today()} value={form.day} onChange={set("day")} /></label>

@@ -5,8 +5,10 @@ import { useState } from "react";
 import { toast } from "react-toastify";
 import { CalendarCheck2, UserPlus } from "lucide-react";
 import { Modal, BrandLogo, readError } from "@/components/campaigns/controls";
+import { MoneyInput } from "@/components/campaigns/money";
 import type { CompanyDetail, CompanyMemberView } from "@/lib/company-types";
-import { INVITE_LIMITS, formatVnd, type BookableCampaign } from "@/lib/campaign-types";
+import { APPLY_LIMITS, INVITE_LIMITS, type BookableCampaign } from "@/lib/campaign-types";
+import { DEFAULT_CURRENCY, exampleAmount, formatAmount } from "@/lib/money";
 
 /**
  * "Book now": a Campaign Lead invites a KOL / KOC (or an agency member) to one
@@ -36,7 +38,7 @@ export function BookButton({
   const [items, setItems] = useState<BookableCampaign[] | null>(null);
   const [campaignId, setCampaignId] = useState("");
   const [message, setMessage] = useState("");
-  const [fee, setFee] = useState("");
+  const [fee, setFee] = useState<number | null>(null);
   const [sending, setSending] = useState(false);
 
   async function loadCampaigns(personId: string) {
@@ -76,17 +78,12 @@ export function BookButton({
     await loadCampaigns(contact.userId);
   }
 
-  const feeValue = fee.trim() === "" ? null : Number(fee);
-  const feeError = feeValue !== null && (!Number.isFinite(feeValue) || feeValue < 0) ? "Enter a fee of 0 or more." : "";
+  const currency = items?.find((item) => item.id === campaignId)?.currency ?? DEFAULT_CURRENCY;
 
   async function send(event: React.FormEvent) {
     event.preventDefault();
     if (!campaignId) {
       toast.error("Pick a campaign first.");
-      return;
-    }
-    if (feeError) {
-      toast.error(feeError);
       return;
     }
     if (message.trim().length > INVITE_LIMITS.message) {
@@ -97,7 +94,7 @@ export function BookButton({
     const response = await fetch(`/api/campaigns/${campaignId}/invites`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ userId: inviteeId, message: message.trim(), offeredFee: feeValue }),
+      body: JSON.stringify({ userId: inviteeId, message: message.trim(), offeredFee: fee }),
     });
     setSending(false);
     if (!response.ok) {
@@ -107,7 +104,7 @@ export function BookButton({
     toast.success(`Invitation sent. ${team.find((member) => member.userId === memberId)?.username ?? username} got it in chat.`);
     setOpen(false);
     setMessage("");
-    setFee("");
+    setFee(null);
   }
 
   return (
@@ -165,7 +162,11 @@ export function BookButton({
                         !item.canInvite ? "cursor-not-allowed border-line bg-cream/50 opacity-70" : campaignId === item.id ? "cursor-pointer border-sage bg-mist/60" : "cursor-pointer border-line hover:border-moss"
                       }`}
                     >
-                      <input type="radio" name="campaign" className="h-4 w-4 accent-[var(--color-sage)]" disabled={!item.canInvite} checked={campaignId === item.id} onChange={() => setCampaignId(item.id)} />
+                      <input type="radio" name="campaign" className="h-4 w-4 accent-[var(--color-sage)]" disabled={!item.canInvite} checked={campaignId === item.id} onChange={() => {
+                        setCampaignId(item.id);
+                        /* The same number means something else in another currency. */
+                        if (item.currency !== currency) setFee(null);
+                      }} />
                       <BrandLogo brand={item.brand} size="sm" />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-[13.5px] font-semibold text-ink">{item.name}</span>
@@ -178,10 +179,8 @@ export function BookButton({
             </fieldset>
 
             <label className="block">
-              <span className="field-label"><span>Offered fee (VND)</span><span className="field-optional">optional</span></span>
-              <input className="field" type="number" inputMode="numeric" min={0} step={100000} value={fee} onChange={(event) => setFee(event.target.value)} placeholder="e.g. 15000000" aria-invalid={Boolean(feeError)} />
-              {feeValue ? <span className="field-hint block">{formatVnd(feeValue)}</span> : null}
-              {feeError ? <span className="mt-1 block text-[11.5px] text-danger">{feeError}</span> : null}
+              <span className="field-label"><span>Offered fee</span><span className="field-optional">optional</span></span>
+              <MoneyInput currency={currency} value={fee} max={APPLY_LIMITS.fee} onChange={setFee} placeholder={`e.g. ${formatAmount(exampleAmount(750, currency), currency)}`} />
             </label>
 
             <label className="block">

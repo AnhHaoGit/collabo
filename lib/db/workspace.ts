@@ -17,6 +17,7 @@ import {
   type TodoDocument,
 } from "@/lib/db/planner";
 import { releaseMedia } from "@/lib/cloud-media";
+import { currencyOf, isCurrency, moneyText, roundMoney } from "@/lib/money";
 import type { PersonRef } from "@/lib/campaign-types";
 import {
   ASSET_CATEGORIES,
@@ -113,7 +114,7 @@ type AssetDocument = {
   uploaderId: string;
   payment: {
     amount: number;
-    currency: "VND" | "USD";
+    currency: string;
     paidOn: string;
     reference: string;
     payeeId: string;
@@ -459,10 +460,6 @@ export async function listAssets(space: Space, category: string | null): Promise
   return rows.map((row) => assetView(space, row, people));
 }
 
-function money(amount: number, currency: string) {
-  return currency === "VND" ? `${amount.toLocaleString("vi-VN")} ₫` : `$${amount.toLocaleString("en-US")}`;
-}
-
 export async function addAssets(space: Space, input: Input): Promise<Result<CampaignAsset[]>> {
   const category = text(input.category, 20) as AssetCategory;
   if (!ASSET_CATEGORIES.includes(category)) return fail("Pick where the upload belongs.");
@@ -472,16 +469,17 @@ export async function addAssets(space: Space, input: Input): Promise<Result<Camp
 
   let payment: AssetDocument["payment"] = null;
   if (category === "payment") {
-    const amount = Number(input.amount);
-    if (!Number.isFinite(amount) || amount <= 0 || amount > 1e13) return fail("Enter the amount that was paid.");
+    const currency = isCurrency(input.currency) ? input.currency : currencyOf(space.campaign.fields);
+    const paid = roundMoney(Number(input.amount), currency);
+    if (!Number.isFinite(paid) || paid <= 0 || paid > 1e13) return fail("Enter the amount that was paid.");
     const payeeId = text(input.payeeId, 40);
     if (!memberIds(space).has(payeeId)) return fail("Pick who received the money. They confirm it here.");
     if (payeeId === space.viewer.id) return fail("The receiver confirms the payment, so pick someone else.");
     const paidOn = text(input.paidOn, 10);
     if (paidOn && !/^\d{4}-\d{2}-\d{2}$/.test(paidOn)) return fail("Pick a valid payment date.");
     payment = {
-      amount: Math.round(amount),
-      currency: input.currency === "USD" ? "USD" : "VND",
+      amount: paid,
+      currency,
       paidOn,
       reference: text(input.reference, 120),
       payeeId,
@@ -522,11 +520,11 @@ export async function addAssets(space: Space, input: Input): Promise<Result<Camp
 
   if (payment) {
     const people = await peopleMap([payment.payeeId]);
-    await logAction(space, "payment", `uploaded proof of a ${money(payment.amount, payment.currency)} payment to ${people.get(payment.payeeId)?.username ?? "a member"}`, "media");
+    await logAction(space, "payment", `uploaded proof of a ${moneyText(payment.amount, payment.currency)} payment to ${people.get(payment.payeeId)?.username ?? "a member"}`, "media");
     void notifyDirect(
       space.viewer.id,
       payment.payeeId,
-      `I uploaded proof of a ${money(payment.amount, payment.currency)} payment to you in ${campaignName(space)}. Please confirm you received it.\n${dashboardLink(space, "media")}`,
+      `I uploaded proof of a ${moneyText(payment.amount, payment.currency)} payment to you in ${campaignName(space)}. Please confirm you received it.\n${dashboardLink(space, "media")}`,
     );
   } else {
     const noun = category === "file" ? "file" : category === "proof" ? "confirmation" : "photo/video";
@@ -550,7 +548,7 @@ export async function decidePayment(space: Space, assetId: string, input: Input)
   if (decision === "disputed" && note.length < 5) return fail("Say what is wrong so the payer can fix it.");
   const payment = { ...doc.payment, status: decision as PaymentStatus, decidedBy: space.viewer.id, decidedAt: new Date(), decisionNote: note };
   await collection.updateOne({ _id: doc._id }, { $set: { payment } });
-  const amount = money(payment.amount, payment.currency);
+  const amount = moneyText(payment.amount, payment.currency);
   await logAction(space, "payment", decision === "confirmed" ? `confirmed receiving ${amount}` : `disputed a ${amount} payment: “${note}”`, "media");
   void notifyDirect(
     space.viewer.id,
@@ -575,7 +573,7 @@ export async function deleteAsset(space: Space, assetId: string): Promise<Result
   await logAction(
     space,
     doc.payment ? "payment" : doc.category === "file" ? "file" : "media",
-    doc.payment ? `deleted an unconfirmed ${money(doc.payment.amount, doc.payment.currency)} payment proof` : `deleted “${doc.name}”`,
+    doc.payment ? `deleted an unconfirmed ${moneyText(doc.payment.amount, doc.payment.currency)} payment proof` : `deleted “${doc.name}”`,
     doc.category === "file" ? "files" : "media",
   );
   return { ok: true, value: null };
@@ -911,7 +909,7 @@ export async function workspaceOverview(space: Space): Promise<WorkspaceOverview
     attention.push({ id: `c-${file.id}`, tab: "contracts", tone: "danger", title: `Sign “${file.title}”`, detail: "Waiting for your signature" });
   }
   for (const row of payments.filter((item) => item.payment!.payeeId === space.viewer.id && item.payment!.status === "pending")) {
-    attention.push({ id: `p-${row._id}`, tab: "media", tone: "warn", title: `Confirm a ${money(row.payment!.amount, row.payment!.currency)} payment`, detail: "Check your account, then confirm or dispute it" });
+    attention.push({ id: `p-${row._id}`, tab: "media", tone: "warn", title: `Confirm a ${moneyText(row.payment!.amount, row.payment!.currency)} payment`, detail: "Check your account, then confirm or dispute it" });
   }
   for (const item of delivery) {
     const mine = item.creatorId === space.viewer.id;
@@ -948,7 +946,7 @@ export async function workspaceOverview(space: Space): Promise<WorkspaceOverview
       media: assetRows.filter((row) => row.category === "work" || row.category === "proof").length,
       paymentsConfirmed: payments.filter((row) => row.payment!.status === "confirmed").length,
       paymentsPending: payments.filter((row) => row.payment!.status !== "confirmed").length,
-      paidTotal: payments.filter((row) => row.payment!.status === "confirmed" && row.payment!.currency === "VND").reduce((sum, row) => sum + row.payment!.amount, 0),
+      paidTotal: payments.filter((row) => row.payment!.status === "confirmed" && row.payment!.currency === currencyOf(space.campaign.fields)).reduce((sum, row) => sum + row.payment!.amount, 0),
       contractsSigned: contracts.filter((file) => file.contractStatus === "signed").length,
       contractsWaiting: contracts.filter((file) => file.contractStatus === "sent").length,
     },

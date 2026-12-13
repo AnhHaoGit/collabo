@@ -21,6 +21,7 @@ import {
   PARTNER_TYPES,
   TARGET_LOCATIONS,
 } from "@/lib/campaign-types";
+import { CURRENCY_OPTIONS } from "@/lib/money";
 
 export const SEARCH_KINDS = ["kol", "staff", "brand", "agency", "campaign"] as const;
 
@@ -360,7 +361,8 @@ export const FILTER_GROUPS: Record<SearchKind, FilterGroup[]> = {
     {
       title: "Budget and place",
       filters: [
-        { key: "budgetMin", label: "Min budget (VND)", type: "number", placeholder: "50000000" },
+        { key: "currency", label: "Budget currency", type: "single", options: CURRENCY_OPTIONS },
+        { key: "budgetMin", label: "Min budget (VND if no currency is picked)", type: "number", placeholder: "50000000" },
         { key: "locations", label: "Audience area", type: "multi", options: TARGET_LOCATIONS },
       ],
     },

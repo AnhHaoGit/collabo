@@ -8,31 +8,30 @@ import { api, errorText } from "@/components/planner/shared";
 import { timeAgo } from "@/components/files/shared";
 import { ASSET_CATEGORY_META, PAYMENT_STATUS_META, type CampaignAsset } from "@/lib/workspace-types";
 import type { Attachment } from "@/lib/chat-types";
+import { CURRENCY_CODES, exampleAmount, formatAmount, moneyText } from "@/lib/money";
+import { MoneyInput, useCampaignPlace } from "@/components/campaigns/money";
 import { DropZone, EmptyBox, ListSkeleton, MediaThumb, MemberSelect, PersonLine, SectionHead, fileHref, uploadAll, useList, when, type TabProps } from "@/components/campaigns/workspace/shared";
 
 type Sub = "work" | "payment" | "proof";
 const SUBS: Sub[] = ["work", "payment", "proof"];
 
-function money(amount: number, currency: string) {
-  return currency === "VND" ? `${amount.toLocaleString("vi-VN")} ₫` : `$${amount.toLocaleString("en-US")}`;
-}
-
 type Draft = {
   category: Sub;
   files: File[];
   caption: string;
-  amount: string;
-  currency: "VND" | "USD";
+  amount: number | null;
+  currency: string;
   payeeId: string;
   paidOn: string;
   reference: string;
 };
 
-function emptyDraft(category: Sub): Draft {
-  return { category, files: [], caption: "", amount: "", currency: "VND", payeeId: "", paidOn: new Date().toISOString().slice(0, 10), reference: "" };
+function emptyDraft(category: Sub, currency: string, today: string): Draft {
+  return { category, files: [], caption: "", amount: null, currency, payeeId: "", paidOn: today, reference: "" };
 }
 
 export function MediaTab({ campaignId, data }: TabProps) {
+  const place = useCampaignPlace();
   const [sub, setSub] = useState<Sub>("work");
   const { items, setItems } = useList<CampaignAsset>(`/api/campaigns/${campaignId}/assets?category=${sub}`);
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -56,7 +55,7 @@ export function MediaTab({ campaignId, data }: TabProps) {
       const uploaded: Attachment[] = await uploadAll(draft.files, (count) => setBusy(`Uploading ${count} of ${draft.files.length}…`));
       setBusy("Saving…");
       const body: Record<string, unknown> = { category: draft.category, files: uploaded, caption: draft.caption };
-      if (draft.category === "payment") Object.assign(body, { amount: Number(draft.amount.replace(/[^\d.]/g, "")), currency: draft.currency, payeeId: draft.payeeId, paidOn: draft.paidOn, reference: draft.reference });
+      if (draft.category === "payment") Object.assign(body, { amount: draft.amount, currency: draft.currency, payeeId: draft.payeeId, paidOn: draft.paidOn, reference: draft.reference });
       const result = await api<{ items: CampaignAsset[] }>(`/api/campaigns/${campaignId}/assets`, { method: "POST", json: body });
       if (draft.category === sub) setItems((list) => [...result.items, ...(list ?? [])]);
       else setSub(draft.category);
@@ -94,7 +93,7 @@ export function MediaTab({ campaignId, data }: TabProps) {
 
   const payments = sub === "payment" ? items ?? [] : [];
   const totals = {
-    confirmed: payments.filter((item) => item.payment?.status === "confirmed" && item.payment.currency === "VND").reduce((sum, item) => sum + (item.payment?.amount ?? 0), 0),
+    confirmed: payments.filter((item) => item.payment?.status === "confirmed" && item.payment.currency === place.currency).reduce((sum, item) => sum + (item.payment?.amount ?? 0), 0),
     pending: payments.filter((item) => item.payment?.status === "pending").length,
     disputed: payments.filter((item) => item.payment?.status === "disputed").length,
   };
@@ -102,7 +101,7 @@ export function MediaTab({ campaignId, data }: TabProps) {
   return (
     <section>
       <SectionHead title="Media & payments" hint="Photos and videos from the work, payment proofs that the receiver confirms, and other evidence. Confirmed payments can't be deleted.">
-        <button type="button" className="btn btn-primary btn-sm" onClick={() => setDraft(emptyDraft(sub))}><Plus className="h-3.5 w-3.5" /> Upload</button>
+        <button type="button" className="btn btn-primary btn-sm" onClick={() => setDraft(emptyDraft(sub, place.currency, place.today()))}><Plus className="h-3.5 w-3.5" /> Upload</button>
       </SectionHead>
 
       <div className="mt-4 flex flex-wrap gap-1.5">
@@ -117,7 +116,7 @@ export function MediaTab({ campaignId, data }: TabProps) {
 
       {sub === "payment" && items?.length ? (
         <div className="mt-4 grid grid-cols-3 gap-3">
-          <div className="card p-4"><p className="text-[1.2rem] font-semibold text-ink">{totals.confirmed.toLocaleString("vi-VN")} ₫</p><p className="text-[12px] text-ink-soft">Confirmed received</p></div>
+          <div className="card p-4"><p className="text-[1.2rem] font-semibold text-ink">{place.money(totals.confirmed)}</p><p className="text-[12px] text-ink-soft">Confirmed received</p></div>
           <div className="card p-4"><p className="text-[1.2rem] font-semibold text-ink">{totals.pending}</p><p className="text-[12px] text-ink-soft">Waiting for confirmation</p></div>
           <div className="card p-4"><p className="text-[1.2rem] font-semibold text-ink">{totals.disputed}</p><p className="text-[12px] text-ink-soft">Disputed</p></div>
         </div>
@@ -128,7 +127,7 @@ export function MediaTab({ campaignId, data }: TabProps) {
           <ListSkeleton />
         ) : !items.length ? (
           <EmptyBox icon={sub === "payment" ? <Receipt className="h-5 w-5" /> : <Images className="h-5 w-5" />} title={sub === "payment" ? "No payments recorded" : "Nothing uploaded yet"} text={sub === "payment" ? "Upload the transfer slip or invoice and pick who received the money. They confirm it here, so both sides have the same record." : "Share shoots, drafts and evidence so every side sees the same thing."}>
-            <button type="button" className="btn btn-primary btn-sm" onClick={() => setDraft(emptyDraft(sub))}><Plus className="h-3.5 w-3.5" /> Upload</button>
+            <button type="button" className="btn btn-primary btn-sm" onClick={() => setDraft(emptyDraft(sub, place.currency, place.today()))}><Plus className="h-3.5 w-3.5" /> Upload</button>
           </EmptyBox>
         ) : sub === "payment" ? (
           <ul className="grid gap-3">
@@ -140,7 +139,7 @@ export function MediaTab({ campaignId, data }: TabProps) {
                   <button type="button" className="h-28 w-full shrink-0 sm:w-28" onClick={() => setViewing(item)}><MediaThumb item={item} /></button>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <p className="text-[1.15rem] font-semibold text-ink">{money(payment.amount, payment.currency)}</p>
+                      <p className="text-[1.15rem] font-semibold text-ink">{moneyText(payment.amount, payment.currency)}</p>
                       <span className="tone-pill" data-tone={meta.tone}>{payment.status === "confirmed" ? <BadgeCheck className="h-3 w-3" /> : payment.status === "disputed" ? <CircleAlert className="h-3 w-3" /> : null}{meta.label}</span>
                     </div>
                     <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-ink-soft">
@@ -213,10 +212,9 @@ export function MediaTab({ campaignId, data }: TabProps) {
                 <label className="grid gap-1.5">
                   <span className="field-label">Amount</span>
                   <div className="flex gap-2">
-                    <input className="field flex-1" inputMode="numeric" placeholder="5.000.000" value={draft.amount} onChange={(event) => setDraft({ ...draft, amount: event.target.value })} />
-                    <select className="field !w-24" value={draft.currency} onChange={(event) => setDraft({ ...draft, currency: event.target.value === "USD" ? "USD" : "VND" })}>
-                      <option value="VND">VND</option>
-                      <option value="USD">USD</option>
+                    <div className="min-w-0 flex-1"><MoneyInput plain ariaLabel="Amount" currency={draft.currency} placeholder={formatAmount(exampleAmount(250, draft.currency), draft.currency)} value={draft.amount} onChange={(amount) => setDraft({ ...draft, amount })} /></div>
+                    <select className="field !w-24" aria-label="Currency" value={draft.currency} onChange={(event) => setDraft({ ...draft, currency: event.target.value })}>
+                      {CURRENCY_CODES.map((code) => <option key={code} value={code}>{code}</option>)}
                     </select>
                   </div>
                 </label>
@@ -292,7 +290,7 @@ export function MediaTab({ campaignId, data }: TabProps) {
       <Modal
         open={Boolean(decision)}
         onClose={() => setDecision(null)}
-        title={decision?.mode === "confirm" ? `Confirm you received ${decision ? money(decision.item.payment!.amount, decision.item.payment!.currency) : ""}?` : "Dispute this payment"}
+        title={decision?.mode === "confirm" ? `Confirm you received ${decision ? moneyText(decision.item.payment!.amount, decision.item.payment!.currency) : ""}?` : "Dispute this payment"}
         description={decision?.mode === "confirm" ? "Check your account first. Once confirmed, this record can't be deleted by anyone." : "Say what is wrong (amount, not received yet…). The payer gets a message."}
         size="sm"
         footer={

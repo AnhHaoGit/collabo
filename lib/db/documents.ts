@@ -36,6 +36,8 @@ import {
   type SheetData,
   type TemplateId,
 } from "@/lib/doc-types";
+import { DEFAULT_CURRENCY, currencyOf, isCurrency, roundMoney } from "@/lib/money";
+import { zoneOf } from "@/lib/zone";
 
 const COLLECTION = "documents";
 const DAY = 24 * 60 * 60 * 1000;
@@ -165,10 +167,10 @@ export function cleanSheet(value: unknown): SheetData | null {
   const rows = input.rows.slice(0, DOC_LIMITS.rows).map((row) =>
     columns.map((_, index) => (Array.isArray(row) ? text(row[index], DOC_LIMITS.cell) : "")),
   );
-  return { columns, rows, frozen: int(input.frozen, 0, 3, 0), styles: cleanCellStyles(input.styles, rows.length, columns.length) };
+  return { columns, rows, frozen: int(input.frozen, 0, 3, 0), styles: cleanCellStyles(input.styles, rows.length, columns.length), ...(isCurrency(input.currency) ? { currency: input.currency } : {}) };
 }
 
-export function cleanTerms(value: unknown, fallback: ContractTerms): ContractTerms {
+export function cleanTerms(value: unknown, fallback: ContractTerms, currency: string): ContractTerms {
   if (!value || typeof value !== "object") return fallback;
   const input = value as Record<string, unknown>;
   const deliverables = Array.isArray(input.deliverables)
@@ -195,7 +197,8 @@ export function cleanTerms(value: unknown, fallback: ContractTerms): ContractTer
         };
       })
     : fallback.payments;
-  const fee = input.fee === null || input.fee === "" ? null : int(input.fee, 0, 100_000_000_000, 0);
+  const typed = input.fee === null || input.fee === "" ? null : Number(input.fee);
+  const fee = typed === null ? null : Number.isFinite(typed) ? roundMoney(Math.max(0, Math.min(typed, 100_000_000_000)), currency) : 0;
   return {
     startDate: isoDay(input.startDate),
     endDate: isoDay(input.endDate),
@@ -362,7 +365,7 @@ async function buildContractView(document: DocumentDocument, context: ContractCo
   const canEdit = !locked && (side !== null || document.ownerId === viewerId);
 
   return {
-    campaign: { id: String(context.campaign._id), name: context.campaign.fields.overview.name || "Untitled campaign", brand: { id: context.campaign.brandId, ...context.campaign.brandSnapshot } },
+    campaign: { id: String(context.campaign._id), name: context.campaign.fields.overview.name || "Untitled campaign", brand: { id: context.campaign.brandId, ...context.campaign.brandSnapshot }, currency: currencyOf(context.campaign.fields) },
     pairType: contract.pairType,
     status: contract.status,
     terms: contract.terms,
@@ -565,8 +568,10 @@ export async function createDocument(
   let campaignId: string | null = null;
   let campaignName = "";
   let products: string[] = [];
+  let currency = DEFAULT_CURRENCY;
   const fill = (campaign: CampaignDocument) => {
     campaignName = campaign.fields.overview.name;
+    currency = currencyOf(campaign.fields);
     products = campaign.fields.products.items.map((item) => item.name.trim()).filter(Boolean);
   };
   if (typeof input.campaignId === "string" && input.campaignId) {
@@ -588,8 +593,8 @@ export async function createDocument(
     kind,
     title: title.slice(0, DOC_LIMITS.title),
     ownerId: viewer.id,
-    html: kind === "doc" ? templateHtml(template as TemplateId, campaignName, products) : "",
-    sheet: kind === "sheet" ? templateSheet(template as TemplateId, products) : null,
+    html: kind === "doc" ? templateHtml(template as TemplateId, campaignName, products, currency) : "",
+    sheet: kind === "sheet" ? { ...templateSheet(template as TemplateId, products), currency } : null,
     contract: null,
     campaignId,
     campaignAccess: campaignId ? (input.campaignAccess === "view" ? "view" : "edit") : null,
@@ -757,7 +762,7 @@ export async function saveDocument(
 ): Promise<DocResult<{ rev: number; updatedAt: string; resetSignatures: boolean }> | { ok: false; error: string; status: 409; latest: DocumentView }> {
   const loaded = await load(id, viewer.id);
   if (!loaded.ok) return loaded;
-  const { document, access } = loaded.value;
+  const { document, access, context } = loaded.value;
   if (access !== "edit") return fail("You can only view this file.", 403);
   if (typeof input.baseRev === "number" && input.baseRev !== document.rev) {
     return { ok: false, error: "Someone else saved a newer version.", status: 409, latest: await toView(loaded.value, viewer.id) };
@@ -784,7 +789,7 @@ export async function saveDocument(
   let resetSignatures = false;
   if (document.kind === "contract" && document.contract) {
     if (input.terms !== undefined) {
-      document.contract.terms = cleanTerms(input.terms, document.contract.terms);
+      document.contract.terms = cleanTerms(input.terms, document.contract.terms, context ? currencyOf(context.campaign.fields) : DEFAULT_CURRENCY);
       $set["contract.terms"] = document.contract.terms;
     }
     /* Any change after someone signed means both must sign the new version. */
@@ -1183,6 +1188,8 @@ export async function campaignDashboard(campaign: CampaignDocument, viewerId: st
       agency: companyRef(agency),
       startDate: campaign.fields.timeline?.startDate ?? "",
       endDate: campaign.fields.timeline?.endDate ?? "",
+      currency: currencyOf(campaign.fields),
+      timezone: zoneOf(campaign.fields),
     },
     me: { id: viewerId, role: me.role, origin: me.origin, canContract: pairs.length > 0, lead: me.role === "lead" },
     members: campaign.members

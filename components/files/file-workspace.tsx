@@ -369,7 +369,7 @@ function Workspace({ initial }: { initial: DocumentView }) {
                   </button>
                 ))}
               </div>
-              {tab === "terms" ? <ContractTermsForm terms={terms} onChange={changeTerms} readOnly={!canEdit} /> : null}
+              {tab === "terms" ? <ContractTermsForm terms={terms} currency={contract!.campaign.currency} onChange={changeTerms} readOnly={!canEdit} /> : null}
               {tab === "text" ? (
                 <>
                   {canEdit ? (

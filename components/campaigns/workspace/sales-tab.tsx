@@ -6,21 +6,20 @@ import { Check, CircleAlert, Coins, Copy, FileText, PencilLine, Plug, ShoppingBa
 import { Avatar } from "@/components/avatar";
 import { api, errorText } from "@/components/planner/shared";
 import { EmptyBox, ListSkeleton, SectionHead, type TabProps } from "@/components/campaigns/workspace/shared";
-import { NoData, Panel, RankBars, TimeChart, compact, full, percent, type DayMark, type DayValue } from "@/components/campaigns/workspace/charts";
-import { CodesForm, CostsForm, OrderForm, money } from "@/components/campaigns/workspace/sales-forms";
+import { NoData, Panel, RankBars, TimeChart, full, percent, type DayMark, type DayValue } from "@/components/campaigns/workspace/charts";
+import { CodesForm, CostsForm, OrderForm } from "@/components/campaigns/workspace/sales-forms";
 import { ImportForm } from "@/components/campaigns/workspace/sales-import";
 import { Alerts, Funnel, LinkForm, LinksPanel } from "@/components/campaigns/workspace/sales-links";
 import { OrderList } from "@/components/campaigns/workspace/sales-orders";
 import { ShopsForm, useShopReturn } from "@/components/campaigns/workspace/sales-shops";
 import { alertsOf, forecast } from "@/lib/sales-alerts";
 import { ORDER_STATUSES, ORDER_STATUS_LABEL, SALES_CHANNELS, breakEven, commissionOf, isSale, spendOf, summarize, unitMargin, type SalesBucket, type SalesChannel, type SalesSummary, type SalesView } from "@/lib/sales-types";
+import { useCampaignPlace } from "@/components/campaigns/money";
 
 type FormName = "costs" | "codes" | "order" | "import" | "link" | "shops";
 type Metric = "orders" | "units" | "revenue";
 const METRICS: { id: Metric; label: string }[] = [{ id: "orders", label: "Orders" }, { id: "units", label: "Units" }, { id: "revenue", label: "Revenue" }];
 const PERIODS = [{ days: 7, label: "7 days" }, { days: 30, label: "30 days" }, { days: 365, label: "All" }];
-
-const short = (value: number) => `${compact(value).replace("-", "−")} ₫`;
 
 /** Every day from the first order to the last, with empty days as 0. */
 function daysOf(buckets: SalesBucket[], metric: Metric, running: boolean): DayValue[] {
@@ -57,6 +56,7 @@ type Step = { label: string; amount: number; kind: "start" | "cost" | "end" };
 
 /** How revenue turns into profit: each cost starts where the one above it ended. */
 function Waterfall({ steps }: { steps: Step[] }) {
+  const { money } = useCampaignPlace();
   const bars = steps.reduce<{ from: number; to: number; level: number }[]>((rows, step) => {
     const level = rows.length ? rows[rows.length - 1].level : 0;
     if (step.kind !== "cost") return [...rows, { from: 0, to: step.amount, level: step.amount }];
@@ -134,17 +134,17 @@ function FactList({ rows, onPick }: { rows: Row[]; onPick?: (id: string) => void
 }
 
 const toneOf = (value: number | null) => (value === null ? undefined : value < 0 ? "bad" as const : "good" as const);
-const fact = (label: string, value: number | null, tone?: "good" | "bad", missing = "Add the missing costs first") => ({ label, value: value === null ? "—" : short(value), title: value === null ? missing : money(value), tone });
 
 /* ------------------------------------------------------------------ */
 /* Profit panels                                                       */
 /* ------------------------------------------------------------------ */
 
 function BreakEvenPanel({ view, sum, spend, onCosts }: { view: SalesView; sum: SalesSummary; spend: number; onCosts: () => void }) {
+  const { money } = useCampaignPlace();
   const costs = view.costs!;
   /* Before the first sale, the average product and its first shop stand in. */
   const channel = costs.channels[0]?.channel ?? SALES_CHANNELS[0];
-  const planned = view.products.map((product) => unitMargin(product, channel, view.commission, costs)).filter((value): value is number => value !== null);
+  const planned = view.products.map((product) => unitMargin(product, channel, view.commission, costs, view.currency)).filter((value): value is number => value !== null);
   const real = sum.orders ? (sum.margin === null ? null : sum.margin / sum.orders) : planned.length ? planned.reduce((total, value) => total + value, 0) / planned.length : null;
   const needed = breakEven(spend, real);
   const left = needed === null ? 0 : needed - sum.orders;
@@ -156,14 +156,14 @@ function BreakEvenPanel({ view, sum, spend, onCosts }: { view: SalesView; sum: S
         <NoData title="A cost is missing" text="Add the cost of one unit for each product that was sold." />
       ) : needed === null ? (
         <div className="rounded-2xl border border-line bg-cream/60 px-5 py-5 text-[13px] leading-relaxed text-ink-soft">
-          <p className="font-semibold text-danger">Each order loses {money(Math.abs(Math.round(real)))}</p>
+          <p className="font-semibold text-danger">Each order loses {money(Math.abs(real))}</p>
           <p className="mt-1">More sales will not earn the campaign back. Look at the price, the cost of one unit, the fees or the commission.</p>
         </div>
       ) : (
         <div className="grid gap-4">
           <Progress label={left > 0 ? `${full(left)} more orders to break even` : "The campaign has paid for itself"} value={sum.orders} target={needed} show={full} />
           <dl className="grid grid-cols-2 gap-3 text-[12px]">
-            <div><dt className="text-ink-faint">{sum.orders ? "Left from each order" : "Expected from each order"}</dt><dd className="mt-0.5 text-[13.5px] font-semibold tabular-nums text-ink">{money(Math.round(real))}</dd></div>
+            <div><dt className="text-ink-faint">{sum.orders ? "Left from each order" : "Expected from each order"}</dt><dd className="mt-0.5 text-[13.5px] font-semibold tabular-nums text-ink">{money(real)}</dd></div>
             <div><dt className="text-ink-faint">To earn back</dt><dd className="mt-0.5 text-[13.5px] font-semibold tabular-nums text-ink">{money(spend)}</dd></div>
           </dl>
         </div>
@@ -174,12 +174,14 @@ function BreakEvenPanel({ view, sum, spend, onCosts }: { view: SalesView; sum: S
 }
 
 function UnitPanel({ view, rate, sold }: { view: SalesView; rate: number; sold: SalesChannel[] }) {
+  const { money } = useCampaignPlace();
   const costs = view.costs!;
   const shops = SALES_CHANNELS.filter((item) => sold.includes(item) || costs.channels.some((fee) => fee.channel === item));
   const [picked, setPicked] = useState("");
   const channel = shops.find((item) => item === picked) ?? shops[0] ?? SALES_CHANNELS[0];
   return (
     <Panel
+      top
       title="What one sale leaves"
       hint={`At the full price, with ${rate}% commission, before campaign costs.`}
       action={shops.length > 1 ? <select className="field !w-auto !py-1.5 !text-[12px]" value={channel} aria-label="Shop" onChange={(event) => setPicked(event.target.value)}>{shops.map((item) => <option key={item}>{item}</option>)}</select> : undefined}
@@ -187,7 +189,7 @@ function UnitPanel({ view, rate, sold }: { view: SalesView; rate: number; sold: 
       {view.products.length ? (
         <ul className="grid gap-3">
           {view.products.map((product) => {
-            const left = unitMargin(product, channel, rate, costs);
+            const left = unitMargin(product, channel, rate, costs, view.currency);
             return (
               <li key={product.id} className="flex items-baseline justify-between gap-3 text-[12.5px]">
                 <span className="min-w-0"><span className="block truncate text-ink">{product.name}</span><span className="text-[11.5px] text-ink-faint">{product.price ? `Price ${money(product.price)}` : "No price in the campaign info"}</span></span>
@@ -210,6 +212,9 @@ function UnitPanel({ view, rate, sold }: { view: SalesView; rate: number; sold: 
 
 /** What the campaign sold, what it cost and what is left. */
 export function SalesTab({ campaignId, data }: TabProps) {
+  const place = useCampaignPlace();
+  const { money, short, round } = place;
+  const fact = (label: string, value: number | null, tone?: "good" | "bad", missing = "Add the missing costs first") => ({ label, value: value === null ? "—" : short(value), title: value === null ? missing : money(value), tone });
   const url = `/api/campaigns/${campaignId}/sales`;
   const [view, setView] = useState<SalesView | null>(null);
   const [failed, setFailed] = useState("");
@@ -272,9 +277,9 @@ export function SalesTab({ campaignId, data }: TabProps) {
   const buckets = picked ? view.buckets.filter((row) => row.creatorId === picked) : view.buckets;
   const sum = summarize(buckets, view);
   const spend = spendOf(view, picked);
-  const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" });
+  const today = place.today();
   const run = { start: data.campaign.startDate, end: data.campaign.endDate, today };
-  const profit = sum.margin === null ? null : sum.margin - spend.amount;
+  const profit = sum.margin === null ? null : round(sum.margin - spend.amount);
   const everyOrder = sum.orders + sum.returned + sum.cancelled;
   const lost = sum.returned + sum.cancelled;
 
@@ -346,7 +351,7 @@ export function SalesTab({ campaignId, data }: TabProps) {
     .map((id) => {
       const result = summarize(view.buckets.filter((row) => row.creatorId === id), view);
       const paid = id ? spendOf(view, id).amount : 0;
-      return { id, sum: result, paid, profit: result.margin === null ? null : result.margin - paid };
+      return { id, sum: result, paid, profit: result.margin === null ? null : round(result.margin - paid) };
     })
     /* Costs shared by the whole campaign belong to no creator. */
     .filter((row) => row.id || row.sum.orders || row.sum.returned || row.sum.cancelled)
@@ -374,7 +379,7 @@ export function SalesTab({ campaignId, data }: TabProps) {
     .map((row) => ({
       id: row.id,
       label: row.name,
-      note: row.sum.units ? `${money(Math.round(row.sum.revenue / row.sum.units))} a unit on average` : "Nothing sold",
+      note: row.sum.units ? `${money(row.sum.revenue / row.sum.units)} a unit on average` : "Nothing sold",
       facts: [{ label: "Units", value: full(row.sum.units) }, fact("Revenue", row.sum.revenue), ...(costs ? [fact("Left after sale costs", row.sum.margin, toneOf(row.sum.margin))] : [])],
     }));
 
@@ -418,13 +423,13 @@ export function SalesTab({ campaignId, data }: TabProps) {
 
       <div className={`grid grid-cols-2 gap-3 ${access.own ? "sm:grid-cols-3 xl:grid-cols-5" : "sm:grid-cols-4"}`}>
         {costs ? <Tile label={profit !== null && profit < 0 ? "Loss" : "Profit"} value={profit === null ? "—" : short(profit)} title={profit === null ? undefined : money(profit)} tone={toneOf(profit)} note={profit === null ? "A cost is missing" : "After all costs"} /> : null}
-        <Tile label="Revenue" value={short(sum.revenue)} title={money(sum.revenue)} note={sum.orders ? `${money(Math.round(sum.revenue / sum.orders))} per order` : "No sales yet"} />
+        <Tile label="Revenue" value={short(sum.revenue)} title={money(sum.revenue)} note={sum.orders ? `${money(sum.revenue / sum.orders)} per order` : "No sales yet"} />
         <Tile label="Orders" value={full(sum.orders)} note={sum.pending ? `${full(sum.pending)} still on the way` : "All delivered"} />
         <Tile label="Units sold" value={full(sum.units)} note={sum.orders ? `${(sum.units / sum.orders).toFixed(1)} per order` : "No sales yet"} />
         {costs ? (
           <>
             <Tile label="Return on spend (ROI)" value={profit === null || !spend.amount ? "—" : `${((profit / spend.amount) * 100).toFixed(0).replace("-", "−")}%`} tone={spend.amount ? toneOf(profit) : undefined} note={spend.amount ? "Profit ÷ campaign costs" : "No campaign costs yet"} />
-            <Tile label="Campaign cost per order" value={sum.orders && spend.amount ? short(Math.round(spend.amount / sum.orders)) : "—"} note={spend.amount ? `${short(spend.amount)} spent` : "No campaign costs yet"} />
+            <Tile label="Campaign cost per order" value={sum.orders && spend.amount ? short(round(spend.amount / sum.orders)) : "—"} note={spend.amount ? `${short(spend.amount)} spent` : "No campaign costs yet"} />
           </>
         ) : null}
         {access.own || costs ? <Tile label="Commission" value={short(sum.commission)} title={money(sum.commission)} note={access.own ? (sum.pending ? "Can change if orders are returned" : "From delivered orders") : "Owed to creators"} /> : null}
@@ -444,7 +449,7 @@ export function SalesTab({ campaignId, data }: TabProps) {
               />
             )}
           </Panel>
-          <div className="grid grid-cols-[minmax(0,1fr)] content-start gap-5">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-rows-[auto_1fr]">
             <BreakEvenPanel view={view} sum={sum} spend={spend.amount} onCosts={() => setForm("costs")} />
             <UnitPanel view={view} rate={picked ? commissionOf(picked, view) : view.commission} sold={soldChannels} />
           </div>
@@ -467,7 +472,7 @@ export function SalesTab({ campaignId, data }: TabProps) {
           {points.length > (kind === "line" ? 1 : 0) ? <TimeChart points={points} kind={kind} noun={noun} marks={marks} /> : <NoData title={points.length ? "Only one day so far" : "No sales yet"} text="The chart grows with each day that has orders." />}
         </Panel>
         {view.kpis.length ? (
-          <Panel title="Campaign goals" hint="From the goals in Campaign info. All creators together.">
+          <Panel top title="Campaign goals" hint="From the goals in Campaign info. All creators together.">
             <div className="grid gap-5">
               {view.kpis.map((kpi) => {
                 const whole = summarize(view.buckets, view);
@@ -498,10 +503,10 @@ export function SalesTab({ campaignId, data }: TabProps) {
       <Panel title="Products"><FactList rows={productRows} /></Panel>
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-2">
-        <Panel title="Revenue by shop">
+        <Panel top title="Revenue by shop">
           {sum.revenue ? <RankBars rows={soldChannels.map((channel) => { const rows = buckets.filter((row) => row.channel === channel && isSale(row.status)); return { id: channel, label: channel, note: `${full(count(rows))} orders`, value: rows.reduce((total, row) => total + row.revenue, 0) }; }).filter((row) => row.value).sort((a, b) => b.value - a.value)} /> : <NoData title="No sales yet" text="Delivered orders and orders on the way show up here." />}
         </Panel>
-        <Panel title="Order status"><RankBars rows={ORDER_STATUSES.map((status) => ({ id: status, label: ORDER_STATUS_LABEL[status], value: count(buckets.filter((row) => row.status === status)) }))} /></Panel>
+        <Panel top title="Order status"><RankBars rows={ORDER_STATUSES.map((status) => ({ id: status, label: ORDER_STATUS_LABEL[status], value: count(buckets.filter((row) => row.status === status)) }))} /></Panel>
       </div>
 
       <OrderList key={picked} url={url} view={view} creatorId={picked} onChanged={load} />

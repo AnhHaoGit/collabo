@@ -16,7 +16,6 @@ import {
   type CampaignInviteView,
   type InviteStatus,
   STATUS_META,
-  budgetLabel,
   completionOf,
   daysUntil,
   labelOf,
@@ -36,6 +35,8 @@ import {
   type PersonRef,
 } from "@/lib/campaign-types";
 import type { CompanyView } from "@/lib/company-types";
+import { budgetLabel, currencyOf, roundMoney } from "@/lib/money";
+import { zoneOf } from "@/lib/zone";
 
 /* ------------------------------------------------------------------ */
 /* Documents                                                           */
@@ -409,6 +410,23 @@ export async function countView(document: CampaignDocument): Promise<void> {
 /* Views                                                               */
 /* ------------------------------------------------------------------ */
 
+/** Orders, costs, fees, payments or contracts with an amount in this campaign. A new currency would give them a wrong meaning. */
+export async function hasAmounts(id: string): Promise<boolean> {
+  const db = await getDatabase();
+  const one = { projection: { _id: 1 } };
+  const above = { $gt: 0 };
+  const found = await Promise.all([
+    db.collection("campaign_sales").findOne({ campaignId: id }, one),
+    db.collection("campaign_sales_settings").findOne({ campaignId: id, $or: [{ "costs.products.cost": above }, { "costs.channels.fixed": above }, { "costs.spend.amount": above }, { "costs.perOrder": above }, { "costs.perReturn": above }] }, one),
+    db.collection("campaign_shops").findOne({ campaignId: id }, one),
+    db.collection("campaign_assets").findOne({ campaignId: id, category: "payment" }, one),
+    db.collection("documents").findOne({ campaignId: id, "contract.terms.fee": above }, one),
+    (await applications()).findOne({ campaignId: id, proposedFee: above }, one),
+    (await invites()).findOne({ campaignId: id, offeredFee: above }, one),
+  ]);
+  return found.some(Boolean);
+}
+
 async function viewerState(
   document: CampaignDocument,
   viewer: Viewer,
@@ -432,6 +450,7 @@ async function viewerState(
     isCreator: document.createdBy === viewer.id,
     sameBrand,
     canEdit: member?.role === "lead",
+    currencyLocked: member?.role === "lead" && (await hasAmounts(idOf(document))),
     application,
     canApply: false,
     applyBlockedReason: "",
@@ -447,7 +466,7 @@ async function viewerState(
   if (!isOpenStatus(document.status)) return block(`This campaign is ${STATUS_META[document.status].label.toLowerCase()}.`);
   if (!document.fields.resources.acceptingApplications) return block("The brand is not taking applications right now.");
 
-  const deadline = daysUntil(document.fields.timeline.applicationDeadline);
+  const deadline = daysUntil(document.fields.timeline.applicationDeadline, zoneOf(document.fields));
   if (deadline !== null && deadline < 0) return block("The application deadline has passed.");
 
   const partnerTypes = document.fields.requirements.partnerTypes;
@@ -523,7 +542,8 @@ export async function buildCampaignView(
   ]);
 
   const contactUser = contactId ? byId.get(contactId) : undefined;
-  const fields = full ? document.fields : stripPrivateFields(document.fields);
+  const own = full ? document.fields : stripPrivateFields(document.fields);
+  const fields = { ...own, overview: { ...own.overview, currency: currencyOf(own), timezone: zoneOf(own) } };
   const res = document.fields.resources;
 
   return {
@@ -553,7 +573,7 @@ export async function buildCampaignView(
 }
 
 export function budgetText(document: CampaignDocument): string {
-  return budgetLabel(document.fields.budget.total, document.fields.budget.visibility);
+  return budgetLabel(document.fields.budget.total, document.fields.budget.visibility, currencyOf(document.fields));
 }
 
 export function summaryOf(document: CampaignDocument, viewerId: string, pendingCount = 0): CampaignSummaryCard {
@@ -572,6 +592,8 @@ export function summaryOf(document: CampaignDocument, viewerId: string, pendingC
     endDate: f.timeline.endDate,
     estimated: f.timeline.estimated,
     applicationDeadline: f.timeline.applicationDeadline,
+    timezone: zoneOf(f),
+    currency: currencyOf(f),
     budgetLabel: budgetText(document),
     memberCount: document.members.length,
     pendingCount,
@@ -935,7 +957,7 @@ export async function applyToCampaign(
       origin,
       companyId,
       message: input.message.trim().slice(0, APPLY_LIMITS.message),
-      proposedFee: needsFee && input.proposedFee !== null ? Math.round(input.proposedFee) : null,
+      proposedFee: needsFee && input.proposedFee !== null ? roundMoney(input.proposedFee, currencyOf(document.fields)) : null,
       feeNegotiable: needsFee ? input.feeNegotiable : false,
       availableFrom: input.availableFrom,
       contentIdea: input.contentIdea.trim().slice(0, APPLY_LIMITS.idea),
@@ -1316,6 +1338,7 @@ async function inviteViews(rows: InviteDocument[]): Promise<CampaignInviteView[]
         startDate: doc?.fields.timeline.startDate ?? "",
         endDate: doc?.fields.timeline.endDate ?? "",
         budgetText: doc ? budgetText(doc) : "",
+        currency: doc ? currencyOf(doc.fields) : "",
       },
       invitee: personOf(byId.get(row.inviteeId), row.inviteeId),
       invitedBy: personOf(byId.get(row.invitedBy), row.invitedBy),
@@ -1366,7 +1389,7 @@ export async function sendInvite(
       companyId: eligible.companyId,
       invitedBy: actor.id,
       message,
-      offeredFee: input.offeredFee === null ? null : Math.round(input.offeredFee),
+      offeredFee: input.offeredFee === null ? null : roundMoney(input.offeredFee, currencyOf(document.fields)),
       status: "pending",
       createdAt: new Date(),
       respondedAt: null,
@@ -1501,6 +1524,7 @@ export async function bookableCampaigns(actorId: string, inviteeId: string): Pro
         name: doc.fields.overview.name,
         brand: { id: doc.brandId, name: doc.brandSnapshot.name, logoUrl: doc.brandSnapshot.logoUrl },
         status: doc.status,
+        currency: currencyOf(doc.fields),
         canInvite: eligible.ok,
         reason: eligible.ok ? "" : eligible.reason,
       };

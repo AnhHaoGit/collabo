@@ -6,9 +6,11 @@ import { codeOwners, markReturned, productsOf, receiveOrders, type IncomingOrder
 import { logAction, type Result, type Space } from "@/lib/db/workspace";
 import { guessProduct, toDay, toNumber, toStatus } from "@/lib/sales-import";
 import { normalCode } from "@/lib/sales-types";
+import { currencyOf } from "@/lib/money";
 import { seal, unseal } from "@/lib/secret-box";
 import { ShopError, isReady, openShop, permissionUrl, readCredits, readOrders, renewTokens, type Credit, type MarketKind } from "@/lib/shop-api";
 import { SHOP_KINDS, SHOP_LABEL, SHOP_LIMITS, type ProductMatch, type ShopKind, type ShopsView } from "@/lib/shop-types";
+import { dayIn, startOfDay, writesMonthFirst, zoneOf } from "@/lib/zone";
 
 type ConnectionDocument = {
   _id?: ObjectId;
@@ -65,8 +67,8 @@ async function collections(): Promise<{ shops: Collection<ConnectionDocument>; a
 }
 
 const fail = (error: string, status = 422) => ({ ok: false as const, error, status });
-const vnDay = (date: Date) => date.toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" });
-const startOf = (day: string) => new Date(`${day}T00:00:00+07:00`);
+const dayOf = (space: Pick<Space, "campaign">, date = new Date()) => dayIn(zoneOf(space.campaign.fields), date);
+const startOf = (space: Pick<Space, "campaign">, day: string) => startOfDay(day, zoneOf(space.campaign.fields));
 const hash = (key: string) => createHash("sha256").update(key).digest("hex");
 const DENIED = fail("Only the brand can connect shops.", 403);
 export const callbackUrl = (kind: MarketKind) => appUrl(`/api/shops/${kind}/callback`);
@@ -88,9 +90,9 @@ export async function shopsOf(space: Space): Promise<Result<ShopsView>> {
   };
 }
 
-function firstDay(value: unknown): string | null {
+function firstDay(space: Space, value: unknown): string | null {
   const day = typeof value === "string" && /^20\d{2}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)) ? value : "";
-  return day && day <= vnDay(new Date()) && day >= vnDay(new Date(Date.now() - SHOP_LIMITS.historyDays * DAY)) ? day : null;
+  return day && day <= dayOf(space) && day >= dayOf(space, new Date(Date.now() - SHOP_LIMITS.historyDays * DAY)) ? day : null;
 }
 
 type Start = Pick<ConnectionDocument, "kind" | "shopId" | "name" | "from" | "keepOthers" | "keyHash">;
@@ -99,7 +101,7 @@ async function saveConnection(space: Pick<Space, "id" | "campaign">, userId: str
   const { shops } = await collections();
   await shops.updateOne(
     { campaignId: space.id, kind: start.kind },
-    { $set: { ...start, brandId: space.campaign.brandId, readTo: startOf(start.from), error: "", nextAt: now, readingUntil: new Date(0), addedBy: userId }, $setOnInsert: { matches: [], unmatched: [], lastAt: null, createdAt: now } },
+    { $set: { ...start, brandId: space.campaign.brandId, readTo: startOf(space, start.from), error: "", nextAt: now, readingUntil: new Date(0), addedBy: userId }, $setOnInsert: { matches: [], unmatched: [], lastAt: null, createdAt: now } },
     { upsert: true },
   );
 }
@@ -113,11 +115,11 @@ export async function startShop(space: Space, input: Record<string, unknown>): P
   const keepOthers = input.keepOthers === true;
   if (kind === "website") {
     const key = `cs_${randomBytes(32).toString("base64url")}`;
-    await saveConnection(space, space.viewer.id, { kind, shopId: "", name: "Website", from: vnDay(new Date()), keepOthers, keyHash: hash(key) });
+    await saveConnection(space, space.viewer.id, { kind, shopId: "", name: "Website", from: dayOf(space), keepOthers, keyHash: hash(key) });
     await logAction(space, "sale", "made a key for website orders", "sales");
     return { ok: true, value: { key } };
   }
-  const from = firstDay(input.from);
+  const from = firstDay(space, input.from);
   if (!from) return fail(`Pick a first day in the last ${SHOP_LIMITS.historyDays} days.`);
   const state = randomBytes(24).toString("base64url");
   await (await collections()).states.insertOne({ _id: state, campaignId: space.id, userId: space.viewer.id, kind, from, keepOthers, at: new Date() });
@@ -166,7 +168,7 @@ export async function changeShop(space: Space, kind: string, input: Record<strin
   if (typeof input.keepOthers === "boolean") set.keepOthers = input.keepOthers;
   if (Object.keys(set).length) {
     /* Orders that were left out before may count now. */
-    set.readTo = startOf(shop.from);
+    set.readTo = startOf(space, shop.from);
     set.nextAt = new Date();
   } else if (input.read === true) {
     if (shop.lastAt && !shop.error && Date.now() - shop.lastAt.getTime() < 5 * MINUTE) return fail("The orders were read less than 5 minutes ago.", 429);
@@ -241,7 +243,7 @@ async function readShop(shop: ConnectionDocument, space: Pick<Space, "id" | "cam
   const ref = { shopId: shop.shopId, cipher };
   const owners = await codeOwners(space);
   const match = matcher(shop, space);
-  const firstMoment = startOf(shop.from).getTime();
+  const firstMoment = startOf(space, shop.from).getTime();
 
   const credits = new Map<string, Credit>();
   /* The shop's affiliate program says who brought an order in. Returns can come weeks later, so old orders are asked again. */
@@ -262,16 +264,17 @@ async function readShop(shop: ConnectionDocument, space: Pick<Space, "id" | "cam
   let from = Math.max(firstMoment, shop.readTo.getTime() - 10 * MINUTE);
   while (from < started && Date.now() - started < 20 * MINUTE) {
     const to = Math.min(from + WINDOW, started);
-    for await (const page of readOrders(kind, ref, token, Math.floor(from / 1000), Math.ceil(to / 1000))) {
+    for await (const page of readOrders(kind, ref, token, currencyOf(space.campaign.fields), Math.floor(from / 1000), Math.ceil(to / 1000))) {
       const incoming = page.flatMap((order): IncomingOrder[] => {
         if (!order.orderNo || !(order.createdAt * 1000 >= firstMoment)) return [];
+        if (order.foreign) warning ||= `Orders in ${order.foreign} were left out, because this campaign counts in ${currencyOf(space.campaign.fields)}.`;
         const credit = credits.get(order.orderNo);
         const lines = order.lines.flatMap((line) => {
           const productId = match.productFor(line.name);
           const status = credit?.returned && line.status === "completed" ? ("returned" as const) : line.status;
           return productId ? [{ ...line, status, name: line.name.slice(0, 300), productId }] : [];
         });
-        return lines.length ? [{ orderNo: order.orderNo, day: vnDay(new Date(order.createdAt * 1000)), creatorId: owners.get(normalCode(credit?.creator ?? "")) ?? "", code: credit?.creator ?? "", lines }] : [];
+        return lines.length ? [{ orderNo: order.orderNo, day: dayOf(space, new Date(order.createdAt * 1000)), creatorId: owners.get(normalCode(credit?.creator ?? "")) ?? "", code: credit?.creator ?? "", lines }] : [];
       });
       const { full } = await receiveOrders(space, SHOP_LABEL[kind], incoming, { keepOthers: shop.keepOthers, importId: `shop-${kind}`, addedBy: shop.addedBy });
       if (full) throw new ShopError("This campaign has reached its order limit.");
@@ -353,7 +356,7 @@ export async function takeWebsiteOrders(key: string, input: unknown): Promise<Re
   for (const raw of list) {
     const order = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
     const id = typeof order.id === "string" || typeof order.id === "number" ? String(order.id).trim().slice(0, 60) : "";
-    const day = typeof order.date === "string" ? (/T.*(Z|[+-]\d{2}:?\d{2})$/.test(order.date) && !Number.isNaN(Date.parse(order.date)) ? vnDay(new Date(order.date)) : toDay(order.date)) : vnDay(new Date());
+    const day = typeof order.date === "string" ? (/T.*(Z|[+-]\d{2}:?\d{2})$/.test(order.date) && !Number.isNaN(Date.parse(order.date)) ? dayOf(space, new Date(order.date)) : toDay(order.date, writesMonthFirst(zoneOf(campaign.fields)))) : dayOf(space);
     const status = order.status === undefined ? "pending" : typeof order.status === "string" ? toStatus(order.status) : null;
     const items = Array.isArray(order.items) ? order.items.slice(0, SHOP_LIMITS.itemsPerOrder) : [];
     if (!id || !day || !status || !items.length) {

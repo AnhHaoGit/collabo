@@ -6,7 +6,8 @@ import { toast } from "react-toastify";
 import { MailOpen } from "lucide-react";
 import { BrandLogo, readError } from "@/components/campaigns/controls";
 import { answerCompanyInvite } from "@/components/company/company-invites";
-import { OBJECTIVES, formatDate, formatVnd, labelOf, type CampaignInviteView } from "@/lib/campaign-types";
+import { OBJECTIVES, formatDate, labelOf, type CampaignInviteView } from "@/lib/campaign-types";
+import { formatMoney } from "@/lib/money";
 import type { CompanyInviteView } from "@/lib/company-types";
 
 type Fact = [label: string, value: string];
@@ -149,7 +150,7 @@ export function MyInvitations() {
               summary={campaign.headline}
               message={invite.message}
               facts={[
-                ["Offered fee", invite.offeredFee !== null ? formatVnd(invite.offeredFee) : ""],
+                ["Offered fee", invite.offeredFee !== null ? formatMoney(invite.offeredFee, invite.campaign.currency) : ""],
                 ["Goal", campaign.objective ? labelOf(OBJECTIVES, campaign.objective) : ""],
                 ["Products", campaign.products.join(", ")],
                 ["Platforms", campaign.platforms.join(", ")],

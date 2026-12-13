@@ -1,6 +1,7 @@
 /* What the AI may see of a shop's order file, and how its answers are checked.
    Runs in the browser, so customers' names, phones and addresses stay there. */
 
+import { CURRENCIES } from "@/lib/money";
 import { IMPORT_FIELDS, REQUIRED_FIELDS, guessProduct, plain, toDay, toNumber, type AmountKind, type ColumnMap, type ImportField } from "@/lib/sales-import";
 import type { Cell } from "@/lib/sheet-read";
 import { SALES_CHANNELS, type SalesChannel, type SalesProduct } from "@/lib/sales-types";
@@ -15,6 +16,11 @@ const PERSONAL = /\b(buyer|customer|recipient|receiver|consignee|nguoi mua|nguoi
 const MONEY = /\b(tien|gia|phi|amount|price|fee|total|subtotal|paid|discount|voucher|thanh toan|doanh thu)\b/;
 const isPersonal = (title: string) => PERSONAL.test(plain(title)) && !MONEY.test(plain(title));
 
+/** In either order: 25/3/2026 and 3/25/2026. */
+const isDay = (value: Cell) => Boolean(toDay(value) || toDay(value, true));
+const MARK = [...CURRENCIES.flatMap(({ code, symbol }) => [code, symbol]), "vnđ", "đ"].map((mark) => mark.replaceAll("$", "[$]")).sort((a, b) => b.length - a.length).join("|");
+const MARKS = new RegExp(`^(?:${MARK})\\s*(?=[\\d-])|\\s*(?:${MARK}|%)$`, "gi");
+
 /** Hides everything but dates, amounts and counts. Equal values get the same mark. */
 function masked(rows: Cell[][], column: number, title: string): string[] {
   const marks = new Map<string, number>();
@@ -28,8 +34,8 @@ function masked(rows: Cell[][], column: number, title: string): string[] {
     if (value === "") return "";
     if (isPersonal(title)) return hide(value, "hidden");
     const text = String(value).trim();
-    if (typeof value === "string" && toDay(value)) return text.slice(0, 24);
-    const bare = text.replace(/\s*(₫|đ|vnd|vnđ|%)$/i, "");
+    if (typeof value === "string" && isDay(value)) return text.slice(0, 24);
+    const bare = text.replace(MARKS, "");
     const digits = bare.replace(/\D/g, "");
     if (/^-?[\d.,]+$/.test(bare) && !/^0\d/.test(digits)) {
       const number = toNumber(bare);
@@ -44,7 +50,7 @@ export function titleRow(rows: Cell[][]): number {
   const width = Math.max(...rows.slice(0, 30).map((row) => row.filter((cell) => cell !== "").length));
   return rows.slice(0, 15).findIndex((row) => {
     const filled = row.filter((cell) => cell !== "");
-    return filled.length >= Math.max(3, width * 0.6) && filled.every((cell) => typeof cell === "string" && /\p{L}/u.test(cell) && !toDay(cell));
+    return filled.length >= Math.max(3, width * 0.6) && filled.every((cell) => typeof cell === "string" && /\p{L}/u.test(cell) && !isDay(cell));
   });
 }
 
@@ -76,9 +82,9 @@ export function fits(field: ImportField, column: number, rows: Cell[][]): boolea
   const filled = rows.slice(0, 500).map((row) => row[column] ?? "").filter((value) => value !== "");
   if (!filled.length) return false;
   const share = (test: (value: Cell) => boolean) => filled.filter(test).length / filled.length;
-  if (field === "day") return share((value) => Boolean(toDay(value))) > 0.6;
+  if (field === "day") return share((value) => isDay(value)) > 0.6;
   if (field === "units") return share((value) => Number.isInteger(toNumber(value))) > 0.6;
-  if (field === "amount") return share((value) => toNumber(value) !== null && !toDay(value)) > 0.6;
+  if (field === "amount") return share((value) => toNumber(value) !== null && !isDay(value)) > 0.6;
   if (field === "orderNo") return filled.length >= Math.min(rows.length, 500) * 0.3;
   return share((value) => /\p{L}/u.test(String(value))) > 0.5;
 }
@@ -171,7 +177,7 @@ const close = (a: number, b: number) => Math.abs(a - b) <= Math.max(0.005, Math.
 export function backedBy(amount: number, row: Cell[], percent: boolean): boolean {
   const numbers = row.flatMap(numbersIn);
   if (numbers.some((number) => close(number, amount) || (percent && close(number * 100, amount)))) return true;
-  return !percent && numbers.some((a, i) => numbers.some((b, j) => i !== j && (close(a * b, amount) || (b !== 0 && close(Math.round(a / b), amount)))));
+  return !percent && numbers.some((a, i) => numbers.some((b, j) => i !== j && (close(a * b, amount) || (b !== 0 && (close(a / b, amount) || close(Math.round(a / b), amount))))));
 }
 
 /** Compares what the AI read with the real cells of the row. */
@@ -183,7 +189,7 @@ export function checkCost(found: CostFinding, row: Cell[], products: SalesProduc
   const price = products.find((product) => product.id === found.productId)?.price ?? null;
   for (const [i, count] of numbers.entries()) {
     const unit = numbers.find((number, j) => i !== j && count > 1 && number >= count && close(number * count, found.amount));
-    if (unit !== undefined && (price === null || found.amount > price)) return { ...next, amount: Math.round(unit), sure: true };
+    if (unit !== undefined && (price === null || found.amount > price)) return { ...next, amount: unit, sure: true };
   }
   return { ...next, sure: next.sure && (price === null || found.amount < price) };
 }

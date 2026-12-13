@@ -54,7 +54,7 @@ export const metadata: Metadata = {
     template: "%s · Collabo",
   },
   description:
-    "Collabo speeds up the collaboration workflow between KOLs, brands and booking agencies.",
+    "Collabo speeds up the collaboration workflow between creators, brands and agencies.",
 };
 
 export const viewport: Viewport = {
