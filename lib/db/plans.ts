@@ -46,13 +46,10 @@ export type BillDocument = {
   createdBy: string;
   createdAt: Date;
   paidAt: Date | null;
-  dueAt: Date | null;
   campaignId?: string;
   campaignName?: string;
   plan?: { kind: AccountKind; interval: Interval };
-  payout?: { payeeId: string; payeeKey: AccountKey; amount: number; fee: number; note: string; release: PayoutRelease };
-  /** Commission: who got the money outside Collabo. */
-  payeeKey?: AccountKey;
+  payout?: { payeeId: string; payeeKey: AccountKey; amount: number; note: string; release: PayoutRelease };
   /** The same event never makes two bills. */
   once?: string;
   /** Checkouts nobody finishes are deleted by the database. */
@@ -69,7 +66,6 @@ export type PayoutDocument = {
   payeeId: string;
   payeeKey: AccountKey;
   amount: number;
-  fee: number;
   currency: string;
   note: string;
   release: PayoutRelease;
@@ -156,7 +152,7 @@ async function renew(account: AccountDocument): Promise<AccountDocument> {
     .insertOne({
       _id: new ObjectId(), number: billNumber(), kind: "plan", accountKey: account._id, accountName: await nameOfAccount(account._id), title: `${title} (renewal)`,
       lines: [{ label: title, amount }], amount, currency: PLAN_CURRENCY, status: paid ? "paid" : "failed", provider: account.provider,
-      ...(intent ? { stripeIntent: intent } : {}), createdBy: "", createdAt: now, paidAt: paid ? now : null, dueAt: null, plan: { kind: account.kind, interval }, once,
+      ...(intent ? { stripeIntent: intent } : {}), createdBy: "", createdAt: now, paidAt: paid ? now : null, plan: { kind: account.kind, interval }, once,
     })
     .catch((error) => {
       if ((error as { code?: number }).code !== 11000) throw error;

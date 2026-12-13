@@ -1,4 +1,4 @@
-/* Plans, fees and payments as the API returns them. Shared by API and UI. */
+/* Plans and payments as the API returns them. Shared by API and UI. */
 
 import type { PersonRef } from "@/lib/campaign-types";
 import type { AccountKind, Interval } from "@/lib/plans";
@@ -6,12 +6,11 @@ import type { AccountKind, Interval } from "@/lib/plans";
 /** "test" is Collabo's own practice checkout. Neither one ever moves real money. */
 export type Provider = "test" | "stripe";
 
-export type PaymentKind = "plan" | "payout" | "commission";
-/** open: at the checkout. due: a fee nobody has paid yet. */
-export type BillStatus = "open" | "due" | "paid" | "failed" | "cancelled" | "refunded";
+export type PaymentKind = "plan" | "payout";
+/** open: at the checkout. */
+export type BillStatus = "open" | "paid" | "failed" | "cancelled" | "refunded";
 export const BILL_STATUS_META: Record<BillStatus, { label: string; tone: string }> = {
   open: { label: "Not finished", tone: "muted" },
-  due: { label: "To pay", tone: "warn" },
   paid: { label: "Paid", tone: "ok" },
   failed: { label: "Declined", tone: "danger" },
   cancelled: { label: "Cancelled", tone: "muted" },
@@ -34,7 +33,6 @@ export type Bill = {
   campaign: { id: string; name: string } | null;
   createdAt: string;
   paidAt: string;
-  dueAt: string;
 };
 
 export type Usage = { label: string; used: number; limit: number | null };
@@ -64,7 +62,7 @@ export type PayoutStatus = "held" | "released" | "returned";
 export const PAYOUT_STATUS_META: Record<PayoutStatus, { label: string; tone: string; hint: string }> = {
   held: { label: "Held by Collabo", tone: "warn", hint: "Sent when the brand approves the content or releases the money." },
   released: { label: "Paid out", tone: "ok", hint: "Sent to the receiver." },
-  returned: { label: "Returned", tone: "muted", hint: "The receiver gave it back. The brand got everything back, with the commission." },
+  returned: { label: "Returned", tone: "muted", hint: "The receiver gave it back. The brand got everything back." },
 };
 
 export type PayoutRelease = "approval" | "manual";
@@ -76,8 +74,8 @@ export type Payout = {
   payer: PersonRef | null;
   /** What the receiver gets. */
   amount: number;
-  /** Collabo's commission. null for people on the receiving side. */
-  fee: number | null;
+  /** true for people on the receiving side. */
+  incoming: boolean;
   currency: string;
   note: string;
   release: PayoutRelease;
@@ -91,7 +89,6 @@ export type Payout = {
 export type BillingView = {
   provider: Provider;
   accounts: BillingAccount[];
-  due: Bill[];
   history: Bill[];
   payouts: Payout[];
 };

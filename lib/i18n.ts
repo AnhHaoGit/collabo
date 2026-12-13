@@ -30,7 +30,6 @@ const en = {
   stats: [
     { value: "$0", label: "to start, no card needed" },
     { value: "100%", label: "of the fee goes to the creator" },
-    { value: "15%", label: "commission, paid by the brand" },
     { value: "41", label: "currencies for campaigns" },
   ],
   problem: {
@@ -177,7 +176,7 @@ const en = {
     lead: "Profiles, chat, contracts, content review and order import are free for everyone.",
     popular: "Everything unlocked",
     perMonth: "/month",
-    note: "Prices in US dollars with yearly billing. Cancel any time. On top of what a brand pays creators, Collabo adds a 15% commission. Creators get the full amount.",
+    note: "Prices in US dollars with yearly billing. Cancel any time. Creators get the full amount a brand pays them.",
     plans: [
       {
         name: "Free",
@@ -228,10 +227,6 @@ const en = {
       {
         q: "Does the AI search invent creators?",
         a: "No. The list always comes from real Collabo profiles. AI only puts the matching ones in order and gives the reason for each.",
-      },
-      {
-        q: "Who pays the commission?",
-        a: "The brand. Collabo adds 15% on top of what the brand pays, so the creator gets the full fee you agreed on.",
       },
       {
         q: "Do I need to install anything?",

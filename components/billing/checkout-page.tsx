@@ -47,7 +47,7 @@ export function CheckoutPage({ id }: { id: string }) {
     }
   }
 
-  const waiting = bill?.status === "open" || bill?.status === "due";
+  const waiting = bill?.status === "open";
 
   return (
     <PageShell>

@@ -1,14 +1,5 @@
 /* Plans, prices and what each plan includes. Shared by API and UI. */
 
-import { roundMoney } from "@/lib/money";
-
-/** Collabo earns this share on top of what a brand pays a creator or an agency. */
-export const COMMISSION_PERCENT = 15;
-export const commissionOn = (amount: number, currency: string) => roundMoney((amount * COMMISSION_PERCENT) / 100, currency);
-
-/** Days a brand has to pay the commission on money it paid outside Collabo. */
-export const COMMISSION_DUE_DAYS = 14;
-
 export const INTERVALS = ["month", "year"] as const;
 export type Interval = (typeof INTERVALS)[number];
 export const isInterval = (value: unknown): value is Interval => value === "month" || value === "year";
@@ -51,7 +42,7 @@ export const PLAN_ROWS: Record<AccountKind, PlanRow[]> = {
   creator: [
     { label: "Profile, portfolio and daily statistics", free: true, pro: true },
     { label: "Join campaigns, chat and contracts", free: true, pro: true },
-    { label: "Payments held by Collabo, no fee for you", free: true, pro: true },
+    { label: "Payments held by Collabo", free: true, pro: true },
     { label: "Spotlight at the top of creator search", free: false, pro: true },
     { label: "Pro badge on your card", free: false, pro: true },
     { label: "AI searches a month", free: `${FREE.aiSearches}`, pro: `${PRO.aiSearches}` },

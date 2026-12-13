@@ -558,9 +558,7 @@ export async function decidePayment(space: Space, assetId: string, input: Input)
       : `I could not confirm the ${amount} payment in ${campaignName(space)}: ${note}\n${dashboardLink(space, "media")}`,
   );
   const people = await peopleMap([doc.uploaderId, payment.payeeId]);
-  const value = assetView(space, { ...doc, payment }, people);
-  if (decision === "confirmed") await (await import("@/lib/db/billing")).commissionOnPayment(space, value);
-  return { ok: true, value };
+  return { ok: true, value: assetView(space, { ...doc, payment }, people) };
 }
 
 export async function deleteAsset(space: Space, assetId: string): Promise<Result<null>> {

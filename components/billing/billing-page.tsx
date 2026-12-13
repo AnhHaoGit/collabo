@@ -9,12 +9,12 @@ import { ProBadge, dayText } from "@/components/billing/shared";
 import { Modal } from "@/components/campaigns/controls";
 import { api, errorText } from "@/components/planner/shared";
 import { EmptyState, PageHeader, PageShell } from "@/components/ui";
-import { BILL_STATUS_META, PAYOUT_STATUS_META, type Bill, type BillingAccount, type BillingView, type Payout } from "@/lib/billing-types";
+import { BILL_STATUS_META, PAYOUT_STATUS_META, type BillingAccount, type BillingView, type Payout } from "@/lib/billing-types";
 import { moneyText } from "@/lib/money";
-import { COMMISSION_PERCENT, INTERVALS, INTERVAL_LABEL, PLAN_CURRENCY, PLAN_ROWS, PRICES, monthlyPrice, yearlySaving, yearlySavingPercent, type Interval } from "@/lib/plans";
+import { INTERVALS, INTERVAL_LABEL, PLAN_CURRENCY, PLAN_ROWS, PRICES, monthlyPrice, yearlySaving, yearlySavingPercent, type Interval } from "@/lib/plans";
 
 const usd = (value: number) => moneyText(value, PLAN_CURRENCY);
-const PAID_TEXT: Record<string, string> = { plan: "Paid. Pro is on.", commission: "Commission paid." };
+const PAID_TEXT: Record<string, string> = { plan: "Paid. Pro is on." };
 
 function Cell({ value }: { value: string | boolean }) {
   if (typeof value === "string") return <>{value}</>;
@@ -115,7 +115,7 @@ function PayoutRow({ item, onReturn }: { item: Payout; onReturn: () => void }) {
     <li className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3.5">
       <div className="min-w-0 flex-1 basis-[14rem]">
         <p className="truncate text-[13px] font-medium text-ink"><Link href={`/app/campaigns/${item.campaign.id}/dashboard?tab=media&show=payment`} className="hover:underline">{item.campaign.name}</Link></p>
-        <p className="text-[12px] text-ink-faint">{item.fee === null ? `From ${item.payer?.username ?? "the brand"}` : `To ${item.payee?.username ?? "a former member"}`} · {dayText(item.heldAt)}{item.note ? ` · ${item.note}` : ""}</p>
+        <p className="text-[12px] text-ink-faint">{item.incoming ? `From ${item.payer?.username ?? "the brand"}` : `To ${item.payee?.username ?? "a former member"}`} · {dayText(item.heldAt)}{item.note ? ` · ${item.note}` : ""}</p>
       </div>
       <span className="text-[13.5px] font-semibold tabular-nums text-ink">{moneyText(item.amount, item.currency)}</span>
       <span className="tone-pill" data-tone={meta.tone} title={meta.hint}>{meta.label}</span>
@@ -186,39 +186,16 @@ export function BillingPage() {
   }
 
   const creator = data?.accounts.some((item) => item.kind === "creator");
-  const canPay = (bill: Bill) => data?.accounts.some((item) => item.key === bill.account.key && item.canManage);
 
   return (
     <PageShell>
-      <PageHeader title="Billing" description={creator ? "Your plan and the money brands paid for your work." : "Your plan, the fees to pay and everything you paid."} />
+      <PageHeader title="Billing" description={creator ? "Your plan and the money brands paid for your work." : "Your plan and everything you paid."} />
       {failed ? <div role="alert" className="alert alert-error mb-5 flex flex-wrap items-center justify-between gap-3"><span>{failed}</span><button type="button" className="btn btn-secondary btn-sm" onClick={() => void load()}>Try again</button></div> : null}
       {!data ? (failed ? null : <div className="h-80 animate-pulse rounded-card bg-white/50" />) : (
         <div className="space-y-6">
           <p className="flex items-start gap-2.5 rounded-2xl bg-mist px-4 py-3 text-[12.5px] leading-relaxed text-ink"><FlaskConical className="mt-0.5 h-4 w-4 shrink-0 text-sage-dark" /> Payments are in test mode. No real money moves{data.provider === "stripe" ? ". Use a Stripe test card" : ""}.</p>
 
           {!data.accounts.length ? <EmptyState icon={<Receipt className="h-5 w-5" />} title="No company yet" description="Pro belongs to a brand or an agency. Create or join one first." /> : data.accounts.map((account) => <PlanCard key={`${account.key}:${account.pro}`} account={account} busy={busy} onBuy={(interval) => checkout({ account: account.key, interval })} onChange={(json, done) => change({ account: account.key, ...json }, done)} />)}
-
-          {!creator && data.accounts.length ? (
-            <section className="card p-5 sm:p-6">
-              <h2 className="section-title">Fees to pay</h2>
-              <p className="mt-1 text-[12.5px] text-ink-soft">Collabo earns {COMMISSION_PERCENT}% on top of what a brand pays creators and agencies. Payments made through Collabo already include it.</p>
-              {data.due.length ? (
-                <ul className="mt-3 divide-y divide-line">
-                  {data.due.map((bill) => {
-                    const late = new Date(bill.dueAt) < new Date();
-                    return (
-                      <li key={bill.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3.5">
-                        <div className="min-w-0 flex-1 basis-[14rem]"><p className="truncate text-[13px] font-medium text-ink">{bill.title}</p><p className="truncate text-[12px] text-ink-faint">{bill.campaign?.name} · {bill.lines[0]?.label} · {bill.account.name}</p></div>
-                        <span className="tone-pill" data-tone={late ? "danger" : "warn"}>{late ? "Late since" : "Due"} {dayText(bill.dueAt)}</span>
-                        <span className="text-[13.5px] font-semibold tabular-nums text-ink">{moneyText(bill.amount, bill.currency)}</span>
-                        {canPay(bill) ? <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => checkout({ bill: bill.id })}>Pay</button> : null}
-                      </li>
-                    );
-                  })}
-                </ul>
-              ) : <p className="mt-4 text-[13px] text-ink-faint">Nothing to pay.</p>}
-            </section>
-          ) : null}
 
           {data.accounts.length ? (
             <section className="card p-5 sm:p-6">

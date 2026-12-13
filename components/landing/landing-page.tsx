@@ -147,7 +147,7 @@ export function LandingPage() {
                 {t.hero.note}
               </p>
 
-              <dl className="mt-10 grid max-w-[32rem] grid-cols-2 gap-x-6 gap-y-5 border-t border-line pt-7 sm:grid-cols-4 sm:gap-x-4">
+              <dl className="mt-10 grid max-w-[32rem] grid-cols-3 gap-x-4 border-t border-line pt-7">
                 {t.stats.map((stat) => (
                   <div key={stat.label}>
                     <dt className="sr-only">{stat.label}</dt>

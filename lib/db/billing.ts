@@ -8,9 +8,8 @@ import type { PublicUser } from "@/lib/db/users";
 import { logAction, type Result, type Space } from "@/lib/db/workspace";
 import type { Bill, BillingAccount, BillingView, Payout, PayoutRelease, Provider } from "@/lib/billing-types";
 import { currencyOf, moneyText, roundMoney } from "@/lib/money";
-import { COMMISSION_DUE_DAYS, COMMISSION_PERCENT, FREE, PLAN_CURRENCY, PRICES, PRO, addInterval, commissionOn, isInterval, type AccountKind } from "@/lib/plans";
+import { FREE, PLAN_CURRENCY, PRICES, PRO, addInterval, isInterval, type AccountKind } from "@/lib/plans";
 import { createSession, hasLiveKey, readSession, refund, stripeReady } from "@/lib/stripe";
-import type { CampaignAsset } from "@/lib/workspace-types";
 
 type Input = Record<string, unknown>;
 type User = Pick<PublicUser, "id" | "username" | "role" | "avatarUrl">;
@@ -49,7 +48,7 @@ function billView(doc: BillDocument): Bill {
   return {
     id: String(doc._id), number: doc.number, kind: doc.kind, title: doc.title, lines: doc.lines, amount: doc.amount, currency: doc.currency, status: doc.status, provider: doc.provider,
     account: { key: doc.accountKey, name: doc.accountName }, campaign: doc.campaignId ? { id: doc.campaignId, name: doc.campaignName ?? "" } : null,
-    createdAt: doc.createdAt.toISOString(), paidAt: doc.paidAt?.toISOString() ?? "", dueAt: doc.dueAt?.toISOString() ?? "",
+    createdAt: doc.createdAt.toISOString(), paidAt: doc.paidAt?.toISOString() ?? "",
   };
 }
 
@@ -57,7 +56,7 @@ async function payoutViews(docs: PayoutDocument[], viewer: { id: string; leads: 
   const people = await peopleMap(docs.flatMap((doc) => [doc.payeeId, doc.payerId]));
   return docs.map((doc) => ({
     id: String(doc._id), campaign: { id: doc.campaignId, name: doc.campaignName }, payee: people.get(doc.payeeId) ?? null, payer: people.get(doc.payerId) ?? null,
-    amount: doc.amount, fee: viewer.pays(doc.payerKey) ? doc.fee : null, currency: doc.currency, note: doc.note, release: doc.release, status: doc.status,
+    amount: doc.amount, incoming: !viewer.pays(doc.payerKey), currency: doc.currency, note: doc.note, release: doc.release, status: doc.status,
     heldAt: doc.heldAt.toISOString(), closedAt: doc.closedAt?.toISOString() ?? "",
     canRelease: doc.status === "held" && viewer.leads(doc.campaignId), canReturn: doc.status === "held" && doc.payeeId === viewer.id,
   }));
@@ -67,11 +66,10 @@ export async function billingView(user: User): Promise<BillingView> {
   const owners = await ownersOf(user);
   const keys = owners.map((owner) => owner.key);
   const { bills, payouts } = await billing();
-  await Promise.all((await bills.find({ accountKey: { $in: keys }, status: { $in: ["open", "due"] }, stripeSession: { $exists: true } }).sort({ createdAt: -1 }).limit(5).toArray()).map(checkStripe));
+  await Promise.all((await bills.find({ accountKey: { $in: keys }, status: "open", stripeSession: { $exists: true } }).sort({ createdAt: -1 }).limit(5).toArray()).map(checkStripe));
 
-  const [plans, due, history, paid, searches] = await Promise.all([
+  const [plans, history, paid, searches] = await Promise.all([
     accountsOf(keys),
-    bills.find({ accountKey: { $in: keys }, status: "due" }).sort({ dueAt: 1 }).limit(100).toArray(),
     bills.find({ accountKey: { $in: keys }, status: { $in: ["paid", "failed", "refunded"] } }).sort({ createdAt: -1 }).limit(100).toArray(),
     payouts.find({ $or: [{ payerKey: { $in: keys } }, { payeeKey: { $in: keys } }] }).sort({ heldAt: -1 }).limit(100).toArray(),
     aiSearchesUsed(user.id),
@@ -94,7 +92,7 @@ export async function billingView(user: User): Promise<BillingView> {
   );
   /* Campaign Leads release money on the campaign's own page. */
   const views = await payoutViews(paid, { id: user.id, leads: () => false, pays: (key) => keys.includes(key) });
-  return { provider: provider(), accounts, due: due.map(billView), history: history.map(billView), payouts: views };
+  return { provider: provider(), accounts, history: history.map(billView), payouts: views };
 }
 
 /** One paid bill, for the receipt. Everyone in the company may read it. */
@@ -113,7 +111,7 @@ type NewBill = Pick<BillDocument, "kind" | "accountKey" | "accountName" | "title
 
 async function openBill(user: User, input: NewBill): Promise<BillDocument> {
   const now = new Date();
-  const doc: BillDocument = { ...input, _id: new ObjectId(), number: billNumber(), status: "open", provider: provider(), createdBy: user.id, createdAt: now, paidAt: null, dueAt: null, expiresAt: new Date(now.getTime() + 2 * DAY) };
+  const doc: BillDocument = { ...input, _id: new ObjectId(), number: billNumber(), status: "open", provider: provider(), createdBy: user.id, createdAt: now, paidAt: null, expiresAt: new Date(now.getTime() + 2 * DAY) };
   await (await billing()).bills.insertOne(doc);
   return doc;
 }
@@ -153,23 +151,12 @@ export async function buyPlan(user: User, input: Input): Promise<Result<{ url: s
   return checkoutUrl(await openBill(user, { kind: "plan", accountKey: key, accountName: name, title, lines: [{ label: title, amount }], amount, currency: PLAN_CURRENCY, plan: { kind, interval: input.interval } }));
 }
 
-/** Pays a commission that is due. */
-export async function payDue(user: User, id: string): Promise<Result<{ url: string }>> {
-  const _id = objectId(id);
-  const bill = _id ? await (await billing()).bills.findOne({ _id, status: "due" }) : null;
-  if (!bill) return fail("We couldn't find this fee. It may be paid already.", 404);
-  const found = await managed(user, bill.accountKey);
-  if (!found.ok) return found;
-  if (bill.stripeSession && (await checkStripe(bill))) return fail("This fee is paid already.", 409);
-  return checkoutUrl(bill);
-}
-
-/** A bill at the practice checkout. Only the person who opened it, or a company admin for a fee, can pay it. */
+/** A bill at the practice checkout. Only the person who opened it, or someone who manages the account, can pay it. */
 async function atCheckout(user: User, id: string): Promise<BillDocument | null> {
   const _id = objectId(id);
   const bill = _id ? await (await billing()).bills.findOne({ _id }) : null;
   if (!bill) return null;
-  if (bill.createdBy === user.id && bill.kind !== "commission") return bill;
+  if (bill.createdBy === user.id) return bill;
   return (await managed(user, bill.accountKey)).ok ? bill : null;
 }
 
@@ -182,7 +169,7 @@ export async function readCheckout(user: User, id: string): Promise<(Bill & { ba
 export async function payTest(user: User, id: string, input: Input): Promise<Result<{ url: string }>> {
   const bill = await atCheckout(user, id);
   if (!bill) return fail("We couldn't find this payment.", 404);
-  if (bill.status !== "open" && bill.status !== "due") return fail("This payment is already finished.", 409);
+  if (bill.status !== "open") return fail("This payment is already finished.", 409);
   if (bill.provider !== "test" || provider() !== "test") return fail("This payment goes through Stripe. Start it again.", 409);
   if (input.card !== "works") return fail("The test card was declined. Nothing was paid. Try the other card.", 402);
   if (bill.payout && !(await stillOpen(bill))) return fail("This person is no longer in the campaign, so the payment was stopped.", 409);
@@ -223,7 +210,7 @@ async function complete(bill: BillDocument, stripe?: { intent: string; customer:
   const { accounts, bills, payouts } = await billing();
   const now = new Date();
   const won = await bills.findOneAndUpdate(
-    { _id: bill._id, status: { $in: ["open", "due"] } },
+    { _id: bill._id, status: "open" },
     { $set: { status: "paid", paidAt: now, ...(stripe ? { stripeIntent: stripe.intent } : {}) }, $unset: { expiresAt: "" } },
   );
   if (!won) return false;
@@ -244,9 +231,9 @@ async function complete(bill: BillDocument, stripe?: { intent: string; customer:
   }
 
   if (bill.payout) {
-    const { payeeId, payeeKey, amount, fee, note, release } = bill.payout;
+    const { payeeId, payeeKey, amount, note, release } = bill.payout;
     const campaign = { campaignId: bill.campaignId!, campaignName: bill.campaignName! };
-    await payouts.insertOne({ _id: new ObjectId(), billId: String(bill._id), ...campaign, payerId: bill.createdBy, payerKey: bill.accountKey, payeeId, payeeKey, amount, fee, currency: bill.currency, note, release, status: "held", heldAt: now, closedAt: null, closedBy: "" });
+    await payouts.insertOne({ _id: new ObjectId(), billId: String(bill._id), ...campaign, payerId: bill.createdBy, payerKey: bill.accountKey, payeeId, payeeKey, amount, currency: bill.currency, note, release, status: "held", heldAt: now, closedAt: null, closedBy: "" });
     const sum = moneyText(amount, bill.currency);
     const document = await findCampaign(campaign.campaignId);
     if (document) await logPayout(document, bill.createdBy, `paid ${sum} into Collabo for ${(await peopleMap([payeeId])).get(payeeId)?.username ?? "a partner"}`);
@@ -285,10 +272,9 @@ export async function changePlan(user: User, input: Input): Promise<Result<null>
 
 /** Why a company can't be deleted yet, or nothing when it can. Its plan stops renewing. */
 export async function closeAccount(companyId: string): Promise<string> {
-  const { accounts, bills, payouts } = await billing();
+  const { accounts, payouts } = await billing();
   const key = companyKey(companyId);
   if (await payouts.findOne({ status: "held", $or: [{ payerKey: key }, { payeeKey: key }] })) return "Collabo still holds money for this company. Release or return it first.";
-  if (await bills.findOne({ accountKey: key, status: "due" })) return "This company still has fees to pay in Billing.";
   await accounts.updateOne({ _id: key }, { $set: { renews: false } });
   return "";
 }
@@ -317,15 +303,14 @@ export async function startPayout(space: Space, user: User, input: Input): Promi
   if (!payeeKey) return fail("Pick a creator or agency member of this campaign.");
   /* Agencies have no content of their own to approve. */
   const release: PayoutRelease = input.release === "approval" && payeeKey.startsWith("user:") ? "approval" : "manual";
-  const fee = commissionOn(amount, currency);
   const payee = (await peopleMap([payeeId])).get(payeeId)?.username ?? "a partner";
   const campaignName = campaign.fields.overview.name || "Untitled campaign";
   const brand = await findCompanyById(campaign.brandId);
   return checkoutUrl(
     await openBill(user, {
       kind: "payout", accountKey: companyKey(campaign.brandId), accountName: brand?.name ?? campaign.brandSnapshot.name, title: `Payment to ${payee}`,
-      lines: [{ label: `${payee} gets`, amount }, ...(fee ? [{ label: `Collabo commission ${COMMISSION_PERCENT}%`, amount: fee }] : [])], amount: roundMoney(amount + fee, currency), currency,
-      campaignId: space.id, campaignName, payout: { payeeId, payeeKey, amount, fee, note: text(input.note, 300), release },
+      lines: [{ label: `${payee} gets`, amount }], amount, currency,
+      campaignId: space.id, campaignName, payout: { payeeId, payeeKey, amount, note: text(input.note, 300), release },
     }),
   );
 }
@@ -369,7 +354,7 @@ export async function closePayout(space: Space, id: string, input: Input): Promi
   }
   await logAction(space, "payment", release ? `released ${sum} to ${(await peopleMap([doc.payeeId])).get(doc.payeeId)?.username ?? "a partner"}` : `returned ${sum} to the brand`, "media");
   if (release) void notifyDirect(space.viewer.id, doc.payeeId, `💸 ${sum} for “${doc.campaignName}” is released to you.\n${appUrl("/app/billing")}`);
-  else void notifyDirect(space.viewer.id, doc.payerId, `I returned ${sum} for “${doc.campaignName}”. You get it back with the commission.\n${appUrl("/app/billing")}`);
+  else void notifyDirect(space.viewer.id, doc.payerId, `I returned ${sum} for “${doc.campaignName}”. You get all of it back.\n${appUrl("/app/billing")}`);
   return { ok: true, value: null };
 }
 
@@ -388,25 +373,3 @@ export async function releaseOnApproval(space: Space, creatorId: string, content
   await logAction(space, "payment", `released ${sum} by approving the content`, "media");
   void notifyDirect(space.viewer.id, doc.payeeId, `💸 Your content is approved, so ${sum} for “${doc.campaignName}” is released to you.\n${appUrl("/app/billing")}`);
 }
-
-/** A brand paid a partner outside Collabo and the partner confirmed it: the commission is due. */
-export async function commissionOnPayment(space: Space, asset: CampaignAsset): Promise<void> {
-  const { payment, uploader } = asset;
-  const payer = space.campaign.members.find((member) => member.userId === uploader?.id);
-  const payeeKey = payment?.payee ? payeeIn(space, payment.payee.id) : null;
-  if (!payment || payment.status !== "confirmed" || payer?.origin !== "brand" || !payeeKey) return;
-  const fee = commissionOn(payment.amount, payment.currency);
-  if (!fee) return;
-  const now = new Date();
-  const brand = await findCompanyById(space.campaign.brandId);
-  await (await billing()).bills
-    .insertOne({
-      _id: new ObjectId(), number: billNumber(), kind: "commission", accountKey: companyKey(space.campaign.brandId), accountName: brand?.name ?? space.campaign.brandSnapshot.name,
-      title: `Commission on a payment to ${payment.payee!.username}`, lines: [{ label: `${COMMISSION_PERCENT}% of ${moneyText(payment.amount, payment.currency)}`, amount: fee }], amount: fee, currency: payment.currency,
-      status: "due", provider: provider(), createdBy: uploader!.id, createdAt: now, paidAt: null, dueAt: new Date(now.getTime() + COMMISSION_DUE_DAYS * DAY), campaignId: space.id, campaignName: space.campaign.fields.overview.name, payeeKey, once: `asset:${asset.id}`,
-    })
-    .catch((error) => {
-      if ((error as { code?: number }).code !== 11000) throw error;
-    });
-}
-

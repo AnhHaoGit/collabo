@@ -8,7 +8,6 @@ import { api, errorText } from "@/components/planner/shared";
 import { timeAgo } from "@/components/files/shared";
 import { ASSET_CATEGORY_META, PAYMENT_STATUS_META, type CampaignAsset } from "@/lib/workspace-types";
 import type { Attachment } from "@/lib/chat-types";
-import { COMMISSION_PERCENT } from "@/lib/plans";
 import { CURRENCY_CODES, exampleAmount, formatAmount, moneyText } from "@/lib/money";
 import { MoneyInput, useCampaignPlace } from "@/components/campaigns/money";
 import { PayoutsPanel } from "@/components/campaigns/workspace/payouts-panel";
@@ -243,7 +242,6 @@ export function MediaTab({ campaignId, data }: TabProps) {
                   <span className="field-label">Reference <span className="font-normal text-ink-faint">(optional)</span></span>
                   <input className="field" placeholder="Transfer code, invoice no." maxLength={120} value={draft.reference} onChange={(event) => setDraft({ ...draft, reference: event.target.value })} />
                 </label>
-                {data.me.origin === "brand" ? <p className="text-[12px] leading-relaxed text-ink-faint sm:col-span-2">When the receiver confirms, a {COMMISSION_PERCENT}% commission shows up in Billing. It is the same when you pay with Collabo, but then Collabo also holds the money for you.</p> : null}
               </div>
             ) : null}
             <DropZone
