@@ -1,26 +1,9 @@
-import { callModel, models, readJson } from "@/lib/ai-search";
+import { askModel } from "@/lib/ai-search";
 import { COMMENT_KINDS, type CommentKind } from "@/lib/comment-types";
 
 const BATCH = 50;
 
-async function ask(prompt: string, schema: object): Promise<Record<string, unknown> | null> {
-  const key = process.env.GEMINI_API_KEY?.trim();
-  if (!key) return null;
-  const body = JSON.stringify({
-    contents: [{ role: "user", parts: [{ text: prompt }] }],
-    generationConfig: { temperature: 0, maxOutputTokens: 6000, responseMimeType: "application/json", responseSchema: schema, thinkingConfig: { thinkingLevel: "low" } },
-  });
-  for (const model of models()) {
-    try {
-      const answer = await callModel(model, key, body);
-      const parsed = answer === null ? null : readJson(answer);
-      if (parsed && typeof parsed === "object") return parsed as Record<string, unknown>;
-    } catch (error) {
-      console.warn(`[comments] ${model} failed: ${(error as Error).message}`);
-    }
-  }
-  return null;
-}
+const ask = (prompt: string, schema: object) => askModel("comments", prompt, schema);
 
 const KINDS_SCHEMA = { type: "OBJECT", properties: { items: { type: "ARRAY", items: { type: "OBJECT", properties: { i: { type: "INTEGER" }, kind: { type: "STRING", enum: [...COMMENT_KINDS] } }, required: ["i", "kind"] } } }, required: ["items"] };
 

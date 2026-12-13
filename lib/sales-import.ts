@@ -150,6 +150,10 @@ export type ImportOptions = {
   amount: AmountKind;
   /** Product name in the file → product of this campaign. Missing or "" leaves the line out. */
   products: Record<string, string>;
+  /** Status in the file → status here. A missing one is read by its words. */
+  statuses?: Record<string, OrderStatus>;
+  /** The same for the cancel or return column. "none" leaves the order's own status. */
+  issues?: Record<string, OrderStatus | "none">;
   /** Every order belongs to this creator. "" reads the code column. */
   creatorId: string;
   partners: SalesPartner[];
@@ -190,8 +194,8 @@ export function buildLines(rows: Cell[][], options: ImportOptions): ImportResult
       status: "pending",
       code: String(at(row, "code")).trim().slice(0, 60),
     };
-    const issue = toStatus(at(row, "issue"));
-    raw.status = issue === "cancelled" || issue === "returned" ? issue : toStatus(at(row, "status")) ?? "pending";
+    const issue = options.issues?.[String(at(row, "issue")).trim()] ?? toStatus(at(row, "issue"));
+    raw.status = issue === "cancelled" || issue === "returned" ? issue : options.statuses?.[String(at(row, "status")).trim()] ?? toStatus(at(row, "status")) ?? "pending";
     /* Also drops the line of explanations some shops put under the header. */
     if (!raw.orderNo || !raw.day || !raw.label || raw.units <= 0 || !Number.isFinite(raw.amount) || raw.amount < 0) {
       skipped.unreadable += 1;

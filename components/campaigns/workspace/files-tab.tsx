@@ -3,14 +3,14 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "react-toastify";
-import { Download, ExternalLink, FilePlus2, FolderOpen, Search, Sheet, Trash2, Upload } from "lucide-react";
+import { Download, ExternalLink, FilePlus2, FolderOpen, LayoutTemplate, Lock, Search, Sheet, Trash2, Upload } from "lucide-react";
 import { Modal, formatBytes } from "@/components/campaigns/controls";
 import { ContextMenu, useMenu } from "@/components/files/context-menu";
 import { useFileActions } from "@/components/files/file-actions";
 import { FileCard, createFile } from "@/components/files/files-hub";
 import { KindIcon, timeAgo } from "@/components/files/shared";
 import { api, errorText } from "@/components/planner/shared";
-import type { DocumentSummary } from "@/lib/doc-types";
+import { TEMPLATES, type DocumentSummary, type TemplateId } from "@/lib/doc-types";
 import type { CampaignAsset } from "@/lib/workspace-types";
 import { DropZone, EmptyBox, ListSkeleton, PersonLine, SectionHead, fileHref, uploadAll, useList, type TabProps } from "@/components/campaigns/workspace/shared";
 
@@ -91,14 +91,15 @@ export function FilesTab({ campaignId, data, refresh }: TabProps) {
   const [creating, setCreating] = useState("");
   const [uploading, setUploading] = useState("");
   const [postOpen, setPostOpen] = useState(false);
+  const [templatesOpen, setTemplatesOpen] = useState(false);
   const { menu, close, openAt } = useMenu();
   const actions = useFileActions({ onDeleted: () => void refresh(), onDuplicated: () => void refresh() });
 
-  async function create(kind: "doc" | "sheet", template: "brief" | "content-plan" | "blank-doc" | "blank-sheet") {
+  async function create(kind: "doc" | "sheet", template: TemplateId, isPrivate = false) {
     setCreating(template);
     try {
-      const result = await createFile(kind, template, { campaignId });
-      toast.success(kind === "doc" ? "Doc created on the dashboard." : "Sheet created on the dashboard.");
+      const result = await createFile(kind, template, isPrivate ? { fillFrom: campaignId } : { campaignId });
+      toast.success(isPrivate ? "Created in your Files. Only you can see it." : kind === "doc" ? "Doc created on the dashboard." : "Sheet created on the dashboard.");
       router.push(`/app/files/${result.id}`);
     } catch (err) {
       toast.error(errorText(err));
@@ -135,6 +136,7 @@ export function FilesTab({ campaignId, data, refresh }: TabProps) {
       <section>
         <SectionHead title="Docs & sheets" hint="Edited together in Collabo. Right-click a file for copy, print, download and more.">
           <button type="button" className="btn btn-secondary btn-sm" onClick={() => setPostOpen(true)}><Upload className="h-3.5 w-3.5" /> From my files</button>
+          <button type="button" className="btn btn-secondary btn-sm" disabled={Boolean(creating)} onClick={() => setTemplatesOpen(true)}><LayoutTemplate className="h-3.5 w-3.5" /> Templates</button>
           <button type="button" className="btn btn-secondary btn-sm" disabled={Boolean(creating)} onClick={() => create("doc", "brief")}><FilePlus2 className="h-3.5 w-3.5" /> {creating === "brief" ? "Creating…" : "Brief"}</button>
           <button type="button" className="btn btn-secondary btn-sm" disabled={Boolean(creating)} onClick={() => create("sheet", "content-plan")}><Sheet className="h-3.5 w-3.5" /> {creating === "content-plan" ? "Creating…" : "Schedule"}</button>
           <button type="button" className="btn btn-primary btn-sm" disabled={Boolean(creating)} onClick={() => create("doc", "blank-doc")}><FilePlus2 className="h-3.5 w-3.5" /> {creating === "blank-doc" ? "Creating…" : "Blank doc"}</button>
@@ -181,6 +183,22 @@ export function FilesTab({ campaignId, data, refresh }: TabProps) {
       </section>
 
       <PostFileModal open={postOpen} onClose={() => setPostOpen(false)} campaignId={campaignId} onPosted={() => void refresh()} />
+      <Modal open={templatesOpen} onClose={() => (creating ? undefined : setTemplatesOpen(false))} size="lg" title="Start from a template" description="Names of this campaign and its products are filled in where they fit.">
+        <ul className="grid gap-2 sm:grid-cols-2">
+          {TEMPLATES.map((item) => (
+            <li key={item.id}>
+              <button type="button" className="flex h-full w-full items-start gap-3 rounded-2xl border border-line bg-white/70 px-4 py-3 text-left transition-colors hover:border-moss disabled:opacity-60" disabled={Boolean(creating)} onClick={() => create(item.kind, item.id, item.money)}>
+                <KindIcon kind={item.kind} size="sm" />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[13.5px] font-medium text-ink">{creating === item.id ? "Creating…" : item.title}</span>
+                  <span className="block text-[11.5px] leading-snug text-ink-faint">{item.description}</span>
+                  {item.money ? <span className="mt-1 flex items-center gap-1 text-[11.5px] font-medium text-sage-dark"><Lock className="h-3 w-3" /> Only you, until you share it</span> : null}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </Modal>
       <ContextMenu menu={menu} onClose={close} />
       {actions.dialog}
     </div>

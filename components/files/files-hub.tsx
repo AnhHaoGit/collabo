@@ -17,8 +17,8 @@ import { DOC_KIND_META, PAIR_META, TEMPLATES, type DocKind, type DocumentSummary
 type Scope = "all" | "mine" | "shared";
 type CampaignItem = { id: string; name: string; brand: string; status: string };
 
-export function createFile(kind: "doc" | "sheet", template: TemplateId, extra: { campaignId?: string } = {}) {
-  return api<{ id: string }>("/api/documents", { method: "POST", json: { kind, template, campaignId: extra.campaignId, campaignAccess: "edit" } });
+export function createFile(kind: "doc" | "sheet", template: TemplateId, extra: { campaignId?: string; /** Uses this campaign's names, but the file stays private. */ fillFrom?: string } = {}) {
+  return api<{ id: string }>("/api/documents", { method: "POST", json: { kind, template, campaignId: extra.campaignId, fillFrom: extra.fillFrom, campaignAccess: "edit" } });
 }
 
 /** A file tile. Pass `onMenu` to get the "⋯" button and the right-click menu. */

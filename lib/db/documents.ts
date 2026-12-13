@@ -557,18 +557,28 @@ export async function syncDocument(id: string, viewer: Viewer & { avatarUrl?: st
 
 export async function createDocument(
   viewer: Viewer,
-  input: { kind: unknown; template: unknown; title: unknown; campaignId: unknown; campaignAccess: unknown },
+  input: { kind: unknown; template: unknown; title: unknown; campaignId: unknown; campaignAccess: unknown; fillFrom?: unknown },
 ): Promise<DocResult<string>> {
   const kind = input.kind === "sheet" ? "sheet" : input.kind === "doc" ? "doc" : null;
   if (!kind) return fail("Pick a doc or a sheet.");
   const template = TEMPLATES.find((item) => item.id === input.template && item.kind === kind)?.id ?? (kind === "doc" ? "blank-doc" : "blank-sheet");
   let campaignId: string | null = null;
   let campaignName = "";
+  let products: string[] = [];
+  const fill = (campaign: CampaignDocument) => {
+    campaignName = campaign.fields.overview.name;
+    products = campaign.fields.products.items.map((item) => item.name.trim()).filter(Boolean);
+  };
   if (typeof input.campaignId === "string" && input.campaignId) {
     const campaign = await findCampaign(input.campaignId);
     if (!campaign || !isMember(campaign, viewer.id)) return fail("You can only post to campaigns you are part of.", 403);
     campaignId = String(campaign._id);
-    campaignName = campaign.fields.overview.name;
+    fill(campaign);
+  } else if (typeof input.fillFrom === "string" && input.fillFrom) {
+    /* Uses the campaign's names but stays private. */
+    const campaign = await findCampaign(input.fillFrom);
+    if (!campaign || !isMember(campaign, viewer.id)) return fail("You can only use campaigns you are part of.", 403);
+    fill(campaign);
   }
   const title =
     text(input.title, DOC_LIMITS.title).trim() ||
@@ -578,8 +588,8 @@ export async function createDocument(
     kind,
     title: title.slice(0, DOC_LIMITS.title),
     ownerId: viewer.id,
-    html: kind === "doc" ? templateHtml(template as TemplateId, campaignName) : "",
-    sheet: kind === "sheet" ? templateSheet(template as TemplateId) : null,
+    html: kind === "doc" ? templateHtml(template as TemplateId, campaignName, products) : "",
+    sheet: kind === "sheet" ? templateSheet(template as TemplateId, products) : null,
     contract: null,
     campaignId,
     campaignAccess: campaignId ? (input.campaignAccess === "view" ? "view" : "edit") : null,

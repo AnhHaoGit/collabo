@@ -2,10 +2,12 @@
 
 import { useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "react-toastify";
-import { Plus, Trash2 } from "lucide-react";
+import { FileUp, Plus, Trash2 } from "lucide-react";
 import { Avatar } from "@/components/avatar";
 import { Modal, NumberInput, TagInput, Toggle } from "@/components/campaigns/controls";
 import { api, errorText } from "@/components/planner/shared";
+import { CostFile } from "@/components/campaigns/workspace/cost-file";
+import type { CostFinding, CostKind } from "@/lib/sales-read";
 import { BUDGET_LINES, formatVnd } from "@/lib/campaign-types";
 import { NO_COSTS, ORDER_STATUSES, ORDER_STATUS_LABEL, SALES_CHANNELS, SALES_LIMITS, type SalesView, type SpendLine } from "@/lib/sales-types";
 
@@ -18,7 +20,7 @@ function Group({ title, hint, children }: { title: string; hint: string; childre
   return (
     <fieldset className="grid min-w-0 gap-3">
       <legend className="text-[13.5px] font-semibold text-ink">{title}</legend>
-      <p className="-mt-2 text-[12px] leading-relaxed text-ink-soft">{hint}</p>
+      <p className="text-[12px] leading-relaxed text-ink-soft">{hint}</p>
       {children}
     </fieldset>
   );
@@ -53,6 +55,36 @@ export function CostsForm({ url, view, onClose, onSaved }: FormProps) {
   const [spend, setSpend] = useState<SpendDraft[]>(saved.spend);
   const [share, setShare] = useState(saved.shareWithAgency);
   const [busy, setBusy] = useState(false);
+  const [reading, setReading] = useState(false);
+
+  /** Writes what a file says over the form. Everything the file does not mention stays. */
+  function fill(found: CostFinding[]) {
+    const of = (kind: CostKind) => found.filter((row) => row.kind === kind);
+    const sum = (rows: CostFinding[]) => rows.reduce((all, row) => all + row.amount, 0);
+    setProducts((rows) => rows.map((row) => ({ ...row, cost: of("product").find((item) => item.productId === row.id)?.amount ?? row.cost })));
+    setChannels((rows) => rows.map((row) => {
+      const percent = of("shop_percent").filter((item) => item.channel === row.channel);
+      const fixed = of("shop_fixed").filter((item) => item.channel === row.channel);
+      return { ...row, percent: percent.length ? String(Math.round(sum(percent) * 100) / 100) : row.percent, fixed: fixed.length ? sum(fixed) : row.fixed };
+    }));
+    if (of("per_order").length) setPerOrder(sum(of("per_order")));
+    if (of("per_return").length) setPerReturn(sum(of("per_return")));
+    /* Reading the same file again updates its lines instead of adding them twice. */
+    const next = [...spend];
+    const used = new Set<string>();
+    for (const row of of("campaign")) {
+      const label = row.label.slice(0, SALES_LIMITS.label);
+      const at = next.findIndex((line) => !used.has(line.id) && line.creatorId === row.creatorId && line.label.trim().toLowerCase() === label.toLowerCase());
+      const line = { id: at >= 0 ? next[at].id : crypto.randomUUID(), label, amount: row.amount, creatorId: row.creatorId };
+      used.add(line.id);
+      if (at >= 0) next[at] = line;
+      else next.push(line);
+    }
+    setSpend(next.slice(0, SALES_LIMITS.spend));
+    if (next.length > SALES_LIMITS.spend) toast.warn(`Only ${SALES_LIMITS.spend} campaign costs fit. ${next.length - SALES_LIMITS.spend} were left out.`);
+    toast.info("The form is filled in. Check it, then save.");
+    setReading(false);
+  }
 
   const budgetLines = view.budget?.lines.length ? view.budget.lines : view.budget?.total ? [{ label: "Campaign budget", amount: view.budget.total }] : [];
   const total = spend.reduce((sum, line) => sum + (line.amount ?? 0), 0);
@@ -93,9 +125,15 @@ export function CostsForm({ url, view, onClose, onSaved }: FormProps) {
     }
   }
 
+  if (reading) return <CostFile url={url} view={view} onClose={() => setReading(false)} onUse={fill} />;
+
   return (
     <Modal open onClose={() => (busy ? undefined : onClose())} size="lg" title="Costs" description="Collabo uses these to work out profit. Creators never see them." footer={<Footer form="sales-costs" busy={busy} label="Save costs" onClose={onClose} />}>
       <form id="sales-costs" className="grid gap-7" onSubmit={submit}>
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-cream/50 px-4 py-3">
+          <p className="min-w-0 text-[12.5px] leading-relaxed text-ink-soft">Have the costs in a file? Read them from Excel, CSV, or a doc or sheet on Collabo.</p>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setReading(true)}><FileUp className="h-3.5 w-3.5" /> Fill from a file</button>
+        </div>
         <Group title="Cost of one unit" hint="What the brand pays to make or buy each product.">
           {products.length ? products.map((product) => (
             <label key={product.id} className="grid items-center gap-1.5 sm:grid-cols-[minmax(0,1fr)_12rem] sm:gap-4">

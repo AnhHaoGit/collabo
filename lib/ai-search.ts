@@ -140,6 +140,26 @@ export async function callModel(model: string, key: string, body: string): Promi
     .join("");
 }
 
+/** One question with a JSON answer. null when there is no key or no model answers. */
+export async function askModel(tag: string, prompt: string, schema: object, maxOutputTokens = 6000): Promise<Record<string, unknown> | null> {
+  const key = process.env.GEMINI_API_KEY?.trim();
+  if (!key) return null;
+  const body = JSON.stringify({
+    contents: [{ role: "user", parts: [{ text: prompt }] }],
+    generationConfig: { temperature: 0, maxOutputTokens, responseMimeType: "application/json", responseSchema: schema, thinkingConfig: { thinkingLevel: "low" } },
+  });
+  for (const model of models()) {
+    try {
+      const answer = await callModel(model, key, body);
+      const parsed = answer === null ? null : readJson(answer);
+      if (parsed && typeof parsed === "object") return parsed as Record<string, unknown>;
+    } catch (error) {
+      console.warn(`[${tag}] ${model} failed: ${(error as Error).message}`);
+    }
+  }
+  return null;
+}
+
 /**
  * Ask the model to order the filtered candidates.
  * Returns null when there is no key, every model fails or the answer is

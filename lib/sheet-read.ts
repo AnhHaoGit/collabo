@@ -1,16 +1,16 @@
-/* Reads .csv and .xlsx order files inside the browser. The file itself never
+/* Reads .csv and .xlsx files inside the browser. An order file itself never
    leaves the computer, because shop exports hold names, phones and addresses. */
 
 export type Cell = string | number;
 
 const MAX_XML = 120 * 1024 * 1024;
 
-export async function readSheet(file: File, maxRows: number): Promise<Cell[][]> {
+export async function readSheets(file: File, maxRows: number): Promise<{ name: string; rows: Cell[][] }[]> {
   const bytes = new Uint8Array(await file.arrayBuffer());
   if (bytes[0] === 0x50 && bytes[1] === 0x4b) return readXlsx(bytes, maxRows);
   if (bytes[0] === 0xd0 && bytes[1] === 0xcf) throw new Error("This is an old .xls file or it has a password. Save it as .xlsx or .csv first.");
   const utf16 = bytes[0] === 0xff && bytes[1] === 0xfe;
-  return readCsv(new TextDecoder(utf16 ? "utf-16le" : "utf-8").decode(bytes), maxRows);
+  return [{ name: "", rows: readCsv(new TextDecoder(utf16 ? "utf-16le" : "utf-8").decode(bytes), maxRows) }];
 }
 
 /* ------------------------------------------------------------------ */
@@ -94,7 +94,7 @@ function columnOf(reference: string): number {
   return index - 1;
 }
 
-async function readXlsx(bytes: Uint8Array, maxRows: number): Promise<Cell[][]> {
+async function readXlsx(bytes: Uint8Array, maxRows: number): Promise<{ name: string; rows: Cell[][] }[]> {
   const open = await unzip(bytes);
   const book = await open("xl/workbook.xml");
   if (!book) throw new Error("This is not an Excel workbook.");
@@ -102,7 +102,7 @@ async function readXlsx(bytes: Uint8Array, maxRows: number): Promise<Cell[][]> {
   const strings = await open("xl/sharedStrings.xml");
   const shared = strings ? all(xml(strings), "si").map(textOf) : [];
 
-  let best: Cell[][] = [];
+  const sheets: { name: string; rows: Cell[][] }[] = [];
   for (const sheet of all(xml(book), "sheet")) {
     const id = Array.from(sheet.attributes).find((attribute) => attribute.localName === "id")?.value ?? "";
     const target = links.get(id);
@@ -122,8 +122,7 @@ async function readXlsx(bytes: Uint8Array, maxRows: number): Promise<Cell[][]> {
       if (filled.some((value) => value !== "")) rows.push(filled);
       if (rows.length > maxRows) break;
     }
-    /* Exports often start with a cover sheet: the orders are on the longest one. */
-    if (rows.length > best.length) best = rows;
+    if (rows.length) sheets.push({ name: sheet.getAttribute("name") ?? "", rows });
   }
-  return best;
+  return sheets;
 }

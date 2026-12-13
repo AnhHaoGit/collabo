@@ -1,6 +1,7 @@
 /* Shared types for Files: docs, sheets and booking contracts. */
 
 import type { CompanyRef, PersonRef } from "@/lib/campaign-types";
+import { COST_TYPE_LABEL, type CostKind } from "@/lib/sales-read";
 
 export type DocKind = "doc" | "sheet" | "contract";
 export type DocAccess = "view" | "edit";
@@ -253,17 +254,34 @@ export type TemplateId =
   | "rate-card"
   | "content-plan"
   | "payments"
-  | "shortlist";
+  | "shortlist"
+  | "script"
+  | "product-guide"
+  | "cost-summary"
+  | "report"
+  | "orders"
+  | "costs"
+  | "budget"
+  | "samples";
 
-export const TEMPLATES: { id: TemplateId; kind: Exclude<DocKind, "contract">; title: string; description: string }[] = [
+/** `money`: holds costs or orders, so a copy made in a campaign stays private until its owner shares it. */
+export const TEMPLATES: { id: TemplateId; kind: Exclude<DocKind, "contract">; title: string; description: string; money?: boolean }[] = [
   { id: "blank-doc", kind: "doc", title: "Blank doc", description: "Start from an empty page." },
   { id: "brief", kind: "doc", title: "Campaign brief", description: "Goal, key message, do's and don'ts, timeline." },
   { id: "meeting", kind: "doc", title: "Meeting notes", description: "Agenda, decisions and action items." },
+  { id: "script", kind: "doc", title: "Video script", description: "Hook, scenes, lines and the call to buy." },
+  { id: "product-guide", kind: "doc", title: "Product guide", description: "Facts, claims and how to show the product." },
+  { id: "report", kind: "doc", title: "Wrap-up report", description: "Results, what worked and what comes next." },
+  { id: "cost-summary", kind: "doc", title: "Cost summary", description: "Costs in a table that Sales can read.", money: true },
   { id: "blank-sheet", kind: "sheet", title: "Blank sheet", description: "An empty grid with formulas." },
   { id: "rate-card", kind: "sheet", title: "Rate card", description: "Deliverables, unit price and totals." },
   { id: "content-plan", kind: "sheet", title: "Content schedule", description: "Who posts what, where and when." },
   { id: "payments", kind: "sheet", title: "Payment tracker", description: "Milestones, amounts and paid status." },
   { id: "shortlist", kind: "sheet", title: "KOL shortlist", description: "Creators, followers, rate and status." },
+  { id: "orders", kind: "sheet", title: "Order list", description: "Orders to import into Sales.", money: true },
+  { id: "costs", kind: "sheet", title: "Campaign costs", description: "All costs, ready to read into Sales.", money: true },
+  { id: "budget", kind: "sheet", title: "Budget plan", description: "Planned and actual amounts, side by side.", money: true },
+  { id: "samples", kind: "sheet", title: "Sample tracker", description: "Products sent to creators and their status." },
 ];
 
 let counter = 0;
@@ -280,7 +298,75 @@ function blankRows(count: number, width: number): string[][] {
   return Array.from({ length: count }, () => Array.from({ length: width }, () => ""));
 }
 
-export function templateSheet(id: TemplateId): SheetData {
+/** Cost lines every campaign starts from. Amounts are left for the person to fill in. */
+function costLines(products: string[]): [CostKind, string][] {
+  return [
+    ...(products.length ? products.slice(0, 60) : [""]).map((name): [CostKind, string] => ["product", name]),
+    ["shop_percent", "TikTok Shop"],
+    ["shop_fixed", "TikTok Shop"],
+    ["shop_percent", "Shopee"],
+    ["shop_fixed", "Shopee"],
+    ["per_order", "Packing and delivery"],
+    ["per_return", "Lost on each return"],
+    ["campaign", "Creator fee"],
+    ["campaign", "Ads"],
+    ["campaign", "Samples"],
+  ];
+}
+
+/** `products` fills in the product names of a campaign. */
+export function templateSheet(id: TemplateId, products: string[] = []): SheetData {
+  /* A list to pick from keeps names exact. Long names would be cut in it, so those stay text. */
+  const productColumn = (name: string) => (products.length && products.length <= DOC_LIMITS.statusOptions && products.every((item) => item.length <= 40) ? col(name, "status", 220, [...new Set(products)]) : col(name, "text", 220));
+  if (id === "orders") {
+    const columns = [
+      col("Order number", "text", 150),
+      col("Order date", "date", 130),
+      productColumn("Product name"),
+      col("Quantity", "number", 100),
+      col("Amount paid", "currency", 150),
+      col("Order status", "status", 140, ["Delivered", "On the way", "Returned", "Cancelled"]),
+      col("Code", "text", 140),
+    ];
+    return { columns, rows: blankRows(30, columns.length), frozen: 0 };
+  }
+  if (id === "costs") {
+    const columns = [
+      col("Type", "status", 170, Object.values(COST_TYPE_LABEL)),
+      col("Name", "text", 230),
+      col("Amount", "number", 140),
+      col("Creator", "text", 150),
+      col("Notes", "text", 220),
+    ];
+    return { columns, rows: [...costLines(products).map(([kind, name]) => [COST_TYPE_LABEL[kind], name, "", "", ""]), ...blankRows(5, columns.length)], frozen: 0 };
+  }
+  if (id === "budget") {
+    const columns = [
+      col("Cost", "text", 200),
+      col("Paid to", "text", 160),
+      col("Planned", "currency", 150),
+      col("Actual", "currency", 150),
+      col("Left", "currency", 150),
+      col("Status", "status", 130, ["Planned", "Approved", "Paid"]),
+      col("Notes", "text", 200),
+    ];
+    const names = ["Creator fees", "Ads", "Samples", "Production", "Gifts and vouchers", "Other"];
+    const rows = [...names.map((name, index) => [name, "", "", "", `=C${index + 1}-D${index + 1}`, "Planned", ""]), ["Total", "", `=SUM(C1:C${names.length})`, `=SUM(D1:D${names.length})`, `=SUM(E1:E${names.length})`, "", ""]];
+    return { columns, rows, frozen: 0 };
+  }
+  if (id === "samples") {
+    const columns = [
+      col("Creator", "text", 160),
+      productColumn("Product"),
+      col("Qty", "number", 80),
+      col("Sent on", "date", 130),
+      col("Tracking number", "text", 170),
+      col("Status", "status", 140, ["To send", "Sent", "Received", "Sent back"]),
+      col("Post by", "date", 130),
+      col("Notes", "text", 200),
+    ];
+    return { columns, rows: blankRows(12, columns.length), frozen: 0 };
+  }
   if (id === "rate-card") {
     const columns = [
       col("Platform", "status", 140, CONTRACT_PLATFORMS),
@@ -344,8 +430,51 @@ export function templateSheet(id: TemplateId): SheetData {
   return { columns, rows: blankRows(20, columns.length), frozen: 0 };
 }
 
-export function templateHtml(id: TemplateId, campaignName = ""): string {
+export function templateHtml(id: TemplateId, campaignName = "", products: string[] = []): string {
   const name = campaignName ? escapeText(campaignName) : "Campaign";
+  const table = (head: string[], rows: string[][]) => `<table><tbody><tr>${head.map((cell) => `<th>${cell}</th>`).join("")}</tr>${rows.map((row) => `<tr>${row.map((cell) => `<td>${cell}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+  if (id === "cost-summary") {
+    return [
+      `<h1>${name} — costs</h1>`,
+      `<p>Fill in the Amount column. Write money in VND and shop fees in percent. Empty rows are skipped. Then open Sales, Costs, Fill from a file.</p>`,
+      table(["Type", "Name", "Amount", "Creator"], costLines(products).map(([kind, label]) => [COST_TYPE_LABEL[kind], escapeText(label), "", ""])),
+      `<h2>Notes</h2><p></p>`,
+    ].join("");
+  }
+  if (id === "script") {
+    return [
+      `<h1>${name} — video script</h1>`,
+      `<p><strong>Creator:</strong> </p><p><strong>Platform and length:</strong> </p><p><strong>Post date:</strong> </p>`,
+      `<h2>Hook (first 3 seconds)</h2><p>What makes people stop scrolling?</p>`,
+      `<h2>Scenes</h2>`,
+      table(["Time", "What we see", "What is said", "Text on screen"], [["0–3s", "", "", ""], ["3–15s", "", "", ""], ["15–40s", "", "", ""], ["40–60s", "", "", ""]]),
+      `<h2>Call to buy</h2><p>Where to buy, and the creator's code.</p>`,
+      `<h2>Caption and hashtags</h2><p></p>`,
+      `<h2>Before posting</h2><ul><li>The post is marked as advertising</li><li>The link or code works</li><li>No claims outside the product guide</li></ul>`,
+    ].join("");
+  }
+  if (id === "product-guide") {
+    return [
+      `<h1>${name} — product guide</h1>`,
+      ...(products.length ? products.slice(0, 20) : ["Product name"]).map((product) => `<h2>${escapeText(product)}</h2>${table(["Detail", "Answer"], [["What it does", ""], ["Who it is for", ""], ["Ingredients or materials", ""], ["How to use it", ""], ["Price and offer", ""], ["Where to buy", ""]])}`),
+      `<h2>Say</h2><ul><li></li></ul>`,
+      `<h2>Don't say</h2><ul><li>Anything the brand can't prove</li></ul>`,
+      `<h2>Common questions</h2><p><strong>Question:</strong> </p><p><strong>Answer:</strong> </p>`,
+    ].join("");
+  }
+  if (id === "report") {
+    return [
+      `<h1>${name} — wrap-up report</h1>`,
+      `<h2>In short</h2><p>Three sentences: what we did, what came out, what we do next.</p>`,
+      `<h2>Results</h2>`,
+      table(["Measure", "Goal", "Result"], [["Views", "", ""], ["Reactions", "", ""], ["Orders", "", ""], ["Revenue", "", ""], ["Cost", "", ""], ["Profit", "", ""]]),
+      `<h2>Creators</h2>`,
+      table(["Creator", "Views", "Orders", "Work again?"], [["", "", "", ""], ["", "", "", ""]]),
+      `<h2>What worked</h2><ul><li></li></ul>`,
+      `<h2>What did not</h2><ul><li></li></ul>`,
+      `<h2>Next steps</h2><ul><li>Who — what — by when</li></ul>`,
+    ].join("");
+  }
   if (id === "brief") {
     return [
       `<h1>${name} — brief</h1>`,
