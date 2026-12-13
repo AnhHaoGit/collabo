@@ -147,6 +147,9 @@ export async function createCompany(
   return toCompanyView({ ...document, _id: result.insertedId }, creatorId);
 }
 
+/** For people who do not work with this company yet. */
+export const withoutContact = (company: CompanyView): CompanyView => ({ ...company, email: "", phone: "" });
+
 export async function listCompaniesForUser(
   userId: string,
 ): Promise<CompanyView[]> {

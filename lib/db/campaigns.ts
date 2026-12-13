@@ -5,6 +5,7 @@ import { agencyOfUser, findCompanyById, listCompanies, listCompaniesForUser } fr
 import { findUserProfileById, findUsersByIds, type PublicUser } from "@/lib/db/users";
 import { stripPrivateFields } from "@/lib/campaign-parse";
 import { appUrl, notifyDirect } from "@/lib/db/notify";
+import { creatorLimit } from "@/lib/db/plans";
 import {
   APPLICATION_STATUS_LABEL,
   APPLY_LIMITS,
@@ -214,7 +215,7 @@ export function canSee(document: CampaignDocument, userId: string, brandIds: str
   return document.status !== "draft" && document.visibility === "public";
 }
 
-function isOpenStatus(status: CampaignStatus): boolean {
+export function isOpenStatus(status: CampaignStatus): boolean {
   return status === "recruiting" || status === "active";
 }
 
@@ -542,7 +543,10 @@ export async function buildCampaignView(
   ]);
 
   const contactUser = contactId ? byId.get(contactId) : undefined;
+  /* Contact details are for people in the campaign and the brand's team. */
+  const contactShown = full || viewerInfo.sameBrand;
   const own = full ? document.fields : stripPrivateFields(document.fields);
+  if (!contactShown) own.resources = { ...own.resources, contactEmail: "", contactPhone: "", contactZalo: "" };
   const fields = { ...own, overview: { ...own.overview, currency: currencyOf(own), timezone: zoneOf(own) } };
   const res = document.fields.resources;
 
@@ -564,7 +568,7 @@ export async function buildCampaignView(
     contact: contactUser
       ? {
           ...personOf(contactUser, contactId),
-          email: res.contactEmail || contactUser.email,
+          email: contactShown ? res.contactEmail || contactUser.email : "",
         }
       : null,
     views: document.views ?? 0,
@@ -1038,7 +1042,7 @@ export async function listApplications(
   });
 }
 
-export type DecideResult = "ok" | "missing" | "decided" | "locked" | "left";
+export type DecideResult = "ok" | "missing" | "decided" | "locked" | "left" | "full";
 
 export async function decideApplication(
   document: CampaignDocument,
@@ -1091,6 +1095,8 @@ export async function decideApplication(
     await apps.updateOne({ _id: application._id }, { $set: { status: "approved", decidedBy: actor.id, decidedAt: now } });
     return "ok";
   }
+
+  if (application.origin === "kol" && (await creatorLimit(document))) return "full";
 
   const collection = await campaigns();
   const lockNow = application.origin === "agency" && !document.lockedAgencyId;
@@ -1375,6 +1381,8 @@ export async function sendInvite(
   if (!isLead(document, actor.id)) return { ok: false, error: "Only Campaign Leads can invite people.", status: 403 };
   const eligible = await inviteEligibility(document, input.userId);
   if (!eligible.ok) return { ok: false, error: eligible.reason, status: 409 };
+  const full = eligible.origin === "kol" ? await creatorLimit(document) : "";
+  if (full) return { ok: false, error: full, status: 402 };
   const message = input.message.trim();
   if (message.length > INVITE_LIMITS.message) return { ok: false, error: `Keep the note under ${INVITE_LIMITS.message} characters.`, status: 422 };
   if (input.offeredFee !== null && (!Number.isFinite(input.offeredFee) || input.offeredFee < 0 || input.offeredFee > 100_000_000_000)) {
@@ -1460,6 +1468,11 @@ export async function respondToInvite(document: CampaignDocument, viewer: Viewer
       await collection.updateOne({ _id: invite._id }, { $set: { status: "expired", respondedAt: now } });
       return { ok: false, error: "The campaign now works with another agency, so the invitation closed.", status: 409 };
     }
+  }
+
+  if (invite.origin === "kol" && !memberOf(document, viewer.id)) {
+    const full = await creatorLimit(document);
+    if (full) return { ok: false, error: full, status: 402 };
   }
 
   const lockNow = invite.origin === "agency" && !document.lockedAgencyId && Boolean(companyId);

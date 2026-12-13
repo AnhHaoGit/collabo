@@ -4,6 +4,7 @@ import { getDatabase } from "@/lib/mongodb";
 import { isAiConfigured } from "@/lib/ai-search";
 import { sortComments, summarizeComments } from "@/lib/comment-ai";
 import { COMMENT_KINDS, COMMENT_LIMITS, cleanComment, type CommentKind, type CommentsView } from "@/lib/comment-types";
+import { campaignIsPro, needsPro } from "@/lib/db/plans";
 import { logAction, type Result, type Space } from "@/lib/db/workspace";
 
 type CommentDocument = { _id?: ObjectId; campaignId: string; postId: string; creatorId: string; mark: string; text: string; kind: CommentKind; addedBy: string; createdAt: Date };
@@ -33,6 +34,7 @@ const youtubeKey = () => process.env.YOUTUBE_API_KEY?.trim() ?? "";
 const scopeOf = (space: Space) => (space.me.origin === "kol" ? { creatorId: space.viewer.id } : {});
 
 export async function commentsOf(space: Space): Promise<CommentsView> {
+  if (!(await campaignIsPro(space.campaign))) return { pro: false, ready: isAiConfigured(), readable: [], comments: [], summary: null };
   const { comments, summaries, posts } = await collections();
   const scope = { campaignId: space.id, ...scopeOf(space) };
   const [rows, summary, youtube] = await Promise.all([
@@ -41,6 +43,7 @@ export async function commentsOf(space: Space): Promise<CommentsView> {
     youtubeKey() ? posts.find({ ...scope, platform: "YouTube" }, { projection: { _id: 1 } }).toArray() : [],
   ]);
   return {
+    pro: true,
     ready: isAiConfigured(),
     readable: youtube.map((post) => String(post._id)),
     comments: rows.map(({ _id, postId, text, kind }) => ({ id: String(_id), postId, text, kind })),
@@ -68,6 +71,7 @@ async function readYouTube(videoId: string): Promise<string[] | null> {
 /** { postId, text } with one comment per line, or { postId, read: true }. */
 export async function addComments(space: Space, input: Record<string, unknown>): Promise<Result<{ added: number; repeated: number; unsorted: number }>> {
   if (!isAiConfigured()) return fail("The AI is not set up on this server yet.", 503);
+  if (!(await campaignIsPro(space.campaign))) return needsPro("Sorting comments with AI");
   const { comments, posts } = await collections();
   const postId = typeof input.postId === "string" && ObjectId.isValid(input.postId) ? input.postId : "";
   const post = postId ? await posts.findOne({ _id: new ObjectId(postId), campaignId: space.id, ...scopeOf(space) }) : null;

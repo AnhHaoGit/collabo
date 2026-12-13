@@ -1,8 +1,10 @@
+import { createHash } from "node:crypto";
 import { jsonError } from "@/lib/api-response";
 import { MAX_AI_CANDIDATES, isAiConfigured, rankWithAi } from "@/lib/ai-search";
 import { appliedCampaignIds, listPublicCampaigns } from "@/lib/db/campaigns";
 import { listCompanies } from "@/lib/db/companies";
 import { getFavouriteIds } from "@/lib/db/favourites";
+import { aiSearchTurn, spotlightIds } from "@/lib/db/plans";
 import { listProfiles } from "@/lib/db/users";
 import {
   campaignCard,
@@ -24,6 +26,7 @@ import {
   type SearchKind,
   type SearchResult,
 } from "@/lib/search-types";
+import { PRO } from "@/lib/plans";
 import { getCurrentUser } from "@/lib/session";
 
 type Payload = {
@@ -66,6 +69,15 @@ function readFilters(raw: unknown): SearchFilters {
   }
 
   return result;
+}
+
+const SPOTLIGHT_SIZE = 3;
+
+/** A different order every hour, so each creator in the Spotlight gets a fair turn. */
+function takeTurns(cards: SearchCard[]): SearchCard[] {
+  const hour = Math.floor(Date.now() / 3_600_000);
+  const place = (id: string) => createHash("sha1").update(`${hour}:${id}`).digest("hex");
+  return [...cards].sort((a, b) => place(a.id).localeCompare(place(b.id))).slice(0, SPOTLIGHT_SIZE);
 }
 
 async function loadCards(
@@ -137,6 +149,7 @@ export async function POST(request: Request) {
   let ai: SearchResult["ai"] = "off";
   let note = "";
   let summary = "";
+  let limit = 0;
 
   /* 2. Then the text query. AI orders the filtered list; keyword match is the fallback. */
   if (query) {
@@ -145,7 +158,11 @@ export async function POST(request: Request) {
       .map((card, index) => ({ card, index, score: keywordScore(card, query) }))
       .sort((a, b) => b.score - a.score || a.index - b.index);
 
-    if (isAiConfigured()) {
+    const turn = isAiConfigured() && prepared.length ? await aiSearchTurn(current, query, { kind, filters }) : null;
+
+    if (turn && !turn.allowed) {
+      limit = turn.limit;
+    } else if (turn) {
       const ranked = await rankWithAi(
         kind,
         query,
@@ -153,6 +170,7 @@ export async function POST(request: Request) {
       );
 
       if (ranked) {
+        await turn.count();
         const byId = new Map(cards.map((card) => [card.id, card]));
         cards = ranked.items.flatMap((item): SearchCard[] => {
           const card = byId.get(item.id);
@@ -173,7 +191,9 @@ export async function POST(request: Request) {
         .filter((entry) => entry.score > 0)
         .map((entry) => ({ ...entry.card, score: entry.score }));
 
-      if (ai === "fallback") {
+      if (limit) {
+        note = `You used your ${limit} AI searches for this month. Results use keyword matching.${limit < PRO.aiSearches ? " Pro has more. See Billing." : ""}`;
+      } else if (ai === "fallback") {
         note = "The AI service did not answer. Results use keyword matching.";
       } else {
         note = "AI ranking needs GEMINI_API_KEY. Results use keyword matching.";
@@ -186,7 +206,8 @@ export async function POST(request: Request) {
 
   const favouriteIds = await getFavouriteIds(current.id, kind);
   const favouriteSet = new Set(favouriteIds);
-  cards = cards.map((card) => ({ ...card, favourite: favouriteSet.has(card.id) }));
+  const promoted = kind === "kol" ? await spotlightIds() : null;
+  cards = cards.map((card) => ({ ...card, favourite: favouriteSet.has(card.id), ...(promoted?.pro.has(card.id) ? { pro: true } : {}) }));
 
   const total = cards.length;
   const pageCount = Math.max(1, Math.ceil(total / SEARCH_PAGE_SIZE));
@@ -197,6 +218,7 @@ export async function POST(request: Request) {
 
   const result: SearchResult = {
     kind,
+    spotlight: promoted && page === 1 ? takeTurns(cards.filter((card) => promoted.spotlight.has(card.id))).map(publicCard) : [],
     items: cards.slice(start, start + SEARCH_PAGE_SIZE).map(publicCard),
     total,
     page,

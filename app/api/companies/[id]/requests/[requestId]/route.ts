@@ -1,6 +1,6 @@
 import { jsonError } from "@/lib/api-response";
 import { currentViewer } from "@/lib/campaign-api";
-import { findCompanyById, isCompanyAdmin, listCompaniesForUser } from "@/lib/db/companies";
+import { findCompanyById, isCompanyAdmin, listCompaniesForUser, withoutContact } from "@/lib/db/companies";
 import { getJoinRequest } from "@/lib/db/company-requests";
 
 type RouteContext = { params: Promise<{ id: string; requestId: string }> };
@@ -20,6 +20,6 @@ export async function GET(_request: Request, context: RouteContext) {
     company: { id: String(company._id), name: company.name, logoUrl: company.logoUrl },
     request: found.request,
     profile: found.profile,
-    companies,
+    companies: companies.map(withoutContact),
   });
 }

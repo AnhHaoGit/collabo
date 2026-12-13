@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { toast } from "react-toastify";
 import { MessageSquareText, Trash2 } from "lucide-react";
+import { ProLock, useUnlock } from "@/components/billing/shared";
 import { Modal } from "@/components/campaigns/controls";
 import { api, errorText } from "@/components/planner/shared";
 import { NoData, Panel, RankBars, percent } from "@/components/campaigns/workspace/charts";
@@ -85,6 +86,7 @@ export function CommentsPanel({ campaignId, posts }: { campaignId: string; posts
     }
     void run();
   }, [load]);
+  useUnlock(data?.pro === false, load);
 
   async function act(work: () => Promise<unknown>) {
     try {
@@ -94,6 +96,8 @@ export function CommentsPanel({ campaignId, posts }: { campaignId: string; posts
       toast.error(errorText(err));
     }
   }
+
+  if (data && !data.pro) return <ProLock title="What people say" text="Paste the comments of a post and AI shows who wants to buy, who asks the price and who complains." />;
 
   const ids = new Set(posts.map((post) => post.id));
   const comments = (data?.comments ?? []).filter((comment) => ids.has(comment.postId));

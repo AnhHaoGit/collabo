@@ -5,9 +5,12 @@ import {
   getCompanyDetail,
   isCompanyAdmin,
   updateCompany,
+  withoutContact,
 } from "@/lib/db/companies";
 import { parseCompanyFields } from "@/lib/profile";
 import { cancelBrandCampaigns, removeUserFromBrandCampaigns } from "@/lib/db/campaigns";
+import { closeAccount } from "@/lib/db/billing";
+import { companyKey, contactOpen } from "@/lib/db/plans";
 import { closeCompanyInvites } from "@/lib/db/company-invites";
 import { getCurrentUser } from "@/lib/session";
 
@@ -29,8 +32,10 @@ export async function GET(_request: Request, context: RouteContext) {
 
   /* Anyone signed in can read a company profile. Team emails stay private. */
   if (!detail.company.myRole) {
+    const open = await contactOpen(current, companyKey(id));
     return Response.json({
-      company: detail.company,
+      company: open ? detail.company : withoutContact(detail.company),
+      contactHidden: !open && Boolean(detail.company.email || detail.company.phone),
       members: detail.members.map((member) => ({ ...member, email: "" })),
     });
   }
@@ -96,6 +101,9 @@ export async function DELETE(_request: Request, context: RouteContext) {
   if (!isCompanyAdmin(document, current.id)) {
     return jsonError("Only company admins can delete this profile.", 403);
   }
+
+  const open = await closeAccount(id);
+  if (open) return jsonError(open, 409);
 
   const deleted = await deleteCompany(id);
 

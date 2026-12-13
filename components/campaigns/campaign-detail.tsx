@@ -653,6 +653,7 @@ export function CampaignDetail({
                   {f.resources.contactPhone ? <a href={`tel:${f.resources.contactPhone}`} className="flex items-center gap-2 text-ink-soft hover:text-sage-dark"><PhoneIcon className="h-4 w-4" />{f.resources.contactPhone}</a> : null}
                   {f.resources.contactZalo ? <p className="flex items-center gap-2 text-ink-soft"><span className="grid h-4 w-4 place-items-center rounded bg-[#0068ff] text-[8px] font-bold text-[#ffffff]">Z</span>{f.resources.contactZalo}</p> : null}
                 </div>
+                {!campaign.full && !campaign.viewer.sameBrand ? <p className="text-[12.5px] leading-relaxed text-ink-soft">Email and phone open when you join the campaign.</p> : null}
                 <Link href={`/app/search/staff/${campaign.contact.id}`} className="btn btn-secondary btn-sm mt-4">View profile</Link>
               </div>
             ) : (

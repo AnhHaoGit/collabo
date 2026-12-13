@@ -198,6 +198,11 @@ export function SearchExplorer({ kind }: { kind: SearchKind }) {
                   ? { ...item, favourite: data.favourite === true }
                   : item,
               ),
+              spotlight: prev.spotlight.map((item) =>
+                item.id === card.id
+                  ? { ...item, favourite: data.favourite === true }
+                  : item,
+              ),
             }
           : prev,
       );
@@ -211,6 +216,9 @@ export function SearchExplorer({ kind }: { kind: SearchKind }) {
           ? {
               ...prev,
               items: prev.items.map((item) =>
+                item.id === card.id ? { ...item, favourite: card.favourite } : item,
+              ),
+              spotlight: prev.spotlight.map((item) =>
                 item.id === card.id ? { ...item, favourite: card.favourite } : item,
               ),
             }
@@ -432,6 +440,18 @@ export function SearchExplorer({ kind }: { kind: SearchKind }) {
                 }
               />
             </div>
+          ) : null}
+
+          {result?.spotlight.length ? (
+            <section aria-label="Spotlight" className={`accent-soft mt-4 rounded-card p-4 sm:p-5 ${loading ? "opacity-60" : ""}`}>
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                <h2 className="flex items-center gap-1.5 text-[14px] font-semibold"><SparklesIcon className="h-4 w-4" /> Spotlight</h2>
+                <p className="text-[11.5px] text-ink-soft">Promoted · creators with Pro who match your search</p>
+              </div>
+              <div className="mt-3 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                {result.spotlight.map((card) => <ProfileCard key={card.id} card={card} busy={busyId === card.id} onToggleFavourite={toggleFavourite} />)}
+              </div>
+            </section>
           ) : null}
 
           {items.length ? (

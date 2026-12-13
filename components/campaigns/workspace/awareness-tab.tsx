@@ -5,6 +5,7 @@ import { toast } from "react-toastify";
 import { Plus, Trash2 } from "lucide-react";
 import { Modal, NumberInput } from "@/components/campaigns/controls";
 import { PlatformIcon } from "@/components/platform-icon";
+import { ProLock } from "@/components/billing/shared";
 import { api, errorText } from "@/components/planner/shared";
 import { ListSkeleton, SectionHead, type TabProps } from "@/components/campaigns/workspace/shared";
 import { NoData, Panel, TimeChart, compact, full, longDay } from "@/components/campaigns/workspace/charts";
@@ -93,7 +94,17 @@ function SignalPanel({ kind, data, onAdd, onRemove }: { kind: SignalKind; data: 
 }
 
 /** Does the campaign make the brand better known? */
-export function AwarenessTab({ campaignId, go }: TabProps) {
+export function AwarenessTab(props: TabProps) {
+  if (props.data.campaign.pro) return <AwarenessBody {...props} />;
+  return (
+    <section className="space-y-5">
+      <SectionHead title="Awareness" hint="Is the brand better known than before the campaign?" />
+      <ProLock title="Awareness" text="Follow the brand's followers, searches and mentions before, during and after the campaign." />
+    </section>
+  );
+}
+
+function AwarenessBody({ campaignId, go }: TabProps) {
   const { money, today } = useCampaignPlace();
   const url = `/api/campaigns/${campaignId}/awareness`;
   const [data, setData] = useState<Awareness | null>(null);

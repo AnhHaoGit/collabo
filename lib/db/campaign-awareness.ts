@@ -1,6 +1,7 @@
 import { ObjectId, type Collection } from "mongodb";
 import { getDatabase } from "@/lib/mongodb";
 import { findCompanyById } from "@/lib/db/companies";
+import { campaignIsPro, needsPro } from "@/lib/db/plans";
 import { salesView } from "@/lib/db/campaign-sales";
 import { logAction, type Result, type Space } from "@/lib/db/workspace";
 import { SIGNAL_KINDS, type Awareness, type SignalKind } from "@/lib/awareness-types";
@@ -77,6 +78,7 @@ export async function readDueBrands({ brandId, limit }: { brandId?: string; limi
 
 export async function awarenessOf(space: Space): Promise<Result<Awareness>> {
   if (space.me.origin === "kol") return fail("Only the brand and its agency can open this.", 403);
+  if (!(await campaignIsPro(space.campaign))) return needsPro("Awareness");
   const { brandId, fields } = space.campaign;
   await syncAccounts(brandId);
   const { accounts, history, signals } = await collections();
@@ -106,6 +108,7 @@ export async function awarenessOf(space: Space): Promise<Result<Awareness>> {
 /** One number per kind and day. Writing the same day again replaces it. */
 export async function saveSignal(space: Space, input: Record<string, unknown>): Promise<Result<null>> {
   if (space.me.origin === "kol") return fail("Only the brand and its agency can change this.", 403);
+  if (!(await campaignIsPro(space.campaign))) return needsPro("Awareness");
   const kind = SIGNAL_KINDS.find((item) => item === input.kind);
   const day = typeof input.day === "string" && /^20\d{2}-\d{2}-\d{2}$/.test(input.day) && !Number.isNaN(Date.parse(input.day)) ? input.day : "";
   if (!kind) return fail("Pick what you counted.");

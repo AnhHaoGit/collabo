@@ -17,6 +17,7 @@ import {
   type CampaignScope,
 } from "@/lib/db/campaigns";
 import { findCompanyById } from "@/lib/db/companies";
+import { campaignLimit } from "@/lib/db/plans";
 import { currencyOf, roughSize } from "@/lib/money";
 
 const PAGE_SIZE = 12;
@@ -153,6 +154,8 @@ export async function POST(request: Request) {
     if (countIssues(issues)) {
       return Response.json({ error: "Some required fields are still empty.", issues }, { status: 422 });
     }
+    const limit = await campaignLimit(brand.id);
+    if (limit) return jsonError(limit, 402);
   }
 
   /* The contact must be on the brand team; fall back to the creator. */

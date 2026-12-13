@@ -37,7 +37,9 @@ export function CampaignReport({ campaignId }: { campaignId: string }) {
     async function run() {
       try {
         const base = `/api/campaigns/${campaignId}`;
-        const [dashboard, sales, posts, awareness] = await Promise.all([api<DashboardData>(`${base}/dashboard`), api<SalesView>(`${base}/sales`), api<CampaignPosts>(`${base}/posts`), api<{ item: Awareness }>(`${base}/awareness`)]);
+        const dashboard = await api<DashboardData>(`${base}/dashboard`);
+        if (!dashboard.campaign.pro) throw new Error("The PDF report needs Pro. See Billing.");
+        const [sales, posts, awareness] = await Promise.all([api<SalesView>(`${base}/sales`), api<CampaignPosts>(`${base}/posts`), api<{ item: Awareness }>(`${base}/awareness`)]);
         setData({ dashboard, sales, posts, awareness: awareness.item });
         document.title = `${dashboard.campaign.name} report`;
       } catch (err) {

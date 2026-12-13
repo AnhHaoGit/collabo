@@ -8,6 +8,7 @@ import { ChevronsLeft, ChevronsRight } from "lucide-react";
 import { Avatar } from "@/components/avatar";
 import { Brand } from "@/components/brand";
 import {
+  BillingIcon,
   BriefcaseIcon,
   CampaignsIcon,
   ChatIcon,
@@ -34,6 +35,7 @@ const NAV_ITEMS = [
   { href: "/app/favourites", label: "favourites", icon: HeartIcon, exact: false },
   { href: "/app/chats", label: "chats", icon: ChatIcon, exact: false },
   { href: "/app/calendar", label: "workspace", icon: BriefcaseIcon, exact: false },
+  { href: "/app/billing", label: "billing", icon: BillingIcon, exact: false },
 ] as const;
 
 export function Sidebar() {

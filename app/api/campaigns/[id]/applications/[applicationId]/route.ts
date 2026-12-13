@@ -8,7 +8,7 @@ import {
   getApplication,
   isLead,
 } from "@/lib/db/campaigns";
-import { findCompanyById, getCompanyDetail } from "@/lib/db/companies";
+import { findCompanyById, getCompanyDetail, withoutContact } from "@/lib/db/companies";
 import { currencyOf } from "@/lib/money";
 
 type RouteContext = { params: Promise<{ id: string; applicationId: string }> };
@@ -35,7 +35,7 @@ export async function GET(_request: Request, context: RouteContext) {
     if (detail) {
       const member = detail.members.find((item) => item.userId === application.applicant.id);
       agency = {
-        company: detail.company,
+        company: withoutContact(detail.company),
         applicantRole: member?.role ?? null,
         stillMember: Boolean(member),
         campaigns: await agencyCampaigns(application.company.id, viewerBrandIds),

@@ -48,6 +48,8 @@ export type SalesProduct = { id: string; name: string; price: number | null };
 export type SalesBucket = { day: string; channel: SalesChannel; productId: string; creatorId: string; status: OrderStatus; orders: number; units: number; revenue: number };
 
 export type SalesView = {
+  /** Profit, break-even, forecasts and alerts. */
+  pro: boolean;
   access: {
     /** Sees costs and profit, adds orders and codes. */
     money: boolean;

@@ -3,6 +3,8 @@ import { ObjectId, type Collection } from "mongodb";
 import { getDatabase } from "@/lib/mongodb";
 import { appUrl } from "@/lib/db/notify";
 import { logAction, type Result, type Space } from "@/lib/db/workspace";
+import { campaignIsPro } from "@/lib/db/plans";
+import { FREE, PRO } from "@/lib/plans";
 import { LINK_LIMITS, channelOf, cleanTarget, type LinkDay, type TrackLink } from "@/lib/link-types";
 import type { SalesChannel } from "@/lib/sales-types";
 import { DEFAULT_ZONE, dayIn, zoneOf } from "@/lib/zone";
@@ -55,7 +57,9 @@ export async function createLink(space: Space, input: Record<string, unknown>): 
   const creatorId = text(input.creatorId, 40);
   if (!space.campaign.members.some((member) => member.userId === creatorId && member.origin !== "brand")) return fail("Pick the creator who will share this link.");
   const { links } = await collections();
-  if ((await links.countDocuments({ campaignId: space.id })) >= LINK_LIMITS.perCampaign) return fail(`A campaign can have up to ${LINK_LIMITS.perCampaign} links.`, 409);
+  const made = await links.countDocuments({ campaignId: space.id });
+  if (made >= PRO.links) return fail(`A campaign can have up to ${PRO.links} links.`, 409);
+  if (made >= FREE.links && !(await campaignIsPro(space.campaign))) return fail(`The Free plan has ${FREE.links} tracking links in each campaign. Pro has ${PRO.links}. See Billing.`, 402);
   const doc = { campaignId: space.id, target, label: text(input.label, LINK_LIMITS.label), channel: channelOf(target), creatorId, clicks: 0, people: 0, createdBy: space.viewer.id, createdAt: new Date() };
   for (let attempt = 0; ; attempt += 1) {
     const code = randomBytes(5).toString("base64url").replace(/[-_]/g, "x");

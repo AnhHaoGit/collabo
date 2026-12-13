@@ -2,11 +2,14 @@
 
 import { useEffect, useRef, useState } from "react";
 import { toast } from "react-toastify";
-import { BarChart3, CalendarDays, CornerUpLeft, FileText, ListTodo, Loader2, Paperclip, Pencil, Plus, SendHorizontal, Smile, StickyNote, X } from "lucide-react";
+import { BarChart3, CalendarDays, CornerUpLeft, FileText, ListTodo, Loader2, Paperclip, Pencil, Plus, SendHorizontal, ShieldCheck, Smile, StickyNote, X } from "lucide-react";
 import { Avatar } from "@/components/avatar";
 import { EmojiPicker } from "@/components/chat/rich-text";
 import { checkFile, uploadAttachment } from "@/components/chat/chat-utils";
 import { CHAT_LIMITS, formatBytes, previewText, type Attachment, type ChatMessage, type ChatPerson, type ShareKind } from "@/lib/chat-types";
+
+/** An email, a phone number or Zalo. Long amounts of money don't start with 0 or +. */
+const hasContact = (text: string) => /[\w.+-]+@[\w-]+\.[a-z]{2,}|\bzalo\b|(?<![\d.,])(?:\+\d{1,3}|0)(?:[\s.-]?\d){8,11}(?!\d)/i.test(text);
 
 type Pending = { key: string; file: File; preview: string; status: "uploading" | "done" | "error"; attachment?: Attachment };
 
@@ -456,6 +459,11 @@ export function Composer({
           {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <SendHorizontal className="h-4 w-4" />}
         </button>
       </div>
+      {hasContact(text) ? (
+        <p role="status" className="mt-2 flex items-start gap-2 rounded-2xl bg-mist px-3.5 py-2.5 text-[12px] leading-relaxed text-ink">
+          <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-sage-dark" /> Sharing contact details? You can still send this. When you pay with Collabo, the money is held until the work is approved. Outside Collabo nobody holds it for you.
+        </p>
+      ) : null}
       <p className="mt-1.5 hidden text-[10.5px] text-ink-faint sm:block">
         Enter to send · Shift + Enter for a new line{isGroup ? " · @ to mention" : ""} · Photos 8 MB, videos 60 MB, files 20 MB
       </p>

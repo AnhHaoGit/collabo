@@ -6,6 +6,7 @@ export const COMMENT_LABEL: Record<CommentKind, string> = { wants: "Wants to buy
 
 export type PostComment = { id: string; postId: string; text: string; kind: CommentKind };
 export type CommentsView = {
+  pro: boolean;
   /** The server has a key for the AI. */
   ready: boolean;
   /** Posts whose comments can be read without pasting. */

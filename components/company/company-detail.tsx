@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import { Avatar } from "@/components/avatar";
+import { ContactHidden } from "@/components/billing/shared";
 import { FavouriteButton } from "@/components/favourite-button";
 import { Chips } from "@/components/form/chip-select";
 import { SectionCard } from "@/components/form/fields";
@@ -515,7 +516,9 @@ export function CompanyDetailPage({
                   {company.address}
                 </InfoRow>
               ) : null}
-              {!company.email &&
+              {detail?.contactHidden ? <ContactHidden /> : null}
+              {!detail?.contactHidden &&
+              !company.email &&
               !company.phone &&
               !company.website &&
               !company.address ? (

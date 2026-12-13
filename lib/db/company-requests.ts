@@ -178,7 +178,7 @@ export async function getJoinRequest(company: CompanyDocument, requestId: string
   if (!row) return null;
   const [view] = await toViews([row]);
   const profile = await findUserProfileById(row.userId);
-  return { request: view, profile: profile ? { ...profile, email: "", lastLoginAt: "" } : null };
+  return { request: view, profile: profile ? { ...profile, email: "", lastLoginAt: "", contactEmail: "", phone: "" } : null };
 }
 
 export type JoinDecision = "ok" | "missing" | "decided" | "forbidden" | "taken";

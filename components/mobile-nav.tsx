@@ -8,6 +8,7 @@ import { ChevronDown, Menu } from "lucide-react";
 import { Avatar } from "@/components/avatar";
 import { Brand } from "@/components/brand";
 import {
+  BillingIcon,
   BriefcaseIcon,
   CampaignsIcon,
   ChatIcon,
@@ -33,6 +34,7 @@ const NAV_ITEMS = [
 const MORE_ITEMS = [
   { href: "/app/favourites", labelKey: "favourites", icon: HeartIcon },
   { href: "/app/campaigns", labelKey: "campaigns", icon: CampaignsIcon },
+  { href: "/app/billing", labelKey: "billing", icon: BillingIcon },
 ] as const;
 
 /** Small top bar: brand, settings, sign out and the profile picture. Phones only. */
@@ -74,7 +76,7 @@ export function MobileTopBar() {
   );
 }
 
-/** Bottom tab bar: the main pages plus, for brands, a "More" sheet. */
+/** Bottom tab bar: the main pages plus a "More" sheet. */
 export function MobileBottomNav() {
   const pathname = usePathname();
   const { t } = usePreferences();
@@ -85,8 +87,6 @@ export function MobileBottomNav() {
   /* All campaigns is a brand page. */
   const isBrand = session?.user?.role === "brand";
   const extra = MORE_ITEMS.filter((item) => item.href !== "/app/campaigns" || isBrand);
-  /* With a single page left, it takes the place of the More button. */
-  const tabs = isBrand ? NAV_ITEMS : [...NAV_ITEMS, ...extra.map((item) => ({ ...item, exact: false }))];
   const moreActive = extra.some((item) => pathname.startsWith(item.href));
 
   const tabClass = (active: boolean) =>
@@ -149,7 +149,7 @@ export function MobileBottomNav() {
         className="mobile-bottom-nav fixed inset-x-0 bottom-0 z-40 border-t border-line/80 bg-ivory/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden"
       >
         <ul className="grid grid-cols-[repeat(5,minmax(0,1fr))_2rem]">
-          {tabs.map((item) => {
+          {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = item.exact
               ? pathname === item.href
@@ -178,8 +178,7 @@ export function MobileBottomNav() {
               </li>
             );
           })}
-          {isBrand ? (
-            <li>
+          <li>
               <button
                 type="button"
                 className={tabClass(moreActive || moreOpen)}
@@ -192,7 +191,6 @@ export function MobileBottomNav() {
                 <span className="max-w-full truncate">{t.app.more}</span>
               </button>
             </li>
-          ) : null}
           <li className="flex">
             <button
               type="button"

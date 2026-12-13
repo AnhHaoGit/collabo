@@ -46,7 +46,9 @@ export type PostHistoryPoint = PostNumbers & { postId: string; day: string };
 
 export type CampaignPosts = {
   posts: CampaignPost[];
+  /** Only the last days without Pro. */
   history: PostHistoryPoint[];
+  pro: boolean;
   canAdd: boolean;
   /** Agencies and leads may add a link for a creator. */
   canAddForOthers: boolean;

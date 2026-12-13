@@ -22,6 +22,7 @@ import {
   Users,
 } from "lucide-react";
 import { Avatar } from "@/components/avatar";
+import { useUnlock } from "@/components/billing/shared";
 import { BrandLogo, StatusBadge } from "@/components/campaigns/controls";
 import { CampaignDetail } from "@/components/campaigns/campaign-detail";
 import { CampaignMembers } from "@/components/campaigns/campaign-members";
@@ -91,6 +92,8 @@ export function CampaignDashboard({ campaignId }: { campaignId: string }) {
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, [load]);
+
+  useUnlock(data !== null && !data.campaign.pro, load);
 
   useEffect(() => {
     /* Keep the open tab in sight. Only the tab bar moves, never the page. */

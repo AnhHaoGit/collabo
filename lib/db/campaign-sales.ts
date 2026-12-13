@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { ObjectId, type Collection, type Filter } from "mongodb";
+import { campaignIsPro } from "@/lib/db/plans";
 import { getDatabase } from "@/lib/mongodb";
 import { peopleMap } from "@/lib/db/documents";
 import { linksOf } from "@/lib/db/campaign-links";
@@ -127,7 +128,8 @@ export async function salesView(space: Space): Promise<SalesView> {
   const access = accessOf(space, costs);
   const mine = access.own ? { creatorId: space.viewer.id } : {};
   const db = await getDatabase();
-  const [buckets, imports, posts, tracked] = await Promise.all([
+  const [pro, buckets, imports, posts, tracked] = await Promise.all([
+    campaignIsPro(space.campaign),
     orders
       .aggregate<SalesBucket>([
         { $match: { campaignId: space.id, ...mine } },
@@ -161,6 +163,7 @@ export async function salesView(space: Space): Promise<SalesView> {
   const { budget, goals } = space.campaign.fields;
   const timezone = zoneOf(space.campaign.fields);
   return {
+    pro,
     access,
     currency: currencyOf(space.campaign.fields),
     timezone,

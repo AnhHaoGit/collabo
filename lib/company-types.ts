@@ -42,6 +42,8 @@ export type CompanyMemberView = {
 };
 
 export type CompanyDetail = {
+  /** There is an email or phone, but it is not open to this viewer yet. */
+  contactHidden?: boolean;
   company: CompanyView;
   members: CompanyMemberView[];
 };

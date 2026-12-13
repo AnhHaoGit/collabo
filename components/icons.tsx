@@ -406,3 +406,12 @@ export function MoreIcon({ className }: IconProps) {
     </Svg>
   );
 }
+
+export function BillingIcon({ className }: IconProps) {
+  return (
+    <Svg className={className}>
+      <rect x="3.4" y="5.6" width="17.2" height="12.8" rx="2.4" />
+      <path d="M3.4 10h17.2M7 14.8h3.4" />
+    </Svg>
+  );
+}

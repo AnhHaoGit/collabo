@@ -5,7 +5,7 @@ import type { SalesChannel } from "@/lib/sales-types";
 export type TrackLink = { id: string; code: string; url: string; target: string; label: string; channel: SalesChannel; creatorId: string; clicks: number; people: number; createdAt: string };
 export type LinkDay = { day: string; creatorId: string; clicks: number };
 
-export const LINK_LIMITS = { perCampaign: 200, label: 80, target: 1500 };
+export const LINK_LIMITS = { label: 80, target: 1500 };
 
 /** The shop behind an address, so people don't have to pick it. */
 export function channelOf(target: string): SalesChannel {

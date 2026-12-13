@@ -1,4 +1,6 @@
 import { ObjectId, type Collection } from "mongodb";
+import { campaignIsPro } from "@/lib/db/plans";
+import { FREE } from "@/lib/plans";
 import { getDatabase } from "@/lib/mongodb";
 import { peopleMap } from "@/lib/db/documents";
 import { canSubmit, logAction, type Result, type Space } from "@/lib/db/workspace";
@@ -126,7 +128,8 @@ export async function readDuePosts({ campaignId, limit }: { campaignId?: string;
 
 export async function listPosts(space: Space): Promise<CampaignPosts> {
   const { posts, history } = await collections();
-  const since = dayIn(zoneOf(space.campaign.fields), new Date(Date.now() - HISTORY_DAYS * 24 * HOUR));
+  const pro = await campaignIsPro(space.campaign);
+  const since = dayIn(zoneOf(space.campaign.fields), new Date(Date.now() - (pro ? HISTORY_DAYS : FREE.historyDays) * 24 * HOUR));
   const [rows, points] = await Promise.all([
     posts.find({ campaignId: space.id }).sort({ createdAt: -1 }).limit(POST_LIMITS.perCampaign).toArray(),
     history.find({ campaignId: space.id, day: { $gte: since } }).sort({ day: 1 }).toArray(),
@@ -151,6 +154,7 @@ export async function listPosts(space: Space): Promise<CampaignPosts> {
       canDelete: space.lead || row.creatorId === space.viewer.id || row.addedBy === space.viewer.id,
     })),
     history: points.map(({ postId, day, views, likes, comments, shares, saves }) => ({ postId, day, views, likes, comments, shares, saves })),
+    pro,
     canAdd: canSubmit(space),
     canAddForOthers: canSubmit(space) && space.me.origin !== "kol",
     canRefresh: enabled() && rows.some((row) => !reading(row) && row.checkedAt && row.checkedAt.getTime() < cooled),

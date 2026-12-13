@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "react-toastify";
 import { useSession } from "next-auth/react";
+import { ContactHidden } from "@/components/billing/shared";
 import { Avatar } from "@/components/avatar";
 import { FavouriteButton } from "@/components/favourite-button";
 import { MessageButton } from "@/components/message-button";
@@ -65,6 +66,8 @@ type ProfileState = {
   profile: ProfileUser | null;
   companies: CompanyView[];
   agencies: { id: string; name: string }[];
+  /** They have an email or phone, but it is not open to this viewer yet. */
+  contactHidden?: boolean;
 };
 
 function compact(value: number | null) {
@@ -158,6 +161,7 @@ export function ProfileView({
         profile?: ProfileUser;
         companies?: CompanyView[];
         agencies?: { id: string; name: string }[];
+        contactHidden?: boolean;
         error?: string;
       };
 
@@ -178,6 +182,7 @@ export function ProfileView({
         profile: data.profile,
         companies: data.companies ?? [],
         agencies: data.agencies ?? [],
+        contactHidden: data.contactHidden,
       });
     } catch {
       setState({
@@ -823,6 +828,7 @@ export function ProfileView({
 
         <aside className="space-y-5">
           <SectionCard title={copy.sections.contact}>
+            {state.contactHidden ? <div className={profile.website || profile.linkedinUrl ? "mb-5" : ""}><ContactHidden /></div> : null}
             {profile.contactEmail || profile.phone || profile.website || profile.linkedinUrl ? (
               <InfoList>
                 {profile.contactEmail ? (
@@ -876,7 +882,7 @@ export function ProfileView({
                   </InfoRow>
                 ) : null}
               </InfoList>
-            ) : (
+            ) : state.contactHidden ? null : (
               <Empty text={copy.empty.contact} />
             )}
           </SectionCard>

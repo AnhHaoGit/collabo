@@ -18,11 +18,13 @@ import {
   hasAmounts,
   isInvited,
   isLead,
+  isOpenStatus,
   memberOf,
   setCampaignStatus,
   updateCampaignFields,
 } from "@/lib/db/campaigns";
 import { findCompanyById } from "@/lib/db/companies";
+import { campaignLimit } from "@/lib/db/plans";
 import { currencyOf } from "@/lib/money";
 
 export async function GET(request: Request, context: RouteContext) {
@@ -63,6 +65,11 @@ export async function PATCH(request: Request, context: RouteContext) {
     if (campaign.status === "draft") return jsonError("Publish the draft before changing its status.", 409);
     if (!PUBLISHED_STATUSES.includes(status)) return jsonError("Unknown status.", 422);
     if (campaign.status === status) return jsonError("The campaign already has this status.", 409);
+    /* Opening a finished campaign again counts as one more running campaign. */
+    if (isOpenStatus(status) && !isOpenStatus(campaign.status)) {
+      const limit = await campaignLimit(campaign.brandId);
+      if (limit) return jsonError(limit, 402);
+    }
     await setCampaignStatus(campaign, viewer, status);
   } else {
     const fields = parseCampaignFields(payload.fields);
@@ -80,6 +87,11 @@ export async function PATCH(request: Request, context: RouteContext) {
       if (countIssues(issues)) {
         return Response.json({ error: "Some required fields are still empty.", issues }, { status: 422 });
       }
+    }
+
+    if (publish && campaign.status === "draft") {
+      const limit = await campaignLimit(campaign.brandId);
+      if (limit) return jsonError(limit, 402);
     }
 
     const brand = await findCompanyById(campaign.brandId);

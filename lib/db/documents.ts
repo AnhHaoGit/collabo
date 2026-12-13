@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { ObjectId, type Collection, type Filter } from "mongodb";
+import { campaignIsPro } from "@/lib/db/plans";
 import { getDatabase } from "@/lib/mongodb";
 import { findCampaign, type CampaignDocument, type Viewer } from "@/lib/db/campaigns";
 import { findCompanyById, type CompanyDocument } from "@/lib/db/companies";
@@ -1170,7 +1171,8 @@ export async function dispatchContractReminders(): Promise<number> {
 
 export async function campaignDashboard(campaign: CampaignDocument, viewerId: string) {
   const id = String(campaign._id);
-  const [files, people, pairs, agency] = await Promise.all([
+  const [pro, files, people, pairs, agency] = await Promise.all([
+    campaignIsPro(campaign),
     listDocuments(viewerId, { campaignId: id }),
     peopleMap(campaign.members.map((member) => member.userId)),
     sidesIn(campaign, viewerId),
@@ -1179,6 +1181,7 @@ export async function campaignDashboard(campaign: CampaignDocument, viewerId: st
   const contracts = files.filter((file) => file.kind === "contract");
   const documents = files.filter((file) => file.kind !== "contract");
   const me = campaign.members.find((member) => member.userId === viewerId)!;
+  /* `pro` opens the Awareness tab and the report. */
   return {
     campaign: {
       id,
@@ -1190,6 +1193,7 @@ export async function campaignDashboard(campaign: CampaignDocument, viewerId: st
       endDate: campaign.fields.timeline?.endDate ?? "",
       currency: currencyOf(campaign.fields),
       timezone: zoneOf(campaign.fields),
+      pro,
     },
     me: { id: viewerId, role: me.role, origin: me.origin, canContract: pairs.length > 0, lead: me.role === "lead" },
     members: campaign.members

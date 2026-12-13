@@ -34,7 +34,7 @@ function lostRate(buckets: SalesBucket[]): { rate: number; orders: number } {
 }
 
 export function alertsOf(view: SalesView, { start, end, today }: { start: string; end: string; today: string }): Alert[] {
-  if (view.access.own) return [];
+  if (view.access.own || !view.pro) return [];
   const out: Alert[] = [];
   const cash = (value: number) => shortMoney(value, view.currency);
   const name = (id: string) => view.creators.find((person) => person.id === id)?.username ?? "A former member";

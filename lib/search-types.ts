@@ -83,6 +83,8 @@ export type SearchCard = {
   favourite: boolean;
   score: number | null;
   reason: string;
+  /** Creator cards: this creator has Pro. */
+  pro?: boolean;
   /** Staff cards: the person works for an agency, so brands can invite them. */
   agencyMember?: boolean;
   /** Server only: longer text for the AI and keyword matcher. Removed before sending. */
@@ -160,6 +162,8 @@ export type SearchAiState = "on" | "off" | "fallback";
 
 export type SearchResult = {
   kind: SearchKind;
+  /** Creators with Pro who match the search. Shown on top of the first page, marked as promoted. */
+  spotlight: SearchCard[];
   items: SearchCard[];
   total: number;
   page: number;

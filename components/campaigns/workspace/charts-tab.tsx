@@ -5,9 +5,11 @@ import { toast } from "react-toastify";
 import { BarChart3, CircleAlert, ExternalLink, Link2, RefreshCw, Trash2 } from "lucide-react";
 import { Avatar } from "@/components/avatar";
 import { CommentsPanel } from "@/components/campaigns/workspace/comments-panel";
+import { FREE } from "@/lib/plans";
 import { Modal } from "@/components/campaigns/controls";
 import { PlatformIcon } from "@/components/platform-icon";
 import { timeAgo } from "@/components/files/shared";
+import { useUnlock } from "@/components/billing/shared";
 import { api, errorText } from "@/components/planner/shared";
 import { EmptyBox, ListSkeleton, MemberSelect, PersonLine, SectionHead, type TabProps } from "@/components/campaigns/workspace/shared";
 import { Donut, Legend, NoData, Panel, RankBars, Scatter, StackBars, TimeChart, compact, full, longDay, percent, shortDay, type DayValue, type Slice } from "@/components/campaigns/workspace/charts";
@@ -282,6 +284,7 @@ export function ChartsTab({ campaignId, data }: TabProps) {
     }
     void run();
   }, [load]);
+  useUnlock(result?.pro === false, load);
 
   /* Look again while posts are being read. Each answer sets the next look, up to two minutes after the last change. */
   const reading = result?.posts.filter((post) => post.reading).length ?? 0;
@@ -371,8 +374,9 @@ export function ChartsTab({ campaignId, data }: TabProps) {
 
   const noun = METRIC_LABEL[metric];
   const lower = noun.toLowerCase();
+  const shown = result.pro ? period : FREE.historyDays;
   /* One point per day, so the last N points are the last N days. */
-  const points = (kind === "line" ? timelines[metric].totals : timelines[metric].gains).slice(-period);
+  const points = (kind === "line" ? timelines[metric].totals : timelines[metric].gains).slice(-shown);
   const latest = timelines[metric].totals.at(-1);
 
   const group = (key: (post: CampaignPost) => string) => {
@@ -451,8 +455,8 @@ export function ChartsTab({ campaignId, data }: TabProps) {
               action={
                 <div className="flex flex-wrap gap-1.5">
                   {(["line", "columns"] as const).map((item) => <button key={item} type="button" className="chip" data-active={kind === item} aria-pressed={kind === item} onClick={() => setKind(item)}>{item === "line" ? "Total" : "Per day"}</button>)}
-                  <select className="field !w-auto !py-1.5 !text-[12px]" value={period} onChange={(event) => setPeriod(Number(event.target.value))} aria-label="Period">
-                    {PERIODS.map((item) => <option key={item.days} value={item.days}>{item.label}</option>)}
+                  <select className="field !w-auto !py-1.5 !text-[12px]" value={shown} onChange={(event) => setPeriod(Number(event.target.value))} aria-label="Period">
+                    {PERIODS.map((item) => <option key={item.days} value={item.days} disabled={!result.pro && item.days !== FREE.historyDays}>{item.label}{!result.pro && item.days !== FREE.historyDays ? " (Pro)" : ""}</option>)}
                   </select>
                 </div>
               }

@@ -14,7 +14,7 @@ import type { WorkspaceMember } from "@/lib/workspace-types";
 
 /** What /api/campaigns/{id}/dashboard returns. */
 export type DashboardData = {
-  campaign: { id: string; name: string; status: CampaignStatus; brand: CompanyRef; agency: CompanyRef | null; startDate: string; endDate: string; currency: string; timezone: string };
+  campaign: { id: string; name: string; status: CampaignStatus; brand: CompanyRef; agency: CompanyRef | null; startDate: string; endDate: string; currency: string; timezone: string; /** The brand or its agency has Pro. */ pro: boolean };
   me: { id: string; role: CampaignRole; origin: MemberOrigin; canContract: boolean; lead: boolean };
   members: WorkspaceMember[];
   contracts: DocumentSummary[];

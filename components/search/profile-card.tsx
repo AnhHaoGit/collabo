@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { BuildingIcon, HeartIcon, MapPinIcon, SparklesIcon } from "@/components/icons";
 import { useSession } from "next-auth/react";
+import { ProBadge } from "@/components/billing/shared";
 import { BookButton } from "@/components/campaigns/book-button";
 import { MessageButton } from "@/components/message-button";
 import type { SearchCard } from "@/lib/search-types";
@@ -104,8 +105,9 @@ export function ProfileCard({
           </span>
         </div>
 
-        <h3 className="mt-3 truncate text-[15.5px] font-semibold leading-snug text-ink">
-          {card.title}
+        <h3 className="mt-3 flex min-w-0 items-center gap-2 text-[15.5px] font-semibold leading-snug text-ink">
+          <span className="truncate">{card.title}</span>
+          {card.pro ? <ProBadge /> : null}
         </h3>
         {card.subtitle ? (
           <p className="mt-1 line-clamp-2 text-[12.5px] leading-relaxed text-ink-soft">

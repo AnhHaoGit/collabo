@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import { BadgeCheck, CircleAlert, Download, ExternalLink, Images, Plus, Receipt, ShieldCheck, Trash2 } from "lucide-react";
 import { Modal } from "@/components/campaigns/controls";
@@ -8,8 +8,10 @@ import { api, errorText } from "@/components/planner/shared";
 import { timeAgo } from "@/components/files/shared";
 import { ASSET_CATEGORY_META, PAYMENT_STATUS_META, type CampaignAsset } from "@/lib/workspace-types";
 import type { Attachment } from "@/lib/chat-types";
+import { COMMISSION_PERCENT } from "@/lib/plans";
 import { CURRENCY_CODES, exampleAmount, formatAmount, moneyText } from "@/lib/money";
 import { MoneyInput, useCampaignPlace } from "@/components/campaigns/money";
+import { PayoutsPanel } from "@/components/campaigns/workspace/payouts-panel";
 import { DropZone, EmptyBox, ListSkeleton, MediaThumb, MemberSelect, PersonLine, SectionHead, fileHref, uploadAll, useList, when, type TabProps } from "@/components/campaigns/workspace/shared";
 
 type Sub = "work" | "payment" | "proof";
@@ -34,6 +36,14 @@ export function MediaTab({ campaignId, data }: TabProps) {
   const place = useCampaignPlace();
   const [sub, setSub] = useState<Sub>("work");
   const { items, setItems } = useList<CampaignAsset>(`/api/campaigns/${campaignId}/assets?category=${sub}`);
+  /* Billing and the checkout link straight to the payments. */
+  useEffect(() => {
+    async function run() {
+      const wanted = new URLSearchParams(window.location.search).get("show");
+      if (wanted === "payment") setSub(wanted);
+    }
+    void run();
+  }, []);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [busy, setBusy] = useState("");
   const [viewing, setViewing] = useState<CampaignAsset | null>(null);
@@ -113,6 +123,9 @@ export function MediaTab({ campaignId, data }: TabProps) {
         ))}
       </div>
       <p className="mt-2 text-[12px] text-ink-faint">{ASSET_CATEGORY_META[sub].hint}</p>
+
+      {sub === "payment" ? <PayoutsPanel campaignId={campaignId} data={data} /> : null}
+      {sub === "payment" ? <h3 className="mt-6 text-[14px] font-semibold text-ink">Paid outside Collabo</h3> : null}
 
       {sub === "payment" && items?.length ? (
         <div className="mt-4 grid grid-cols-3 gap-3">
@@ -230,6 +243,7 @@ export function MediaTab({ campaignId, data }: TabProps) {
                   <span className="field-label">Reference <span className="font-normal text-ink-faint">(optional)</span></span>
                   <input className="field" placeholder="Transfer code, invoice no." maxLength={120} value={draft.reference} onChange={(event) => setDraft({ ...draft, reference: event.target.value })} />
                 </label>
+                {data.me.origin === "brand" ? <p className="text-[12px] leading-relaxed text-ink-faint sm:col-span-2">When the receiver confirms, a {COMMISSION_PERCENT}% commission shows up in Billing. It is the same when you pay with Collabo, but then Collabo also holds the money for you.</p> : null}
               </div>
             ) : null}
             <DropZone

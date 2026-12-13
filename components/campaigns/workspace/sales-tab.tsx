@@ -1,8 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
+import Link from "next/link";
 import { toast } from "react-toastify";
 import { Check, CircleAlert, Coins, Copy, FileText, PencilLine, Plug, ShoppingBag, Ticket, Upload } from "lucide-react";
+import { ProBadge, ProLock, useUnlock } from "@/components/billing/shared";
 import { Avatar } from "@/components/avatar";
 import { api, errorText } from "@/components/planner/shared";
 import { EmptyBox, ListSkeleton, SectionHead, type TabProps } from "@/components/campaigns/workspace/shared";
@@ -239,13 +241,15 @@ export function SalesTab({ campaignId, data }: TabProps) {
     }
     void run();
   }, [load]);
+  useUnlock(view?.pro === false && !view.access.own, load);
 
   useShopReturn();
 
   const manage = view?.access.money ?? false;
   const header = (
     <SectionHead title="Sales" hint={view?.access.own ? "The orders that came in with your code, and your commission." : "What the campaign sold, what it cost and what is left."}>
-      {view && !view.access.own ? <a className="btn btn-secondary btn-sm" href={`/app/print/campaign/${campaignId}?print=1`} target="_blank" rel="noreferrer"><FileText className="h-3.5 w-3.5" /> PDF report</a> : null}
+      {view && !view.access.own && !view.pro ? <Link className="btn btn-secondary btn-sm" href="/app/billing"><FileText className="h-3.5 w-3.5" /> PDF report <ProBadge /></Link> : null}
+      {view && !view.access.own && view.pro ? <a className="btn btn-secondary btn-sm" href={`/app/print/campaign/${campaignId}?print=1`} target="_blank" rel="noreferrer"><FileText className="h-3.5 w-3.5" /> PDF report</a> : null}
       {manage ? (
         <>
           <button type="button" className="btn btn-secondary btn-sm" onClick={() => setForm("costs")}><Coins className="h-3.5 w-3.5" /> Costs</button>
@@ -270,7 +274,7 @@ export function SalesTab({ campaignId, data }: TabProps) {
   const formProps = { url, view, onClose: () => setForm(null), onSaved: load };
   const modal = form === "costs" ? <CostsForm {...formProps} /> : form === "codes" ? <CodesForm {...formProps} /> : form === "order" ? <OrderForm {...formProps} /> : form === "import" ? <ImportForm {...formProps} /> : form === "link" ? <LinkForm {...formProps} shops={view.shops} /> : form === "shops" ? <ShopsForm {...formProps} /> : null;
 
-  const { costs, access } = view;
+  const { costs, access, pro } = view;
   const people = new Map(view.creators.map((person) => [person.id, person]));
   const sellers = [...new Set([...view.buckets.map((row) => row.creatorId), ...(costs?.spend.map((line) => line.creatorId) ?? [])])];
   const picked = sellers.includes(creator) && creator ? creator : "";
@@ -329,7 +333,7 @@ export function SalesTab({ campaignId, data }: TabProps) {
         <Alerts items={alertsOf(view, run)} />
         {view.links.length || view.posts.length ? <Funnel view={view} sum={sum} creatorId="" /> : null}
         {manage || view.links.length ? <LinksPanel url={url} view={view} creatorId="" onAdd={() => setForm("link")} onChanged={load} /> : null}
-        {manage && costs && costs.products.length ? (
+        {manage && pro && costs && costs.products.length ? (
           <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-2">
             <BreakEvenPanel view={view} sum={sum} spend={spend.amount} onCosts={() => setForm("costs")} />
             <UnitPanel view={view} rate={view.commission} sold={[]} />
@@ -355,7 +359,7 @@ export function SalesTab({ campaignId, data }: TabProps) {
     })
     /* Costs shared by the whole campaign belong to no creator. */
     .filter((row) => row.id || row.sum.orders || row.sum.returned || row.sum.cancelled)
-    .sort((a, b) => (costs && a.profit !== null && b.profit !== null ? b.profit - a.profit : b.sum.revenue - a.sum.revenue));
+    .sort((a, b) => (costs && pro && a.profit !== null && b.profit !== null ? b.profit - a.profit : b.sum.revenue - a.sum.revenue));
   const creatorRows: Row[] = byCreator.map((row) => {
     const person = people.get(row.id);
     const codes = view.partners.find((partner) => partner.creatorId === row.id)?.codes ?? [];
@@ -368,7 +372,7 @@ export function SalesTab({ campaignId, data }: TabProps) {
         { label: "Orders", value: full(row.sum.orders) },
         fact("Revenue", row.sum.revenue),
         fact(`Commission ${commissionOf(row.id, view)}%`, row.sum.commission),
-        ...(costs ? [fact("Spent on them", row.paid), fact(row.profit !== null && row.profit < 0 ? "Loss" : "Profit", row.profit, toneOf(row.profit))] : []),
+        ...(costs ? [fact("Spent on them", row.paid), ...(pro ? [fact(row.profit !== null && row.profit < 0 ? "Loss" : "Profit", row.profit, toneOf(row.profit))] : [])] : []),
       ],
     };
   });
@@ -380,12 +384,12 @@ export function SalesTab({ campaignId, data }: TabProps) {
       id: row.id,
       label: row.name,
       note: row.sum.units ? `${money(row.sum.revenue / row.sum.units)} a unit on average` : "Nothing sold",
-      facts: [{ label: "Units", value: full(row.sum.units) }, fact("Revenue", row.sum.revenue), ...(costs ? [fact("Left after sale costs", row.sum.margin, toneOf(row.sum.margin))] : [])],
+      facts: [{ label: "Units", value: full(row.sum.units) }, fact("Revenue", row.sum.revenue), ...(costs && pro ? [fact("Left after sale costs", row.sum.margin, toneOf(row.sum.margin))] : [])],
     }));
 
   const count = (rows: SalesBucket[]) => rows.reduce((total, row) => total + row.orders, 0);
   const notes: { id: string; text: string; action?: FormName }[] = [];
-  if (costs) {
+  if (costs && pro) {
     if (soldNoCost.length) notes.push({ id: "cost", text: `Profit is hidden until you add the cost of ${soldNoCost.map((product) => product.name).join(", ")}.`, action: "costs" });
     if (goneProduct) notes.push({ id: "gone", text: "Some orders belong to a product that was removed from the campaign, so their cost is unknown. Remove those orders or add the product again." });
     if (noFee.length) notes.push({ id: "fee", text: `No shop fee is set for ${noFee.join(", ")}. It counts as 0, so the profit looks higher than it is.`, action: "costs" });
@@ -422,13 +426,13 @@ export function SalesTab({ campaignId, data }: TabProps) {
       <Alerts items={alertsOf(view, run)} />
 
       <div className={`grid grid-cols-2 gap-3 ${access.own ? "sm:grid-cols-3 xl:grid-cols-5" : "sm:grid-cols-4"}`}>
-        {costs ? <Tile label={profit !== null && profit < 0 ? "Loss" : "Profit"} value={profit === null ? "—" : short(profit)} title={profit === null ? undefined : money(profit)} tone={toneOf(profit)} note={profit === null ? "A cost is missing" : "After all costs"} /> : null}
+        {costs && pro ? <Tile label={profit !== null && profit < 0 ? "Loss" : "Profit"} value={profit === null ? "—" : short(profit)} title={profit === null ? undefined : money(profit)} tone={toneOf(profit)} note={profit === null ? "A cost is missing" : "After all costs"} /> : null}
         <Tile label="Revenue" value={short(sum.revenue)} title={money(sum.revenue)} note={sum.orders ? `${money(sum.revenue / sum.orders)} per order` : "No sales yet"} />
         <Tile label="Orders" value={full(sum.orders)} note={sum.pending ? `${full(sum.pending)} still on the way` : "All delivered"} />
         <Tile label="Units sold" value={full(sum.units)} note={sum.orders ? `${(sum.units / sum.orders).toFixed(1)} per order` : "No sales yet"} />
         {costs ? (
           <>
-            <Tile label="Return on spend (ROI)" value={profit === null || !spend.amount ? "—" : `${((profit / spend.amount) * 100).toFixed(0).replace("-", "−")}%`} tone={spend.amount ? toneOf(profit) : undefined} note={spend.amount ? "Profit ÷ campaign costs" : "No campaign costs yet"} />
+            {pro ? <Tile label="Return on spend (ROI)" value={profit === null || !spend.amount ? "—" : `${((profit / spend.amount) * 100).toFixed(0).replace("-", "−")}%`} tone={spend.amount ? toneOf(profit) : undefined} note={spend.amount ? "Profit ÷ campaign costs" : "No campaign costs yet"} /> : null}
             <Tile label="Campaign cost per order" value={sum.orders && spend.amount ? short(round(spend.amount / sum.orders)) : "—"} note={spend.amount ? `${short(spend.amount)} spent` : "No campaign costs yet"} />
           </>
         ) : null}
@@ -436,7 +440,8 @@ export function SalesTab({ campaignId, data }: TabProps) {
         <Tile label="Returned or cancelled" value={everyOrder ? percent((lost / everyOrder) * 100) : "—"} note={`${full(sum.returned)} returned, ${full(sum.cancelled)} cancelled`} />
       </div>
 
-      {costs ? (
+      {costs && !pro ? <ProLock title="Profit and break-even" text="See what is left after all costs, how many orders pay the campaign back, where the goals are heading, and alerts when something goes wrong." /> : null}
+      {costs && pro ? (
         <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-2">
           <Panel title="From revenue to profit" hint={picked ? "Only costs linked to this creator are taken off." : "Orders on the way count as sold. Returned and cancelled ones don't."}>
             {profit === null || sum.goods === null ? <NoData title="A cost is missing" text="Add the cost of one unit for each product that was sold." /> : (
@@ -477,11 +482,11 @@ export function SalesTab({ campaignId, data }: TabProps) {
               {view.kpis.map((kpi) => {
                 const whole = summarize(view.buckets, view);
                 const show = kpi.metric === "Orders" ? full : short;
-                const expected = forecast(view.buckets, kpi.metric === "Orders" ? "orders" : "revenue", run.start, run.end, today);
+                const expected = !pro ? null : forecast(view.buckets, kpi.metric === "Orders" ? "orders" : "revenue", run.start, run.end, today);
                 return (
                   <div key={kpi.id}>
                     <Progress label={kpi.metric} value={kpi.metric === "Orders" ? whole.orders : whole.revenue} target={kpi.target!} show={show} />
-                    <p className="mt-1.5 text-[11.5px] leading-snug text-ink-faint">{expected !== null ? `Heading for about ${show(expected)} by the end, at the pace of the last two weeks.` : run.start && today < run.start ? "A forecast appears a few days after the campaign starts." : ""}</p>
+                    <p className="mt-1.5 text-[11.5px] leading-snug text-ink-faint">{expected !== null ? `Heading for about ${show(expected)} by the end, at the pace of the last two weeks.` : pro && run.start && today < run.start ? "A forecast appears a few days after the campaign starts." : ""}</p>
                   </div>
                 );
               })}
@@ -493,7 +498,7 @@ export function SalesTab({ campaignId, data }: TabProps) {
       <Funnel view={view} sum={sum} creatorId={picked} />
 
       {!access.own ? (
-        <Panel title="Creators ranked" hint={costs ? "Highest profit first. Costs of the whole campaign are not split between creators." : "Highest revenue first."}>
+        <Panel title="Creators ranked" hint={costs && pro ? "Highest profit first. Costs of the whole campaign are not split between creators." : "Highest revenue first."}>
           <FactList rows={creatorRows} onPick={sellerOptions.length > 1 && !picked ? setCreator : undefined} />
         </Panel>
       ) : null}
@@ -510,7 +515,7 @@ export function SalesTab({ campaignId, data }: TabProps) {
       </div>
 
       <OrderList key={picked} url={url} view={view} creatorId={picked} onChanged={load} />
-      <p className="text-[11.5px] leading-relaxed text-ink-faint">These numbers come from the orders the brand adds. Orders without a code can still come from a creator, so the real effect may be larger. {costs ? "Profit is an estimate from the costs you wrote down, before tax." : ""}</p>
+      <p className="text-[11.5px] leading-relaxed text-ink-faint">These numbers come from the orders the brand adds. Orders without a code can still come from a creator, so the real effect may be larger. {costs && pro ? "Profit is an estimate from the costs you wrote down, before tax." : ""}</p>
       {modal}
     </section>
   );

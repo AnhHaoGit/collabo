@@ -558,7 +558,9 @@ export async function decidePayment(space: Space, assetId: string, input: Input)
       : `I could not confirm the ${amount} payment in ${campaignName(space)}: ${note}\n${dashboardLink(space, "media")}`,
   );
   const people = await peopleMap([doc.uploaderId, payment.payeeId]);
-  return { ok: true, value: assetView(space, { ...doc, payment }, people) };
+  const value = assetView(space, { ...doc, payment }, people);
+  if (decision === "confirmed") await (await import("@/lib/db/billing")).commissionOnPayment(space, value);
+  return { ok: true, value };
 }
 
 export async function deleteAsset(space: Space, assetId: string): Promise<Result<null>> {
@@ -862,6 +864,10 @@ export async function actOnDeliverable(space: Space, itemId: string, input: Inpu
     const kept = new Set(next.attachments.map((item) => item.url));
     const dropped = doc.attachments.map((item) => item.url).filter((url) => !kept.has(url));
     if (dropped.length) void releaseMedia(dropped).catch(() => undefined);
+  }
+  /* The brand's yes sends the money it put aside. An agency's yes does not spend the brand's money. */
+  if (action === "review" && next.status === "approved" && space.me.origin === "brand") {
+    await (await import("@/lib/db/billing")).releaseOnApproval(space, doc.creatorId, String(doc._id));
   }
   return { ok: true, value: await oneDeliverable(space, next) };
 }
