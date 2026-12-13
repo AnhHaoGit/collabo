@@ -16,11 +16,11 @@ const en = {
     titleA: "Launch a creator campaign in ",
     titleHi: "minutes",
     titleB: ".",
-    lead: "Collabo keeps the brief, the chat, the agreement, the samples, the budget and the revenue report in one thread, wherever your creators are. No more hunting through WhatsApp, email, Drive and a spreadsheet nobody updates.",
+    lead: "Collabo keeps the brief, the chat, the contract, the content, the budget and the revenue report in one thread, wherever your creators are. No more hunting through WhatsApp, email, Drive and a spreadsheet nobody updates.",
     primary: "Open Collabo",
     secondary: "See how it works",
     note: "Free to start · No card · Works in your browser",
-    cardLabel: "Live campaign",
+    cardLabel: "Example campaign",
     cardTitle: "Glow serum launch",
     cardMeta: "24 creators · 6 countries · 2 weeks",
     floatOne: "Draft approved",
@@ -28,10 +28,10 @@ const en = {
     floatThree: "ROI 3.4×",
   },
   stats: [
-    { value: "12,400", label: "collaborations closed" },
-    { value: "4,800", label: "creators on board" },
-    { value: "320", label: "brands and agencies" },
-    { value: "96%", label: "milestones on time" },
+    { value: "$0", label: "to start, no card needed" },
+    { value: "100%", label: "of the fee goes to the creator" },
+    { value: "15%", label: "commission, paid by the brand" },
+    { value: "41", label: "currencies for campaigns" },
   ],
   problem: {
     eyebrow: "The problem",
@@ -73,15 +73,15 @@ const en = {
     features: [
       {
         title: "Find the right creators",
-        copy: "Filter by niche, platform, reach, engagement, growth, country, price and rating. Describe it in your own words, then confirm the filters Collabo reads.",
+        copy: "Filter by niche, platform, followers, language, location and lead time. Or describe who you need, and AI ranks the matching profiles and says why.",
       },
       {
         title: "Agree in one place",
-        copy: "Send a term card in chat. When both sides accept, Collabo turns it into a versioned agreement with budget and milestones.",
+        copy: "Write the contract together from a template, with the fee, content and payment dates. Both sides sign it online, and any later change needs new signatures.",
       },
       {
         title: "Know who is where",
-        copy: "Every booking shows its own step: sample sent, draft in, content approved, post live. Reminders fire before each deadline.",
+        copy: "See what is in review, approved or live, and what waits for you. The shared calendar and to-do list send reminders before each deadline.",
       },
       {
         title: "Review content once",
@@ -89,7 +89,7 @@ const en = {
       },
       {
         title: "Track the money",
-        copy: "Deposit, payments, bonuses and refunds stay in one ledger. The brand marks sent, the creator marks received.",
+        copy: "Pay through Collabo and the money is held until the work is approved. Paid by bank transfer? Upload the proof and the creator confirms it.",
       },
       {
         title: "Prove the result",
@@ -112,11 +112,11 @@ const en = {
       },
       {
         title: "Sign and produce",
-        copy: "Agree terms, confirm the deposit, ship the sample, approve the draft.",
+        copy: "Sign the contract, put the fee on hold, review the draft, approve it.",
       },
       {
-        title: "Reconcile and review",
-        copy: "Import sales, confirm the numbers, pay, then rate each other once.",
+        title: "Count the result",
+        copy: "Import the orders, see what each creator brought in, then release the payment.",
       },
     ],
   },
@@ -167,7 +167,7 @@ const en = {
       },
       {
         title: "One workspace",
-        copy: "Chat, agreement, samples, budget and report in a single booking record.",
+        copy: "Chat, contract, content, budget and report in a single campaign.",
       },
     ],
   },
@@ -219,7 +219,7 @@ const en = {
       },
       {
         q: "How do you check follower numbers?",
-        a: "Creators enter their numbers with a link and a screenshot, and the source stays on the profile. Verified badges arrive with the marketplace APIs.",
+        a: "Creators add the links to their accounts, and Collabo reads the numbers those pages show to everyone. When a platform does not show them, the profile keeps the number the creator typed in.",
       },
       {
         q: "Which shops and marketplaces work?",
@@ -227,11 +227,11 @@ const en = {
       },
       {
         q: "Does the AI search invent creators?",
-        a: "No. The model only turns your sentence into filters that you confirm. The list always comes from the database.",
+        a: "No. The list always comes from real Collabo profiles. AI only puts the matching ones in order and gives the reason for each.",
       },
       {
-        q: "Can both sides rate each other?",
-        a: "Yes, once a booking is complete. Reviews stay hidden until both sides submit, and you can only review a real booking.",
+        q: "Who pays the commission?",
+        a: "The brand. Collabo adds 15% on top of what the brand pays, so the creator gets the full fee you agreed on.",
       },
       {
         q: "Do I need to install anything?",

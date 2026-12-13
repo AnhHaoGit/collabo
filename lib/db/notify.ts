@@ -18,7 +18,7 @@ export async function notifyDirect(fromId: string, toId: string, text: string): 
     if (!opened.ok) return;
     const conversation = await findConversation(opened.value, fromId);
     if (!conversation) return;
-    await sendMessage(conversation, fromId, { text });
+    await sendMessage(conversation, fromId, { text }, true);
   } catch (error) {
     console.error("[notify] could not send the chat notice", error);
   }

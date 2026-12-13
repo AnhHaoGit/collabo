@@ -87,7 +87,7 @@ export function CompanyTeamPage({ companyId }: { companyId: string }) {
   }
 
   async function removeMember(userId: string, username: string) {
-    if (!window.confirm(`${copy.team.remove} ${username}?${detail?.company.kind === "brand" ? " They will also leave all of this brand's campaigns." : ""}`)) {
+    if (!window.confirm(`${copy.team.remove} ${username}? They will also leave all of its campaigns.`)) {
       return;
     }
 

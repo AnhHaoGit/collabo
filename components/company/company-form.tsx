@@ -52,6 +52,8 @@ export function CompanyForm({ companyId }: { companyId?: string }) {
   const [loading, setLoading] = useState(isEdit);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /* Why there is no form: not allowed, or the profile could not be read. Saving a blank form would wipe the company. */
+  const [blocked, setBlocked] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -63,13 +65,19 @@ export function CompanyForm({ companyId }: { companyId?: string }) {
           profile?: { role?: UserRole };
         };
 
-        if (!active || !data.profile?.role) {
+        if (!active) return;
+        if (!data.profile?.role) {
+          if (!isEdit) {
+            setBlocked(t.toast.loadFailed);
+            setLoading(false);
+          }
           return;
         }
 
         setRole(data.profile.role);
 
         if (!isEdit) {
+          if (data.profile.role === "kol") setBlocked("Only brand and agency accounts can create a company profile.");
           const kind: CompanyKind =
             data.profile.role === "agency" ? "agency" : "brand";
           setDraft(createEmptyCompany(kind));
@@ -77,7 +85,7 @@ export function CompanyForm({ companyId }: { companyId?: string }) {
         }
       } catch {
         if (active && !isEdit) {
-          setError(t.toast.loadFailed);
+          setBlocked(t.toast.loadFailed);
           setLoading(false);
         }
       }
@@ -97,7 +105,7 @@ export function CompanyForm({ companyId }: { companyId?: string }) {
         }
 
         if (!response.ok || !("company" in data)) {
-          setError(
+          setBlocked(
             "error" in data && data.error ? data.error : t.toast.loadFailed,
           );
           setLoading(false);
@@ -105,6 +113,7 @@ export function CompanyForm({ companyId }: { companyId?: string }) {
         }
 
         const company = data.company;
+        if (company.myRole !== "admin") setBlocked("Only company admins can edit this profile.");
         setDraft({
           name: company.name,
           kind: company.kind,
@@ -131,7 +140,7 @@ export function CompanyForm({ companyId }: { companyId?: string }) {
         setLoading(false);
       } catch {
         if (active) {
-          setError(t.toast.loadFailed);
+          setBlocked(t.toast.loadFailed);
           setLoading(false);
         }
       }
@@ -239,6 +248,20 @@ export function CompanyForm({ companyId }: { companyId?: string }) {
   const isBrand = draft.kind === "brand";
   const backHref =
     isEdit && companyId ? `/app/companies/${companyId}` : "/app/profile";
+  if (blocked) {
+    return (
+      <PageShell>
+        <div className="card p-8 text-center">
+          <p className="text-[14px] text-ink-soft">{blocked}</p>
+          <Link href={backHref} className="btn btn-secondary mt-5">
+            <ArrowLeftIcon className="h-3.5 w-3.5" />
+            Go back
+          </Link>
+        </div>
+      </PageShell>
+    );
+  }
+
   const roleHint =
     role === "agency"
       ? "Agency account: this profile is saved as an agency."
@@ -273,8 +296,7 @@ export function CompanyForm({ companyId }: { companyId?: string }) {
                   : "Create an agency profile"}
             </h1>
             <p className="mt-1 max-w-xl text-[13px] leading-relaxed text-ink-soft">
-              {copy.createHint}
-              {roleHint ? ` ${roleHint}` : ""}
+              {isEdit ? "Everyone on Collabo sees this profile." : `${copy.createHint}${roleHint ? ` ${roleHint}` : ""}`}
             </p>
           </div>
         </div>

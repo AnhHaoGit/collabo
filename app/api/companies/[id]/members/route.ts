@@ -6,7 +6,7 @@ import {
   removeCompanyMember,
   setCompanyMemberRole,
 } from "@/lib/db/companies";
-import { removeUserFromBrandCampaigns } from "@/lib/db/campaigns";
+import { removeUserFromAgencyCampaigns, removeUserFromBrandCampaigns } from "@/lib/db/campaigns";
 import { getCurrentUser } from "@/lib/session";
 
 type RouteContext = { params: Promise<{ id: string }> };
@@ -110,8 +110,8 @@ export async function DELETE(request: Request, context: RouteContext) {
   }
 
   const userId = new URL(request.url).searchParams.get("userId") ?? "";
-  /* Brand members can leave by themselves. */
-  const leaving = document.kind === "brand" && userId === current.id;
+  /* Everyone can leave by themselves. */
+  const leaving = userId !== "" && userId === current.id;
 
   if (!leaving && !isCompanyAdmin(document, current.id)) {
     return jsonError("Only company admins can remove team members.", 403);
@@ -124,12 +124,12 @@ export async function DELETE(request: Request, context: RouteContext) {
   const status = await removeCompanyMember(id, userId);
 
   if (status === "last-admin" && leaving) {
-    return jsonError("You are the only admin. Make someone else an admin first, or delete the brand.", 409);
+    return jsonError("You are the only admin. Make someone else an admin first, or delete the company.", 409);
   }
 
-  /* Leaving a brand also means leaving its campaigns. */
-  if (status === "removed" && document.kind === "brand") {
-    await removeUserFromBrandCampaigns(id, userId);
+  /* Leaving a brand or agency also means leaving its campaigns. */
+  if (status === "removed") {
+    await (document.kind === "brand" ? removeUserFromBrandCampaigns : removeUserFromAgencyCampaigns)(id, userId);
   }
 
   if (status === "missing") {

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useSession } from "next-auth/react";
 import { useEffect } from "react";
 import { AuthIllustration } from "@/components/auth/auth-illustration";
 import { Brand } from "@/components/brand";
@@ -13,6 +14,7 @@ export const CONTAINER = "mx-auto w-full max-w-[1180px] px-5 sm:px-8";
 
 export function LandingPage() {
   const { t } = usePreferences();
+  const { status } = useSession();
 
   // One observer for the whole page: sections get data-reveal, then fade in.
   useEffect(() => {
@@ -73,12 +75,11 @@ export function LandingPage() {
 
           <div className="flex items-center gap-2.5">
             <SettingsMenu />
-            <Link
-              href="/app/login"
-              className="hidden text-[13px] text-ink-soft transition-colors hover:text-sage-dark sm:inline-flex"
-            >
-              {t.nav.signIn}
-            </Link>
+            {status === "unauthenticated" ? (
+              <Link href="/app/login" className="hidden text-[13px] text-ink-soft transition-colors hover:text-sage-dark sm:inline-flex">
+                {t.nav.signIn}
+              </Link>
+            ) : null}
             <Link href="/app" className="btn btn-primary btn-sm">
               {t.nav.openApp}
               <ArrowRightIcon className="h-3.5 w-3.5" />
@@ -170,7 +171,7 @@ export function LandingPage() {
 
                   <div className="absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-5">
                     <span className="inline-flex items-center gap-2 rounded-full bg-white/85 px-3 py-1.5 text-[11px] font-medium text-sage-dark backdrop-blur">
-                      <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-sage" />
+                      <span className="h-1.5 w-1.5 rounded-full bg-sage" />
                       {t.hero.cardLabel}
                     </span>
                   </div>

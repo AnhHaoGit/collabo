@@ -223,7 +223,9 @@ export function CampaignDetail({
     else {
       toast.success("You left the campaign.");
       setLeaveOpen(false);
-      await load();
+      /* The dashboard and private campaigns are closed to them now. */
+      if (embedded || detail?.campaign.fields.resources.visibility === "brand_only") router.push("/app");
+      else await load();
     }
     setBusy(null);
   }
@@ -667,7 +669,7 @@ export function CampaignDetail({
                 <li key={lead.id} className="flex items-center gap-2.5">
                   <Avatar src={lead.avatarUrl} name={lead.username} size="sm" />
                   <span className="truncate text-[13px] font-medium text-ink">{lead.username}</span>
-                  {lead.id === campaign.createdBy.id ? <span className="tag ml-auto">Creator</span> : null}
+                  {lead.id === campaign.createdBy.id ? <span className="tag ml-auto">Owner</span> : null}
                 </li>
               ))}
             </ul>

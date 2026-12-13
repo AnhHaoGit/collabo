@@ -33,6 +33,11 @@ export async function POST(request: Request) {
     return jsonError("Finish choosing your username first.", 409);
   }
 
+  /* Companies, campaigns and payments depend on the role, so it is chosen once. */
+  if (existingUser.role && existingUser.role !== payload.role) {
+    return jsonError("Your role is already set and can't be changed.", 409);
+  }
+
   const user = await updateUserRole(email, payload.role);
 
   if (!user) {

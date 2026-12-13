@@ -67,15 +67,14 @@ function sortDocuments(documents: CampaignDocument[], sort: Sort): CampaignDocum
   return copy.sort(by[sort]);
 }
 
-/** All campaigns page: the brand's campaigns, the member's own, or drafts. */
+/** All campaigns page: the brand's campaigns, the member's own, or drafts. Creators and agencies see the ones they are in. */
 export async function GET(request: Request) {
   const viewer = await currentViewer();
   if (!viewer) return jsonError("You need to sign in first.", 401);
-  if (viewer.role !== "brand") return jsonError("All campaigns is for brand accounts.", 403);
 
   const params = new URL(request.url).searchParams;
   const scopeParam = params.get("scope");
-  const scope: CampaignScope = scopeParam === "mine" || scopeParam === "drafts" ? scopeParam : "brand";
+  const scope: CampaignScope = viewer.role !== "brand" ? "mine" : scopeParam === "mine" || scopeParam === "drafts" ? scopeParam : "brand";
   const { brands } = await companiesOf(viewer.id);
   const brandIds = brands.map((brand) => brand.id);
   const onlyBrand = params.get("brand");

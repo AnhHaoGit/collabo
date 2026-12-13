@@ -90,6 +90,7 @@ export function HomeContent() {
   const [now, setNow] = useState<Date | null>(null);
   const [failed, setFailed] = useState(false);
   const [all, setAll] = useState(false);
+  const [everyCampaign, setEveryCampaign] = useState(false);
 
   const load = useCallback(async () => {
     const response = await fetch("/api/home", { cache: "no-store" }).catch(() => null);
@@ -239,7 +240,7 @@ export function HomeContent() {
             <Card title="Your campaigns" action={role === "brand" ? { href: "/app/campaigns", label: "All campaigns" } : { href: "/app/search/campaign", label: "Find campaigns" }}>
               {data.campaigns.length ? (
                 <ul className="grid grid-cols-[minmax(0,1fr)] gap-2.5 sm:grid-cols-2">
-                  {data.campaigns.map((campaign) => (
+                  {(everyCampaign ? data.campaigns : data.campaigns.slice(0, SHOWN)).map((campaign) => (
                     <li key={campaign.id} className="only:col-span-full">
                       <Link href={campaign.href} className="flex h-full flex-col gap-3 rounded-2xl border border-line bg-white/70 px-4 py-3.5 transition-colors hover:border-moss">
                         <span className="flex items-center gap-3">
@@ -265,6 +266,7 @@ export function HomeContent() {
                   <p className="mt-1 text-[12.5px] text-ink-soft">{role === "brand" ? "Create one and invite the people you need." : "Apply to an open campaign, or wait for an invitation."}</p>
                 </div>
               )}
+              {data.campaigns.length > SHOWN ? <button type="button" className="mt-3 text-[12.5px] font-medium text-sage-dark hover:underline" onClick={() => setEveryCampaign(!everyCampaign)}>{everyCampaign ? "Show less" : `Show all ${data.campaigns.length}`}</button> : null}
             </Card>
           </div>
         </div>

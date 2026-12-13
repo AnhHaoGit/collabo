@@ -6,7 +6,7 @@ export const metadata: Metadata = {
     absolute: "Collabo — Launch a creator campaign in minutes",
   },
   description:
-    "Collabo keeps the brief, chat, agreement, samples, budget and revenue report in one thread for brands, agencies and creators worldwide.",
+    "Collabo keeps the brief, chat, contract, content, budget and revenue report in one thread for brands, agencies and creators worldwide.",
 };
 
 export default function Home() {

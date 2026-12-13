@@ -96,7 +96,7 @@ export function CampaignsPage() {
   const filterCount = statuses.length + [objective, industry, platform, myRole, brand].filter(Boolean).length;
 
   useEffect(() => {
-    if (role !== "brand") return;
+      if (!role) return;
     const controller = new AbortController();
     const params = new URLSearchParams({ scope, sort, page: String(page) });
     if (debounced) params.set("q", debounced);
@@ -158,40 +158,27 @@ export function CampaignsPage() {
     );
   }
 
-  if (role !== "brand") {
-    return (
-      <PageShell>
-        <PageHeader eyebrow="Campaigns" title="All campaigns" description="This page is for brand teams." />
-        <EmptyState
-          icon={<CampaignsIcon className="h-[18px] w-[18px]" />}
-          title="Looking for campaigns to join?"
-          description="Brands publish their campaigns in Search. Read the brief and apply from there."
-        />
-        <Link href="/app/search/campaign" className="btn btn-primary mt-4">
-          <SearchIcon className="h-4 w-4" /> Find campaigns
-        </Link>
-      </PageShell>
-    );
-  }
-
+  const isBrand = role === "brand";
   const items = result?.items ?? [];
   const brands = result?.brands ?? [];
-  const copy = SCOPE_COPY[scope];
+  const copy = isBrand ? SCOPE_COPY[scope] : { empty: SCOPE_COPY.mine.empty, hint: "Apply to an open campaign, or wait for an invitation." };
 
   return (
     <PageShell>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <PageHeader
           eyebrow="Campaigns"
-          title="All campaigns"
-          description="Every campaign of your brands: briefs, teams, applications and status."
+          title={isBrand ? "All campaigns" : "Your campaigns"}
+          description={isBrand ? "Every campaign of your brands: briefs, teams, applications and status." : "Every campaign you are in, running or finished."}
         />
-        <Link href="/app/campaigns/new" className="btn btn-primary">
-          <PlusIcon className="h-4 w-4" /> New campaign
-        </Link>
+        {isBrand ? (
+          <Link href="/app/campaigns/new" className="btn btn-primary"><PlusIcon className="h-4 w-4" /> New campaign</Link>
+        ) : (
+          <Link href="/app/search/campaign" className="btn btn-primary"><SearchIcon className="h-4 w-4" /> Find campaigns</Link>
+        )}
       </div>
 
-      <div className="mt-6">
+      {isBrand ? <div className="mt-6">
       <Tabs
         items={[
           { id: "brand", label: "Brand campaigns", count: counts.brand },
@@ -205,7 +192,7 @@ export function CampaignsPage() {
           if (id === "drafts") setStatuses([]);
         }}
       />
-      </div>
+      </div> : null}
 
       <div className="card mt-5 p-4 sm:p-5">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
@@ -250,7 +237,7 @@ export function CampaignsPage() {
           <FilterSelect label="Objective" value={objective} onChange={change(setObjective)} options={OBJECTIVES} />
           <FilterSelect label="Industry" value={industry} onChange={change(setIndustry)} options={CAMPAIGN_INDUSTRIES.map((v) => ({ value: v, label: v }))} />
           <FilterSelect label="Platform" value={platform} onChange={change(setPlatform)} options={CAMPAIGN_PLATFORMS.map((v) => ({ value: v, label: v }))} />
-          {scope === "mine" ? (
+          {isBrand && scope === "mine" ? (
             <FilterSelect label="My role" value={myRole} onChange={change(setMyRole)} options={[
               { value: "lead", label: CAMPAIGN_ROLE_META.lead.label },
               { value: "collaborator", label: CAMPAIGN_ROLE_META.collaborator.label },
@@ -288,7 +275,7 @@ export function CampaignsPage() {
             title={filterCount || debounced ? "Nothing matches" : copy.empty}
             description={filterCount || debounced ? "Try other words or clear a filter." : copy.hint}
           />
-          {!filterCount && !debounced && scope !== "mine" ? (
+          {isBrand && !filterCount && !debounced && scope !== "mine" ? (
             <Link href="/app/campaigns/new" className="btn btn-primary mt-4">
               <PlusIcon className="h-4 w-4" /> Create a campaign
             </Link>

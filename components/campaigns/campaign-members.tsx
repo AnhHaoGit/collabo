@@ -267,7 +267,7 @@ export function CampaignMembers({ campaignId, embedded = false, onChanged }: { c
                         <span className="min-w-0">
                           <span className="flex flex-wrap items-center gap-1.5">
                             <span className="truncate text-[13.5px] font-semibold text-ink">{member.user.username}</span>
-                            {member.isCreator ? <span className="rounded-full bg-[#fef3c7] px-2 py-0.5 text-[10.5px] font-semibold text-[#b45309]">Creator</span> : null}
+                            {member.isCreator ? <span className="rounded-full bg-[#fef3c7] px-2 py-0.5 text-[10.5px] font-semibold text-[#b45309]">Owner</span> : null}
                           </span>
                           <span className="block truncate text-[11.5px] text-ink-faint">
                             {ORIGIN_LABEL[member.origin]}{member.company ? ` · ${member.company.name}` : ""} · joined {formatDate(member.joinedAt)}
@@ -282,7 +282,7 @@ export function CampaignMembers({ campaignId, embedded = false, onChanged }: { c
                             value={member.role}
                             aria-label={`Role for ${member.user.username}`}
                             disabled={busyUser === member.user.id || protectedCreator}
-                            title={protectedCreator ? "The creator always stays Campaign Lead." : undefined}
+                            title={protectedCreator ? "The owner always stays Campaign Lead." : undefined}
                             onChange={(event) => changeRole(member, event.target.value as CampaignRole)}
                           >
                             <option value="collaborator" disabled={member.role === "lead" && leadCount <= 1}>{CAMPAIGN_ROLE_META.collaborator.label}</option>
@@ -441,7 +441,7 @@ export function CampaignMembers({ campaignId, embedded = false, onChanged }: { c
             </ul>
             <p className="mt-3 flex items-start gap-2 text-[12px] leading-relaxed text-ink-faint">
               <ShieldIcon className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-              Only people of {data.campaign.brand.name} can be Campaign Leads. The creator always stays Lead, and there is always at least one.
+              Only people of {data.campaign.brand.name} can be Campaign Leads. The owner always stays Lead, and there is always at least one.
             </p>
           </section>
 

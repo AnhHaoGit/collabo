@@ -31,18 +31,8 @@ async function readCampaign(campaign: CampaignDocument, viewer: Viewer, pending:
     title: item.title,
     detail: item.detail,
     place: card.name,
-    href: `${base}/dashboard?tab=${item.tab}`,
+    href: item.tab === "members" ? `${base}/members?tab=applications` : `${base}/dashboard?tab=${item.tab}`,
   }));
-  if (pending && space.lead) {
-    attention.push({
-      id: `a-${space.id}`,
-      tone: "info",
-      title: `${plural(pending, "application", "applications")} to answer`,
-      detail: "People want to join this campaign",
-      place: card.name,
-      href: `${base}/members?tab=applications`,
-    });
-  }
   if (sales?.costs) {
     const today = dayIn(zoneOf(space.campaign.fields));
     for (const alert of alertsOf(sales, { start: card.startDate, end: card.endDate, today })) {
@@ -150,7 +140,7 @@ export async function homeData(viewer: Viewer): Promise<HomeData> {
       .sort((a, b) => (a.dueAt ?? "9").localeCompare(b.dueAt ?? "9") || Number(b.important) - Number(a.important))
       .slice(0, 30)
       .map(({ id, title, dueAt, important }) => ({ id, title, dueAt, important })),
-    campaigns: listed.slice(0, 6).map((campaign) => {
+    campaigns: listed.map((campaign) => {
       const card = summaryOf(campaign, viewer.id);
       return {
         id: card.id,
@@ -161,7 +151,7 @@ export async function homeData(viewer: Viewer): Promise<HomeData> {
         endDate: card.endDate,
         memberCount: card.memberCount,
         waiting: found.find((space) => space.id === card.id)?.attention.length ?? 0,
-        href: card.status === "draft" ? `/app/campaigns/${card.id}/edit` : `/app/campaigns/${card.id}/dashboard`,
+        href: card.status === "draft" ? `/app/campaigns/${card.id}${card.myRole === "lead" ? "/edit" : ""}` : `/app/campaigns/${card.id}/dashboard`,
       };
     }),
     news: found.flatMap((space) => space.news).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 6),

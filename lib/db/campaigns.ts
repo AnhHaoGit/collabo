@@ -299,6 +299,7 @@ export async function setCampaignStatus(
   document: CampaignDocument,
   actor: Viewer,
   status: CampaignStatus,
+  reason = "",
 ): Promise<void> {
   const collection = await campaigns();
   await collection.updateOne(
@@ -316,6 +317,7 @@ export async function setCampaignStatus(
 
   /* Open applications and invitations cannot be answered on a closed campaign. */
   if (!isOpenStatus(status)) {
+    const waiting = await waitingPeople(document);
     await (await invites()).updateMany(
       { campaignId: idOf(document), status: "pending" },
       { $set: { status: "expired", respondedAt: new Date() } },
@@ -331,7 +333,23 @@ export async function setCampaignStatus(
         },
       },
     );
+    const partners = document.members.filter((member) => member.origin !== "brand").map((member) => member.userId);
+    const name = document.fields.overview.name;
+    const words = reason || `“${name}” is ${STATUS_META[status].label.toLowerCase()} now.`;
+    for (const userId of new Set([...partners, ...waiting])) {
+      await notifyDirect(actor.id, userId, `${words}${waiting.includes(userId) ? " Your open application or invitation was closed." : ""}`);
+    }
   }
+}
+
+/** People with an application or an invitation nobody answered yet. */
+async function waitingPeople(document: CampaignDocument): Promise<string[]> {
+  const filter = { campaignId: idOf(document), status: "pending" as const };
+  const [waiting, invited] = await Promise.all([
+    (await applications()).find(filter, { projection: { applicantId: 1 } }).toArray(),
+    (await invites()).find(filter, { projection: { inviteeId: 1 } }).toArray(),
+  ]);
+  return [...waiting.map((row) => row.applicantId), ...invited.map((row) => row.inviteeId)];
 }
 
 /**
@@ -344,30 +362,7 @@ export async function cancelBrandCampaigns(brandId: string, actor: Viewer): Prom
   const open = await (await campaigns()).find({ brandId, status: { $in: ["recruiting", "active"] } }).toArray();
 
   for (const document of open) {
-    const campaignId = idOf(document);
-    const [waiting, invited] = await Promise.all([
-      (await applications()).find({ campaignId, status: "pending" }).toArray(),
-      (await invites()).find({ campaignId, status: "pending" }).toArray(),
-    ]);
-
-    await setCampaignStatus(document, actor, "cancelled");
-    await (await invites()).updateMany(
-      { campaignId, status: "pending" },
-      { $set: { status: "expired", respondedAt: new Date() } },
-    );
-
-    const people = new Set([
-      ...document.members.filter((member) => member.origin !== "brand").map((member) => member.userId),
-      ...waiting.map((row) => row.applicantId),
-      ...invited.map((row) => row.inviteeId),
-    ]);
-    for (const userId of people) {
-      await notifyDirect(
-        actor.id,
-        userId,
-        `“${document.fields.overview.name}” was cancelled because ${document.brandSnapshot.name} deleted its brand profile.`,
-      );
-    }
+    await setCampaignStatus(document, actor, "cancelled", `“${document.fields.overview.name}” was cancelled because ${document.brandSnapshot.name} deleted its brand profile.`);
   }
 }
 
@@ -420,6 +415,7 @@ export async function hasAmounts(id: string): Promise<boolean> {
     db.collection("campaign_sales").findOne({ campaignId: id }, one),
     db.collection("campaign_sales_settings").findOne({ campaignId: id, $or: [{ "costs.products.cost": above }, { "costs.channels.fixed": above }, { "costs.spend.amount": above }, { "costs.perOrder": above }, { "costs.perReturn": above }] }, one),
     db.collection("campaign_shops").findOne({ campaignId: id }, one),
+    db.collection("campaign_payouts").findOne({ campaignId: id }, one),
     db.collection("campaign_assets").findOne({ campaignId: id, category: "payment" }, one),
     db.collection("documents").findOne({ campaignId: id, "contract.terms.fee": above }, one),
     (await applications()).findOne({ campaignId: id, proposedFee: above }, one),
@@ -716,7 +712,7 @@ export async function inviteCandidates(document: CampaignDocument): Promise<(Per
     .sort((a, b) => a.username.localeCompare(b.username));
 }
 
-export type MemberResult = "ok" | "missing" | "forbidden" | "creator" | "last-lead" | "not-brand" | "not-member";
+export type MemberResult = "ok" | "missing" | "forbidden" | "creator" | "last-lead" | "not-brand" | "not-member" | "held";
 
 /** Ask brand teammates to join. They are in the campaign once they accept. */
 export async function inviteTeammates(
@@ -827,6 +823,9 @@ export async function removeMember(
     if (leads <= 1) return "last-lead";
   }
 
+  /* Only people in the campaign can release or return held money. */
+  if (await (await getDatabase()).collection("campaign_payouts").findOne({ campaignId: idOf(document), payeeId: userId, status: "held" })) return "held";
+
   const [user] = await findUsersByIds([userId]);
   const collection = await campaigns();
   await collection.updateOne(
@@ -846,7 +845,41 @@ export async function removeMember(
   );
 
   await releaseLock(idOf(document));
+  if (!leaving) await notifyDirect(actor.id, userId, `You are no longer in the campaign “${document.fields.overview.name || "Untitled campaign"}”.`);
   return "ok";
+}
+
+/** Someone left an agency, or the agency was deleted: they leave the campaigns they joined for it. */
+export async function removeUserFromAgencyCampaigns(agencyId: string, userId: string): Promise<void> {
+  await (await invites()).updateMany(
+    { inviteeId: userId, origin: "agency", companyId: agencyId, status: "pending" },
+    { $set: { status: "expired", respondedAt: new Date() } },
+  );
+  await (await applications()).updateMany(
+    { applicantId: userId, origin: "agency", companyId: agencyId, status: "pending" },
+    { $set: { status: "expired", reason: "The applicant is no longer in that company.", decidedAt: new Date() } },
+  );
+
+  const collection = await campaigns();
+  const affected = await collection.find({ members: { $elemMatch: { userId, origin: "agency", companyId: agencyId } } }).toArray();
+  if (!affected.length) return;
+  const [user] = await findUsersByIds([userId]);
+  for (const document of affected) {
+    await collection.updateOne(
+      { _id: document._id },
+      {
+        $pull: { members: { userId } },
+        $set: { updatedAt: new Date() },
+        $push: {
+          activity: {
+            $each: [activity({ id: "system", username: "Collabo" }, `${user?.username ?? "A member"} left the agency and the campaign`)],
+            $slice: -ACTIVITY_LIMIT,
+          },
+        },
+      },
+    );
+    await releaseLock(idOf(document));
+  }
 }
 
 /**

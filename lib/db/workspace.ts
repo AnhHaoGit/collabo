@@ -894,7 +894,11 @@ export async function deleteDeliverable(space: Space, itemId: string): Promise<R
 export async function workspaceOverview(space: Space): Promise<WorkspaceOverview> {
   const now = new Date();
   const soon = new Date(now.getTime() + 14 * 86_400_000);
-  const [delivery, todoDocs, eventDocs, noteCount, assetRows, files, log] = await Promise.all([
+  const db = await getDatabase();
+  const [applied, payouts, delivery, todoDocs, eventDocs, noteCount, assetRows, files, log] = await Promise.all([
+    space.lead ? db.collection("campaign_applications").countDocuments({ campaignId: space.id, status: "pending" }) : 0,
+    /* Same view as the payments tab: the brand sees all of them, everyone else their own. */
+    import("@/lib/db/billing").then(({ listPayouts }) => listPayouts(space)),
     (await deliverables()).find({ campaignId: space.id }).project<Pick<DeliverableDocument, "_id" | "title" | "status" | "creatorId" | "reviews" | "version">>({ title: 1, status: 1, creatorId: 1, reviews: 1, version: 1 }).toArray(),
     (await plannerCollections.todos()).find({ campaignId: space.id }).toArray(),
     (await plannerCollections.events()).find({ campaignId: space.id, end: { $gte: now } }).sort({ start: 1 }).limit(200).toArray(),
@@ -911,6 +915,9 @@ export async function workspaceOverview(space: Space): Promise<WorkspaceOverview
   const attention: AttentionItem[] = [];
   const reviewer = space.lead || space.me.origin === "brand" || space.me.origin === "agency";
 
+  if (applied) {
+    attention.push({ id: `a-${space.id}`, tab: "members", tone: "info", title: `${applied} ${applied === 1 ? "application" : "applications"} to answer`, detail: "People want to join this campaign" });
+  }
   for (const file of contracts.filter((item) => item.needsMySignature)) {
     attention.push({ id: `c-${file.id}`, tab: "contracts", tone: "danger", title: `Sign “${file.title}”`, detail: "Waiting for your signature" });
   }
@@ -950,9 +957,11 @@ export async function workspaceOverview(space: Space): Promise<WorkspaceOverview
       notes: noteCount,
       files: files.filter((file) => file.kind !== "contract").length + assetRows.filter((row) => row.category === "file").length,
       media: assetRows.filter((row) => row.category === "work" || row.category === "proof").length,
-      paymentsConfirmed: payments.filter((row) => row.payment!.status === "confirmed").length,
-      paymentsPending: payments.filter((row) => row.payment!.status !== "confirmed").length,
-      paidTotal: payments.filter((row) => row.payment!.status === "confirmed" && row.payment!.currency === currencyOf(space.campaign.fields)).reduce((sum, row) => sum + row.payment!.amount, 0),
+      /* Money released through Collabo counts as paid, held money as waiting. */
+      paymentsConfirmed: payments.filter((row) => row.payment!.status === "confirmed").length + payouts.filter((item) => item.status === "released").length,
+      paymentsPending: payments.filter((row) => row.payment!.status !== "confirmed").length + payouts.filter((item) => item.status === "held").length,
+      paidTotal: payments.filter((row) => row.payment!.status === "confirmed" && row.payment!.currency === currencyOf(space.campaign.fields)).reduce((sum, row) => sum + row.payment!.amount, 0)
+        + payouts.filter((item) => item.status === "released" && item.currency === currencyOf(space.campaign.fields)).reduce((sum, item) => sum + item.amount, 0),
       contractsSigned: contracts.filter((file) => file.contractStatus === "signed").length,
       contractsWaiting: contracts.filter((file) => file.contractStatus === "sent").length,
     },

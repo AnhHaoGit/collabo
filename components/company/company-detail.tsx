@@ -145,7 +145,7 @@ export function CompanyDetailPage({
 
     if (
       !window.confirm(
-        `Delete the ${detail.company.name} profile?${detail.company.kind === "brand" ? " Its open campaigns will be cancelled and the team will leave them." : ""} This cannot be undone.`,
+        `Delete the ${detail.company.name} profile?${detail.company.kind === "brand" ? " Its open campaigns will be cancelled and the team will leave them." : " Its team will leave the campaigns they joined for it."} This cannot be undone.`,
       )
     ) {
       return;
@@ -529,11 +529,11 @@ export function CompanyDetailPage({
             </InfoList>
           </SectionCard>
 
-          {company.myRole && company.kind === "brand" ? (
+          {company.myRole ? (
             <section className="card-soft p-6">
-              <h2 className="section-title">Leave this brand</h2>
+              <h2 className="section-title">Leave this {company.kind}</h2>
               <p className="mt-3 text-[12.5px] leading-relaxed text-ink-soft">
-                You can belong to one brand at a time. Leaving also takes you out
+                You can belong to one {company.kind} at a time. Leaving also takes you out
                 of all its campaigns.
               </p>
               <button
@@ -542,7 +542,7 @@ export function CompanyDetailPage({
                 onClick={handleLeave}
                 disabled={leaving}
               >
-                {leaving ? "Leaving…" : "Leave brand"}
+                {leaving ? "Leaving…" : `Leave ${company.kind}`}
               </button>
             </section>
           ) : null}

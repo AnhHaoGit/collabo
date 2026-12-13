@@ -646,7 +646,7 @@ export async function listMessages(
 
 type NewMessage = Pick<MessageDocument, "type" | "text" | "attachments" | "mentions" | "replyToId" | "poll" | "share">;
 
-async function insertMessage(conversation: ConversationDocument, senderId: string, input: NewMessage): Promise<ChatMessage> {
+async function insertMessage(conversation: ConversationDocument, senderId: string, input: NewMessage, notice = false): Promise<ChatMessage> {
   const now = new Date();
   const doc: MessageDocument = {
     conversationId: String(conversation._id),
@@ -659,6 +659,8 @@ async function insertMessage(conversation: ConversationDocument, senderId: strin
   };
   const result = await (await messages()).insertOne(doc);
   const saved = { ...doc, _id: result.insertedId };
+  /* Writing means you read the chat. A notice Collabo sends for you does not. */
+  const read = input.type !== "system" && !notice;
   const view = await messageView(saved);
 
   await (await conversations()).updateOne(
@@ -667,10 +669,10 @@ async function insertMessage(conversation: ConversationDocument, senderId: strin
       $set: {
         updatedAt: now,
         lastMessage: { id: view.id, text: previewText(view).slice(0, 160), senderId, type: input.type, at: now },
-        ...(input.type !== "system" ? { "members.$[me].lastReadAt": now } : {}),
+        ...(read ? { "members.$[me].lastReadAt": now } : {}),
       },
     },
-    input.type !== "system" ? { arrayFilters: [{ "me.userId": senderId }] } : {},
+    read ? { arrayFilters: [{ "me.userId": senderId }] } : {},
   );
 
   const people = await loadPeople([senderId, ...conversation.memberIds.slice(0, 3)]);
@@ -784,6 +786,7 @@ export async function sendMessage(
   conversation: ConversationDocument,
   senderId: string,
   input: Record<string, unknown>,
+  notice = false,
 ): Promise<ChatResult<ChatMessage>> {
   const text = typeof input.text === "string" ? input.text.replace(/\s+$/g, "").slice(0, CHAT_LIMITS.text) : "";
   const attachments = cleanAttachments(input.attachments);
@@ -809,7 +812,7 @@ export async function sendMessage(
     replyToId,
     poll,
     share,
-  });
+  }, notice);
   return { ok: true, value: message };
 }
 

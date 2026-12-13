@@ -202,7 +202,7 @@ export function ProfileView({
   async function deleteCompany(company: CompanyView) {
     if (
       !window.confirm(
-        `Delete the ${company.name} profile? This removes the company page and its team list.${company.kind === "brand" ? " Its open campaigns will be cancelled and the team will leave them." : ""}`,
+        `Delete the ${company.name} profile? This removes the company page and its team list.${company.kind === "brand" ? " Its open campaigns will be cancelled and the team will leave them." : " Its team will leave the campaigns they joined for it."}`,
       )
     ) {
       return;

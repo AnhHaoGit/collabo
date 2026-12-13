@@ -8,7 +8,7 @@ import {
   withoutContact,
 } from "@/lib/db/companies";
 import { parseCompanyFields } from "@/lib/profile";
-import { cancelBrandCampaigns, removeUserFromBrandCampaigns } from "@/lib/db/campaigns";
+import { cancelBrandCampaigns, removeUserFromAgencyCampaigns, removeUserFromBrandCampaigns } from "@/lib/db/campaigns";
 import { closeAccount } from "@/lib/db/billing";
 import { companyKey, contactOpen } from "@/lib/db/plans";
 import { closeCompanyInvites } from "@/lib/db/company-invites";
@@ -115,6 +115,10 @@ export async function DELETE(_request: Request, context: RouteContext) {
     for (const member of document.members) {
       await removeUserFromBrandCampaigns(id, member.userId);
     }
+  }
+
+  if (deleted && document.kind === "agency") {
+    for (const member of document.members) await removeUserFromAgencyCampaigns(id, member.userId);
   }
 
   return Response.json({ ok: true });

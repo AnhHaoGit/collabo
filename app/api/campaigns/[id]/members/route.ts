@@ -23,6 +23,7 @@ const MEMBER_ERRORS: Record<Exclude<MemberResult, "ok">, [string, number]> = {
   "last-lead": ["A campaign needs at least one Campaign Lead. Promote someone else first.", 409],
   "not-brand": ["Only members of the campaign's brand can be Campaign Leads.", 409],
   "not-member": ["This person is not in the campaign.", 404],
+  held: ["Collabo still holds money for this person in this campaign. It has to be released or given back first.", 409],
 };
 
 async function snapshot(campaign: CampaignDocument, viewer: Viewer) {

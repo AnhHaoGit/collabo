@@ -1,3 +1,5 @@
+import { useId } from "react";
+
 type LogoMarkProps = {
   className?: string;
   tone?: "color" | "mono";
@@ -9,7 +11,8 @@ type LogoMarkProps = {
  */
 export function LogoMark({ className, tone = "color" }: LogoMarkProps) {
   const mono = tone === "mono";
-  const gradientId = mono ? undefined : "collabo-logo-gradient";
+  /* Its own id per logo: a hidden logo with the same id would leave the others without colour. */
+  const gradientId = useId();
 
   return (
     <svg

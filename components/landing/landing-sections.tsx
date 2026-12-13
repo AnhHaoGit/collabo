@@ -176,8 +176,8 @@ export function LandingSections() {
                 {t.solution.boardLabel}
               </p>
               <span className="flex items-center gap-1.5 text-[11px] text-sage">
-                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-sage" />
-                live
+                <span className="h-1.5 w-1.5 rounded-full bg-sage" />
+                example
               </span>
             </div>
             <CampaignBoardArt className="h-auto w-full" />

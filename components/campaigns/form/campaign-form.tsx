@@ -363,7 +363,7 @@ export function CampaignForm({ campaignId }: { campaignId?: string }) {
             </div>
           </div>
 
-          <nav aria-label="Campaign sections" className="-mx-1 mt-4 flex gap-1 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible lg:pb-0">
+          <nav aria-label="Campaign sections" className="relative -mx-1 mt-4 flex gap-1 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible lg:pb-0">
             {SECTION_KEYS.map((key, position) => {
               const done = isDone(key);
               const current = key === active;
