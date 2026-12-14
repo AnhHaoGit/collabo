@@ -433,10 +433,25 @@ export function RequirementsSection(props: SectionProps<"requirements">) {
 export function ContentSection(props: SectionProps<"content">) {
   const { value, set } = props;
   const rows = value.deliverables;
+
+  /* A platform that is taken away also leaves the deliverables that used it. */
+  function setPlatforms(platforms: string[]) {
+    const gone = value.platforms.filter((item) => !platforms.includes(item));
+    set({ platforms, deliverables: rows.map((item) => (gone.includes(item.platform) ? { ...item, platform: "" } : item)) });
+  }
+
+  /* Every platform can be picked here. One that is new also joins the list above. */
+  function setRowPlatform(id: string, platform: string) {
+    set({
+      platforms: !platform || value.platforms.includes(platform) ? value.platforms : [...value.platforms, platform],
+      deliverables: rows.map((item) => (item.id === id ? { ...item, platform } : item)),
+    });
+  }
+
   return (
     <div className="grid gap-5">
       <Field as="div" label="Platforms" required>
-        <ChipSelect options={CAMPAIGN_PLATFORMS} value={value.platforms} onChange={(platforms) => set({ platforms })} />
+        <ChipSelect options={CAMPAIGN_PLATFORMS} value={value.platforms} onChange={setPlatforms} />
         <FieldError message={err(props, "platforms")} />
       </Field>
 
@@ -444,7 +459,7 @@ export function ContentSection(props: SectionProps<"content">) {
         {rows.map((row, index) => (
           <div key={row.id} className="grid gap-3 rounded-2xl border border-line bg-cream/50 p-4 @3xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_110px_minmax(0,1.3fr)_auto] @3xl:items-end">
             <div>
-              <SelectField label="Platform" required value={row.platform} placeholder="Pick" options={asOptions(value.platforms.length ? value.platforms : CAMPAIGN_PLATFORMS)} onChange={(platform) => set({ deliverables: rows.map((item) => (item.id === row.id ? { ...item, platform } : item)) })} />
+              <SelectField label="Platform" required value={row.platform} placeholder="Pick" options={asOptions(CAMPAIGN_PLATFORMS)} onChange={(platform) => setRowPlatform(row.id, platform)} />
               <FieldError message={err(props, `${index}.platform`)} />
             </div>
             <div>

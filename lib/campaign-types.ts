@@ -145,8 +145,18 @@ export const CAMPAIGN_PLATFORMS = [
   "Facebook",
   "YouTube",
   "Threads",
-  "Shopee Live",
+  "X",
+  "LinkedIn",
+  "Pinterest",
+  "Snapchat",
+  "Lemon8",
+  "Twitch",
+  "Zalo",
   "TikTok Shop Live",
+  "Shopee Live",
+  "Lazada Live",
+  "Website or blog",
+  "Offline event",
   "Other",
 ] as const;
 
@@ -154,10 +164,17 @@ export const DELIVERABLE_FORMATS = [
   "Short video",
   "Long video",
   "Photo post",
+  "Carousel",
   "Story",
+  "Text post",
   "Livestream",
   "Review",
   "Unboxing",
+  "Tutorial",
+  "Podcast",
+  "Blog article",
+  "Event appearance",
+  "Other",
 ] as const;
 
 export const TONES = [
@@ -167,6 +184,12 @@ export const TONES = [
   "Premium",
   "Inspiring",
   "Funny",
+  "Friendly",
+  "Educational",
+  "Emotional",
+  "Bold",
+  "Calm",
+  "Trendy",
 ] as const;
 
 export const BUDGET_VISIBILITY: readonly Option[] = [
