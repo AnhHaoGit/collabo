@@ -1171,12 +1171,14 @@ export async function dispatchContractReminders(): Promise<number> {
 
 export async function campaignDashboard(campaign: CampaignDocument, viewerId: string) {
   const id = String(campaign._id);
-  const [pro, files, people, pairs, agency] = await Promise.all([
+  const team = campaign.members.find((member) => member.userId === viewerId)?.origin === "brand";
+  const [pro, files, people, pairs, agency, owed] = await Promise.all([
     campaignIsPro(campaign),
     listDocuments(viewerId, { campaignId: id }),
     peopleMap(campaign.members.map((member) => member.userId)),
     sidesIn(campaign, viewerId),
     campaign.lockedAgencyId ? findCompanyById(campaign.lockedAgencyId) : Promise.resolve(null),
+    team ? import("@/lib/db/creator-fees").then(({ owedCreators }) => owedCreators(id)) : 0,
   ]);
   const contracts = files.filter((file) => file.kind === "contract");
   const documents = files.filter((file) => file.kind !== "contract");
@@ -1206,6 +1208,8 @@ export async function campaignDashboard(campaign: CampaignDocument, viewerId: st
       waiting: contracts.filter((item) => item.contractStatus === "sent").length,
       drafts: contracts.filter((item) => item.contractStatus === "draft").length,
       mine: contracts.filter((item) => item.needsMySignature).length,
+      /** Creators the brand still has to pay Collabo for. */
+      owed,
     },
   };
 }

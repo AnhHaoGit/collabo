@@ -9,6 +9,7 @@ import { MoneyInput } from "@/components/campaigns/money";
 import type { CompanyDetail, CompanyMemberView } from "@/lib/company-types";
 import { APPLY_LIMITS, INVITE_LIMITS, type BookableCampaign } from "@/lib/campaign-types";
 import { DEFAULT_CURRENCY, exampleAmount, formatAmount } from "@/lib/money";
+import { CREATOR_FEE_TEXT } from "@/lib/plans";
 
 /**
  * "Book now": a Campaign Lead invites a KOL / KOC (or an agency member) to one
@@ -190,6 +191,8 @@ export function BookButton({
               </span>
               <textarea className="field min-h-[100px] resize-y" maxLength={INVITE_LIMITS.message} value={message} onChange={(event) => setMessage(event.target.value)} placeholder="What you would like them to make, key dates…" />
             </label>
+
+            {agencyId ? null : <p className="text-[12px] leading-relaxed text-ink-faint">{CREATOR_FEE_TEXT}</p>}
 
             <div className="flex flex-wrap justify-end gap-2">
               <button type="button" className="btn btn-secondary" onClick={() => setOpen(false)} disabled={sending}>Cancel</button>

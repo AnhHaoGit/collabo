@@ -12,11 +12,13 @@ import {
   Clapperboard,
   FileSignature,
   FolderOpen,
+  Gauge,
   Images,
   Info,
   LayoutDashboard,
   Megaphone,
   Lock,
+  ReceiptText,
   ShoppingBag,
   StickyNote,
   Users,
@@ -38,6 +40,8 @@ import { MediaTab } from "@/components/campaigns/workspace/media-tab";
 import { DeliverablesTab } from "@/components/campaigns/workspace/deliverables-tab";
 import { ContractsTab } from "@/components/campaigns/workspace/contracts-tab";
 import { ChartsTab } from "@/components/campaigns/workspace/charts-tab";
+import { FeesTab } from "@/components/campaigns/workspace/fees-tab";
+import { PerformanceTab } from "@/components/campaigns/workspace/performance-tab";
 import { SalesTab } from "@/components/campaigns/workspace/sales-tab";
 import { AwarenessTab } from "@/components/campaigns/workspace/awareness-tab";
 import { ActivityTab } from "@/components/campaigns/workspace/activity-tab";
@@ -55,8 +59,10 @@ const TAB_META: Record<WorkspaceTab, { label: string; icon: ReactNode }> = {
   notes: { label: "Notes", icon: <StickyNote className="h-4 w-4" /> },
   files: { label: "Files", icon: <FolderOpen className="h-4 w-4" /> },
   media: { label: "Media & payments", icon: <Images className="h-4 w-4" /> },
+  fees: { label: "Collabo fees", icon: <ReceiptText className="h-4 w-4" /> },
   contracts: { label: "Contracts", icon: <FileSignature className="h-4 w-4" /> },
   charts: { label: "Charts", icon: <BarChart3 className="h-4 w-4" /> },
+  performance: { label: "CTR, CPA & ROAS", icon: <Gauge className="h-4 w-4" /> },
   sales: { label: "Sales", icon: <ShoppingBag className="h-4 w-4" /> },
   awareness: { label: "Awareness", icon: <Megaphone className="h-4 w-4" /> },
   activity: { label: "Activity log", icon: <Activity className="h-4 w-4" /> },
@@ -149,7 +155,7 @@ export function CampaignDashboard({ campaignId }: { campaignId: string }) {
   }
 
   const { campaign } = data;
-  const tabs = WORKSPACE_TABS.filter((item) => (item !== "members" || data.me.lead) && (item !== "awareness" || data.me.origin !== "kol"));
+  const tabs = WORKSPACE_TABS.filter((item) => (item !== "members" || data.me.lead) && (item !== "awareness" || data.me.origin !== "kol") && (item !== "fees" || data.me.origin === "brand"));
   const active = tabs.includes(tab) ? tab : "overview";
   const props = { campaignId, data, refresh: load, go };
 
@@ -195,6 +201,7 @@ export function CampaignDashboard({ campaignId }: { campaignId: string }) {
               {TAB_META[item].icon}
               <span>{TAB_META[item].label}</span>
               {item === "contracts" && data.stats.mine ? <span className="workspace-dot" aria-label={`${data.stats.mine} to sign`} /> : null}
+              {item === "fees" && data.stats.owed ? <span className="workspace-dot" aria-label={`${data.stats.owed} to pay`} /> : null}
             </button>
           ))}
         </div>
@@ -211,8 +218,10 @@ export function CampaignDashboard({ campaignId }: { campaignId: string }) {
           {active === "notes" ? <NotesTab {...props} /> : null}
           {active === "files" ? <FilesTab {...props} /> : null}
           {active === "media" ? <MediaTab {...props} /> : null}
+          {active === "fees" ? <FeesTab {...props} /> : null}
           {active === "contracts" ? <ContractsTab {...props} /> : null}
           {active === "charts" ? <ChartsTab {...props} /> : null}
+          {active === "performance" ? <PerformanceTab {...props} /> : null}
           {active === "sales" ? <SalesTab {...props} /> : null}
           {active === "awareness" ? <AwarenessTab {...props} /> : null}
           {active === "activity" ? <ActivityTab {...props} /> : null}

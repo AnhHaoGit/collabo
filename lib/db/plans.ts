@@ -211,12 +211,6 @@ export async function campaignLimit(brandId: string): Promise<string> {
   return `The Free plan runs up to ${FREE.campaigns} campaigns at a time. Finish one first, or get Pro in Billing.`;
 }
 
-/** Why the campaign can't take one more creator, or nothing when it can. */
-export async function creatorLimit(campaign: CampaignLike): Promise<string> {
-  if (campaign.members.filter((member) => member.origin === "kol").length < FREE.creators || (await campaignIsPro(campaign))) return "";
-  return `A campaign on the Free plan has up to ${FREE.creators} creators. The brand or its agency can get Pro in Billing.`;
-}
-
 const month = () => new Date().toISOString().slice(0, 7);
 export async function aiSearchesUsed(userId: string): Promise<number> {
   return (await (await billing()).usage.findOne({ _id: `${userId}:${month()}` }, { projection: { keys: 1 } }))?.keys.length ?? 0;

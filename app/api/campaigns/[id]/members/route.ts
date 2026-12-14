@@ -15,6 +15,7 @@ import {
   setMemberRole,
   summaryOf,
 } from "@/lib/db/campaigns";
+import { creatorFeeBlock } from "@/lib/db/creator-fees";
 
 const MEMBER_ERRORS: Record<Exclude<MemberResult, "ok">, [string, number]> = {
   missing: ["We couldn't find this campaign.", 404],
@@ -80,6 +81,9 @@ export async function POST(request: Request, context: RouteContext) {
   if (!userIds.length) return jsonError("Pick at least one teammate.", 422);
 
   if (campaign.status === "cancelled") return jsonError("This campaign is cancelled.", 409);
+
+  const owing = await creatorFeeBlock(campaign._id!.toString());
+  if (owing) return jsonError(owing, 402);
 
   const { invited } = await inviteTeammates(campaign, viewer, userIds);
   if (!invited) return jsonError("Nobody new could be invited. Only members of the brand can be invited.", 422);

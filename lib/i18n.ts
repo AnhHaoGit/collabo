@@ -176,7 +176,7 @@ const en = {
     lead: "Profiles, chat, contracts, content review and order import are free for everyone.",
     popular: "Everything unlocked",
     perMonth: "/month",
-    note: "Prices in US dollars with yearly billing. Cancel any time. Creators get the full amount a brand pays them.",
+    note: "Prices in US dollars with yearly billing. Cancel any time. Creators get the full amount a brand pays them. In every plan, a brand pays $5 once for each creator who joins a campaign after the first 5.",
     plans: [
       {
         name: "Free",
@@ -184,7 +184,7 @@ const en = {
         copy: "Everything you need for the first campaigns.",
         features: [
           "2 running campaigns",
-          "5 creators in each campaign",
+          "5 creators free in each campaign, then $5 each",
           "Orders, revenue and costs",
           "TikTok Shop, Shopee and website orders",
           "10 AI searches a month",
@@ -196,7 +196,7 @@ const en = {
         price: "$31",
         copy: "One price for the whole brand or agency team, $39 if you pay every month. KOL and KOC pay $7, or $9 every month.",
         features: [
-          "No limit on campaigns and creators",
+          "No limit on campaigns",
           "Profit, break-even, forecasts and alerts",
           "AI sorts the comments",
           "Awareness tab and PDF report",

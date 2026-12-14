@@ -17,6 +17,7 @@ import {
   type TodoDocument,
 } from "@/lib/db/planner";
 import { releaseMedia } from "@/lib/cloud-media";
+import { CREATOR_FEE, MAX_UNPAID_CREATORS, PLAN_CURRENCY } from "@/lib/plans";
 import { currencyOf, isCurrency, moneyText, roundMoney } from "@/lib/money";
 import type { PersonRef } from "@/lib/campaign-types";
 import {
@@ -893,8 +894,9 @@ export async function workspaceOverview(space: Space): Promise<WorkspaceOverview
   const now = new Date();
   const soon = new Date(now.getTime() + 14 * 86_400_000);
   const db = await getDatabase();
-  const [applied, payouts, delivery, todoDocs, eventDocs, noteCount, assetRows, files, log] = await Promise.all([
+  const [applied, owed, payouts, delivery, todoDocs, eventDocs, noteCount, assetRows, files, log] = await Promise.all([
     space.lead ? db.collection("campaign_applications").countDocuments({ campaignId: space.id, status: "pending" }) : 0,
+    space.lead ? import("@/lib/db/creator-fees").then(({ owedCreators }) => owedCreators(space.id)) : 0,
     /* Same view as the payments tab: the brand sees all of them, everyone else their own. */
     import("@/lib/db/billing").then(({ listPayouts }) => listPayouts(space)),
     (await deliverables()).find({ campaignId: space.id }).project<Pick<DeliverableDocument, "_id" | "title" | "status" | "creatorId" | "reviews" | "version">>({ title: 1, status: 1, creatorId: 1, reviews: 1, version: 1 }).toArray(),
@@ -915,6 +917,9 @@ export async function workspaceOverview(space: Space): Promise<WorkspaceOverview
 
   if (applied) {
     attention.push({ id: `a-${space.id}`, tab: "members", tone: "info", title: `${applied} ${applied === 1 ? "application" : "applications"} to answer`, detail: "People want to join this campaign" });
+  }
+  if (owed) {
+    attention.push({ id: `f-${space.id}`, tab: "fees", tone: owed >= MAX_UNPAID_CREATORS ? "danger" : "warn", title: `Pay Collabo ${moneyText(owed * CREATOR_FEE, PLAN_CURRENCY)} for ${owed} creator${owed === 1 ? "" : "s"}`, detail: owed >= MAX_UNPAID_CREATORS ? "Nobody can be invited or approved until this is paid" : `Invitations stop at ${MAX_UNPAID_CREATORS} unpaid creators` });
   }
   for (const file of contracts.filter((item) => item.needsMySignature)) {
     attention.push({ id: `c-${file.id}`, tab: "contracts", tone: "danger", title: `Sign “${file.title}”`, detail: "Waiting for your signature" });

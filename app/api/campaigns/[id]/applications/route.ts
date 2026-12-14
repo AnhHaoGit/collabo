@@ -9,7 +9,7 @@ import {
   withdrawApplication,
   type DecideResult,
 } from "@/lib/db/campaigns";
-import { FREE } from "@/lib/plans";
+import { MAX_UNPAID_CREATORS } from "@/lib/plans";
 
 const STATUSES: (ApplicationStatus | "all")[] = ["pending", "approved", "rejected", "withdrawn", "expired", "all"];
 
@@ -17,7 +17,7 @@ const DECIDE_ERRORS: Record<Exclude<DecideResult, "ok">, [string, number]> = {
   missing: ["We couldn't find this application.", 404],
   decided: ["Someone already answered this application.", 409],
   locked: ["The campaign already works with another agency. Only its members can join.", 409],
-  full: [`A campaign on the Free plan has up to ${FREE.creators} creators. The brand or its agency can get Pro in Billing.`, 402],
+  owing: [`This campaign owes Collabo for ${MAX_UNPAID_CREATORS} creators or more. A Campaign Lead has to pay in the Collabo fees tab before anyone else can be invited or approved.`, 402],
   left: ["The applicant is no longer in that company, so the application was closed.", 409],
 };
 

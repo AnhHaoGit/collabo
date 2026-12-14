@@ -1,12 +1,13 @@
 import { ObjectId, type Filter } from "mongodb";
 import { findCampaign } from "@/lib/db/campaigns";
+import { brandOwes } from "@/lib/db/creator-fees";
 import { findCompanyById, listCompaniesForUser } from "@/lib/db/companies";
 import { peopleMap } from "@/lib/db/documents";
 import { appUrl, notifyDirect } from "@/lib/db/notify";
 import { accountsOf, aiSearchesUsed, billNumber, billing, companyKey, planTitle, runningCampaigns, userKey, type AccountKey, type BillDocument, type PayoutDocument } from "@/lib/db/plans";
 import type { PublicUser } from "@/lib/db/users";
 import { logAction, type Result, type Space } from "@/lib/db/workspace";
-import type { Bill, BillingAccount, BillingView, Payout, PayoutRelease, Provider } from "@/lib/billing-types";
+import type { Bill, BillingAccount, BillingView, Invoice, Payout, PayoutRelease, Provider } from "@/lib/billing-types";
 import { currencyOf, moneyText, roundMoney } from "@/lib/money";
 import { FREE, PLAN_CURRENCY, PRICES, PRO, addInterval, isInterval, type AccountKind } from "@/lib/plans";
 import { createSession, hasLiveKey, readSession, refund, stripeReady } from "@/lib/stripe";
@@ -96,11 +97,12 @@ export async function billingView(user: User): Promise<BillingView> {
 }
 
 /** One paid bill, for the receipt. Everyone in the company may read it. */
-export async function receiptOf(user: User, id: string): Promise<Bill | null> {
+export async function receiptOf(user: User, id: string): Promise<Invoice | null> {
   const _id = objectId(id);
   const bill = _id ? await (await billing()).bills.findOne({ _id, status: { $in: ["paid", "refunded"] } }) : null;
   if (!bill) return null;
-  return (await ownersOf(user)).some((owner) => owner.key === bill.accountKey) ? billView(bill) : null;
+  if (!(await ownersOf(user)).some((owner) => owner.key === bill.accountKey)) return null;
+  return { ...billView(bill), payer: (await peopleMap([bill.createdBy])).get(bill.createdBy)?.username ?? "" };
 }
 
 /* ------------------------------------------------------------------ */
@@ -275,6 +277,7 @@ export async function closeAccount(companyId: string): Promise<string> {
   const { accounts, payouts } = await billing();
   const key = companyKey(companyId);
   if (await payouts.findOne({ status: "held", $or: [{ payerKey: key }, { payeeKey: key }] })) return "Collabo still holds money for this company. Release or return it first.";
+  if (await brandOwes(companyId)) return "This brand still owes Collabo for creators. Pay in the Collabo fees tab of its campaigns first.";
   await accounts.updateOne({ _id: key }, { $set: { renews: false } });
   return "";
 }

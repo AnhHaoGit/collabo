@@ -5,7 +5,7 @@ import { agencyOfUser, findCompanyById, listCompanies, listCompaniesForUser } fr
 import { findUserProfileById, findUsersByIds, type PublicUser } from "@/lib/db/users";
 import { stripPrivateFields } from "@/lib/campaign-parse";
 import { appUrl, notifyDirect } from "@/lib/db/notify";
-import { creatorLimit } from "@/lib/db/plans";
+import { creatorFeeBlock, syncCreatorFees } from "@/lib/db/creator-fees";
 import {
   APPLICATION_STATUS_LABEL,
   APPLY_LIMITS,
@@ -1075,7 +1075,7 @@ export async function listApplications(
   });
 }
 
-export type DecideResult = "ok" | "missing" | "decided" | "locked" | "left" | "full";
+export type DecideResult = "ok" | "missing" | "decided" | "locked" | "left" | "owing";
 
 export async function decideApplication(
   document: CampaignDocument,
@@ -1129,7 +1129,7 @@ export async function decideApplication(
     return "ok";
   }
 
-  if (application.origin === "kol" && (await creatorLimit(document))) return "full";
+  if (await creatorFeeBlock(idOf(document))) return "owing";
 
   const collection = await campaigns();
   const lockNow = application.origin === "agency" && !document.lockedAgencyId;
@@ -1156,6 +1156,7 @@ export async function decideApplication(
     { _id: application._id },
     { $set: { status: "approved", reason: "", decidedBy: actor.id, decidedAt: now } },
   );
+  if (application.origin === "kol") await syncCreatorFees(idOf(document));
   await notifyDirect(
     actor.id,
     application.applicantId,
@@ -1414,8 +1415,8 @@ export async function sendInvite(
   if (!isLead(document, actor.id)) return { ok: false, error: "Only Campaign Leads can invite people.", status: 403 };
   const eligible = await inviteEligibility(document, input.userId);
   if (!eligible.ok) return { ok: false, error: eligible.reason, status: 409 };
-  const full = eligible.origin === "kol" ? await creatorLimit(document) : "";
-  if (full) return { ok: false, error: full, status: 402 };
+  const owing = await creatorFeeBlock(idOf(document));
+  if (owing) return { ok: false, error: owing, status: 402 };
   const message = input.message.trim();
   if (message.length > INVITE_LIMITS.message) return { ok: false, error: `Keep the note under ${INVITE_LIMITS.message} characters.`, status: 422 };
   if (input.offeredFee !== null && (!Number.isFinite(input.offeredFee) || input.offeredFee < 0 || input.offeredFee > 100_000_000_000)) {
@@ -1503,11 +1504,6 @@ export async function respondToInvite(document: CampaignDocument, viewer: Viewer
     }
   }
 
-  if (invite.origin === "kol" && !memberOf(document, viewer.id)) {
-    const full = await creatorLimit(document);
-    if (full) return { ok: false, error: full, status: 402 };
-  }
-
   const lockNow = invite.origin === "agency" && !document.lockedAgencyId && Boolean(companyId);
   if (!memberOf(document, viewer.id)) {
     await (await campaigns()).updateOne(
@@ -1529,6 +1525,7 @@ export async function respondToInvite(document: CampaignDocument, viewer: Viewer
     );
   }
   await collection.updateOne({ _id: invite._id }, { $set: { status: "accepted", respondedAt: now, companyId } });
+  if (invite.origin === "kol") await syncCreatorFees(idOf(document));
 
   /* Their own waiting application is answered by this too. */
   await (await applications()).updateMany(
@@ -1565,14 +1562,15 @@ export async function bookableCampaigns(actorId: string, inviteeId: string): Pro
   return Promise.all(
     open.map(async (doc) => {
       const eligible = await inviteEligibility(doc, inviteeId);
+      const reason = eligible.ok ? await creatorFeeBlock(idOf(doc)) : eligible.reason;
       return {
         id: idOf(doc),
         name: doc.fields.overview.name,
         brand: { id: doc.brandId, name: doc.brandSnapshot.name, logoUrl: doc.brandSnapshot.logoUrl },
         status: doc.status,
         currency: currencyOf(doc.fields),
-        canInvite: eligible.ok,
-        reason: eligible.ok ? "" : eligible.reason,
+        canInvite: !reason,
+        reason,
       };
     }),
   );

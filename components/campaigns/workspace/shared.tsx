@@ -19,7 +19,7 @@ export type DashboardData = {
   members: WorkspaceMember[];
   contracts: DocumentSummary[];
   documents: DocumentSummary[];
-  stats: { signed: number; waiting: number; drafts: number; mine: number };
+  stats: { signed: number; waiting: number; drafts: number; mine: number; owed: number };
 };
 
 export type TabProps = {

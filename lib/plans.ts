@@ -17,7 +17,14 @@ export const monthlyPrice = (kind: AccountKind, interval: Interval) => (interval
 export const yearlySaving = (kind: AccountKind) => PRICES[kind].month * 12 - PRICES[kind].year;
 export const yearlySavingPercent = (kind: AccountKind) => Math.floor((yearlySaving(kind) / (PRICES[kind].month * 12)) * 100);
 
-export const FREE = { campaigns: 2, creators: 5, aiSearches: 10, links: 5, historyDays: 7 };
+/** Each KOL/KOC who joins a campaign after the first free ones costs the brand this much, once. */
+export const CREATOR_FEE = 5;
+export const FREE_CREATORS = 5;
+/** With this many unpaid creators, a campaign can't invite or approve anyone. */
+export const MAX_UNPAID_CREATORS = 5;
+export const CREATOR_FEE_TEXT = `The first ${FREE_CREATORS} creators in a campaign are free. After that Collabo charges $${CREATOR_FEE} once for each creator who joins. Inviting and applying are always free.`;
+
+export const FREE = { campaigns: 2, aiSearches: 10, links: 5, historyDays: 7 };
 export const PRO = { aiSearches: 300, links: 200 };
 
 export type PlanRow = { label: string; free: string | boolean; pro: string | boolean };
@@ -25,7 +32,7 @@ export type PlanRow = { label: string; free: string | boolean; pro: string | boo
 export const PLAN_ROWS: Record<AccountKind, PlanRow[]> = {
   company: [
     { label: "Running campaigns", free: `${FREE.campaigns}`, pro: "No limit" },
-    { label: "Creators in each campaign", free: `${FREE.creators}`, pro: "No limit" },
+    { label: `Creators in each campaign, $${CREATOR_FEE} for each one after the free ones`, free: `${FREE_CREATORS} free`, pro: `${FREE_CREATORS} free` },
     { label: "Profiles, chat, contracts, content review, files", free: true, pro: true },
     { label: "Orders, revenue and costs", free: true, pro: true },
     { label: "TikTok Shop, Shopee and website orders", free: true, pro: true },

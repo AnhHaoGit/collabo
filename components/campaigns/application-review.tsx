@@ -23,6 +23,7 @@ import {
 } from "@/lib/campaign-types";
 import { formatMoney } from "@/lib/money";
 import type { CompanyView } from "@/lib/company-types";
+import { CREATOR_FEE_TEXT } from "@/lib/plans";
 
 type HistoryItem = {
   id: string;
@@ -232,6 +233,7 @@ export function ApplicationReview({ campaignId, applicationId }: { campaignId: s
                 <button type="button" className="btn btn-secondary text-danger" disabled={busy} onClick={() => setDeclineOpen(true)}>
                   <X className="h-4 w-4" /> Decline
                 </button>
+                {app.origin === "kol" ? <p className="mt-1 text-[11.5px] leading-relaxed text-ink-faint">{CREATOR_FEE_TEXT}</p> : null}
                 {app.origin === "agency" && !campaign.lockedAgency ? (
                   <p className="mt-1 text-[11.5px] leading-relaxed text-ink-faint">Approving makes {app.company?.name ?? "this agency"} the campaign&apos;s only partner agency.</p>
                 ) : null}

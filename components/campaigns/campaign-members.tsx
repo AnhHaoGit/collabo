@@ -33,6 +33,7 @@ import {
   type PersonRef,
 } from "@/lib/campaign-types";
 import { formatMoney } from "@/lib/money";
+import { CREATOR_FEE_TEXT } from "@/lib/plans";
 
 type Snapshot = {
   campaign: CampaignSummaryCard;
@@ -317,6 +318,7 @@ export function CampaignMembers({ campaignId, embedded = false, onChanged }: { c
                   </button>
                 ))}
               </div>
+              <p className="mb-3 text-[12px] leading-relaxed text-ink-faint">{CREATOR_FEE_TEXT}</p>
               {appsLoading && !applications ? <div className="h-48 animate-pulse rounded-card bg-white/50" /> : null}
               {applications && !applications.length ? (
                 <EmptyState icon={<ClockIcon className="h-[18px] w-[18px]" />} title="No applications here" description={appFilter === "pending" ? "New applications show up here for every Campaign Lead." : "Try another filter."} />
