@@ -28,7 +28,7 @@ const SECTIONS: LegalSection[] = [
     body: [
       ["Other signed-in members can see your public profile.", "People in the same campaign, company, chat or file see what is shared there. Costs and fees are shown only to those with access."],
       "These companies process data for us, and some keep it outside Vietnam:",
-      ["MongoDB Atlas: the database.", "Cloudinary: images, videos and files.", "Google: sign-in, and Gemini for AI features.", "Our email provider: reminder emails.", "Stripe: card payments, once they are switched on."],
+      ["MongoDB Atlas: the database.", "Cloudinary: images, videos and files.", "Google: sign-in, and Gemini for AI features.", "Our email provider: sign-up codes and reminder emails.", "Stripe: card payments, once they are switched on."],
     ],
   },
   { id: "ai", title: "AI features", body: ["When you use AI search, your question and up to 30 matching public profiles go to Google Gemini. When AI reads comments or a cost file, that text goes there too. When AI reads an order file, customer names, phone numbers and addresses are hidden in your browser first.", "AI gives suggestions. It does not make decisions about you without a person."] },

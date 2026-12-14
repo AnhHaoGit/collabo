@@ -7,7 +7,7 @@ import { getDatabase } from "@/lib/mongodb";
 
 type LimitDocument = { _id: string; count: number; expiresAt: Date };
 type LogDocument = { event: SecurityEvent; who: string; from: string; at: Date };
-export type SecurityEvent = "sign-in" | "sign-in failed" | "sign-in blocked" | "register" | "register blocked" | "upload blocked";
+export type SecurityEvent = "sign-in" | "sign-in failed" | "sign-in blocked" | "register" | "register blocked" | "password removed" | "upload blocked";
 
 const MINUTE = 60_000;
 const LOG_DAYS = 90;
@@ -18,6 +18,9 @@ export const LIMITS = {
   signInEmail: { max: 50, window: 15 * MINUTE },
   signInAddress: { max: 100, window: 15 * MINUTE },
   register: { max: 20, window: 60 * MINUTE },
+  signupCodePair: { max: 5, window: 60 * MINUTE },
+  signupCodeEmail: { max: 15, window: 60 * MINUTE },
+  signupConfirm: { max: 60, window: 60 * MINUTE },
   upload: { max: 60, window: 10 * MINUTE },
 } as const;
 type LimitName = keyof typeof LIMITS;
@@ -39,7 +42,7 @@ async function collections(): Promise<{ limits: Collection<LimitDocument>; log: 
   return { limits, log };
 }
 
-const mark = (value: string) => createHmac("sha256", process.env.AUTH_SECRET ?? "").update(value).digest("base64url").slice(0, 22);
+export const mark = (value: string) => createHmac("sha256", process.env.AUTH_SECRET ?? "").update(value).digest("base64url").slice(0, 22);
 
 export function addressOf(request: Request): string {
   return request.headers.get("x-forwarded-for")?.split(",")[0].trim() || request.headers.get("x-real-ip") || "unknown";

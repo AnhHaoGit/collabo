@@ -24,6 +24,10 @@ export type UserDocument = {
   avatarUrl: string;
   provider: UserProvider;
   passwordHash?: string;
+  /** When the member proved that the address is theirs, with a code or with Google. */
+  emailVerifiedAt?: Date;
+  /** Goes up to end every open session of the account. */
+  sessionVersion?: number;
   /* Personal profile */
   bio?: string;
   headline?: string;
@@ -191,6 +195,25 @@ function isDuplicateKeyError(error: unknown): error is {
   );
 }
 
+export async function sessionVersionOf(id: string): Promise<number> {
+  if (!ObjectId.isValid(id)) return 0;
+  const document = await (await getUsersCollection()).findOne({ _id: new ObjectId(id) }, { projection: { sessionVersion: 1 } });
+  return document?.sessionVersion ?? 0;
+}
+
+/**
+ * The owner of the address signed in with Google. If nobody confirmed the address
+ * before, the password is removed and every open session ends. True when that happened.
+ */
+export async function claimWithGoogle(id: string): Promise<boolean> {
+  const result = await (await getUsersCollection()).updateOne(
+    { _id: new ObjectId(id), provider: "credentials", emailVerifiedAt: { $exists: false } },
+    { $set: { emailVerifiedAt: new Date() }, $unset: { passwordHash: "" }, $inc: { sessionVersion: 1 } },
+  );
+  return result.modifiedCount === 1;
+}
+
+/** Only for addresses the person has proved to own. */
 export async function createUser(input: CreateUserInput): Promise<PublicUser> {
   const collection = await getUsersCollection();
   const now = new Date();
@@ -204,6 +227,7 @@ export async function createUser(input: CreateUserInput): Promise<PublicUser> {
     status: "active",
     timezone: "Asia/Ho_Chi_Minh",
     lastLoginAt: now,
+    emailVerifiedAt: now,
     termsVersion: input.termsVersion,
     termsAcceptedAt: now,
     createdAt: now,

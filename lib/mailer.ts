@@ -114,3 +114,19 @@ export function contractEmail(input: {
 </div></div></body></html>`;
   return { subject, text, html };
 }
+
+/** The code that proves a new member owns the address. */
+export function signupCodeEmail(code: string): { subject: string; text: string; html: string } {
+  const subject = `${code} is your Collabo code`;
+  const lines = ["Type this code to finish creating your account. It works for 15 minutes.", "Never share this code. If you did not ask for it, ignore this email and no account is created."];
+  const text = [lines[0], "", code, "", lines[1]].join("\n");
+  const html = `<!doctype html><html><body style="margin:0;background:#f4efe8;font-family:Arial,sans-serif;color:#232b25">
+<div style="max-width:520px;margin:0 auto;padding:32px 20px">
+<p style="margin:0 0 16px;font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:#6b7f6e">Collabo · Confirm your email</p>
+<div style="background:#ffffff;border:1px solid #e5ded2;border-radius:20px;padding:24px">
+<p style="margin:0;font-size:14px;line-height:1.55">${lines[0]}</p>
+<p style="margin:18px 0;font-size:32px;font-weight:600;letter-spacing:.2em">${code}</p>
+<p style="margin:0;font-size:13px;line-height:1.55;color:#5c665f">${lines[1]}</p>
+</div></div></body></html>`;
+  return { subject, text, html };
+}

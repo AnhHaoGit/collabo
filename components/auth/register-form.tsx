@@ -38,6 +38,9 @@ export function RegisterForm() {
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
+  /* Set once the code is on its way. The account is created when the code is right. */
+  const [signupId, setSignupId] = useState("");
+  const [code, setCode] = useState("");
 
   function update<K extends keyof FormState>(key: K, value: FormState[K]) {
     setForm((current) => ({ ...current, [key]: value }));
@@ -62,8 +65,14 @@ export function RegisterForm() {
     return Object.keys(nextErrors).length === 0;
   }
 
-  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  function fail(message: string) {
+    setFormError(message);
+    toast.error(message);
+    setSubmitting(false);
+  }
+
+  async function handleSubmit(event?: React.FormEvent<HTMLFormElement>) {
+    event?.preventDefault();
     setFormError(null);
 
     if (!validate()) {
@@ -87,12 +96,38 @@ export function RegisterForm() {
 
       const data = (await response.json().catch(() => ({}))) as {
         error?: string;
+        signupId?: string;
       };
 
+      if (!response.ok || !data.signupId) {
+        fail(data.error ?? t.toast.registerFailed);
+        return;
+      }
+
+      setSignupId(data.signupId);
+      setCode("");
+      setSubmitting(false);
+      toast.info("We sent you a code. Please check your email.");
+    } catch {
+      fail("Something went wrong. Please try again.");
+    }
+  }
+
+  async function handleCode(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setFormError(null);
+    setSubmitting(true);
+
+    try {
+      const response = await fetch("/api/auth/register", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ signupId, code }),
+      });
+
       if (!response.ok) {
-        setFormError(data.error ?? t.toast.registerFailed);
-        toast.error(data.error ?? t.toast.registerFailed);
-        setSubmitting(false);
+        const data = (await response.json().catch(() => ({}))) as { error?: string };
+        fail(data.error ?? t.toast.registerFailed);
         return;
       }
 
@@ -112,10 +147,64 @@ export function RegisterForm() {
       router.replace("/app/choose-role");
       router.refresh();
     } catch {
-      setFormError("Something went wrong. Please try again.");
-      toast.error("Something went wrong. Please try again.");
-      setSubmitting(false);
+      fail("Something went wrong. Please try again.");
     }
+  }
+
+  if (signupId) {
+    return (
+      <form onSubmit={handleCode} className="mt-7 space-y-5" noValidate>
+        {formError ? (
+          <p role="alert" className="alert alert-error">
+            {formError}
+          </p>
+        ) : null}
+
+        <div>
+          <label htmlFor="signup-code" className="field-label">
+            Code from your email
+          </label>
+          <input
+            id="signup-code"
+            name="code"
+            type="text"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            autoFocus
+            maxLength={6}
+            value={code}
+            onChange={(event) => setCode(event.target.value.replace(/\D/g, ""))}
+            placeholder="123456"
+            className="field"
+            aria-describedby="signup-code-hint"
+          />
+          <p id="signup-code-hint" className="field-hint">
+            We sent 6 numbers to {form.email.trim().toLowerCase()}. They work for 15 minutes. Please check your spam folder too.
+          </p>
+        </div>
+
+        <button type="submit" className="btn btn-primary btn-block" disabled={submitting || code.length !== 6}>
+          {submitting ? "Please wait…" : "Confirm and create account"}
+        </button>
+
+        <div className="flex flex-wrap justify-between gap-3 text-[13px]">
+          <button type="button" className="link" disabled={submitting} onClick={() => void handleSubmit()}>
+            Send a new code
+          </button>
+          <button
+            type="button"
+            className="link"
+            disabled={submitting}
+            onClick={() => {
+              setSignupId("");
+              setFormError(null);
+            }}
+          >
+            Change my details
+          </button>
+        </div>
+      </form>
+    );
   }
 
   return (
@@ -232,7 +321,7 @@ export function RegisterForm() {
           className="btn btn-primary btn-block"
           disabled={submitting}
         >
-          {submitting ? "Creating your account…" : "Create account"}
+          {submitting ? "Sending your code…" : "Create account"}
           {submitting ? null : <ArrowRightIcon className="h-4 w-4" />}
         </button>
 

@@ -57,13 +57,7 @@ export async function POST(request: Request) {
     });
     await logSecurity("register", email, addressOf(request));
 
-    await unstable_update({
-      user: {
-        id: user.id,
-        username: user.username,
-        avatarUrl: user.avatarUrl,
-      },
-    });
+    await unstable_update({});
 
     return Response.json({ user }, { status: 201 });
   } catch (error) {

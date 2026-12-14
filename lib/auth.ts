@@ -3,8 +3,10 @@ import Credentials from "next-auth/providers/credentials";
 import Google from "next-auth/providers/google";
 import { compare, hash } from "bcryptjs";
 import {
+  claimWithGoogle,
   findUserByEmail,
   findUserCredentialsByEmail,
+  sessionVersionOf,
   touchLastLogin,
 } from "@/lib/db/users";
 import { addressOf, logSecurity, release, take } from "@/lib/security";
@@ -67,6 +69,7 @@ export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
           username: user.username,
           role: user.role,
           avatarUrl: user.avatarUrl ?? "",
+          sessionVersion: user.sessionVersion ?? 0,
           needsUsername: false,
           needsRole: !user.role,
         };
@@ -85,27 +88,26 @@ export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
     },
   },
   callbacks: {
-    async jwt({ token, user, account, trigger, session }) {
-      if (trigger === "update" && session?.user) {
-        const updates = session.user;
+    signIn({ account, profile }) {
+      return account?.provider !== "google" || profile?.email_verified === true;
+    },
+    async jwt({ token, user, account, trigger }) {
+      /* Anyone signed in can ask for an update and send any values with it. Nothing
+         they send is used: the account is read again from the database. */
+      if (trigger === "update") {
+        const own = await findUserByEmail(token.email ?? "");
 
-        if (typeof updates.id === "string" && updates.id) {
-          token.userId = updates.id;
+        if (own && (!token.userId || token.userId === own.id)) {
+          if (!token.userId) {
+            token.userId = own.id;
+            token.sessionVersion = await sessionVersionOf(own.id);
+          }
+          token.username = own.username;
+          token.name = own.username;
+          token.role = own.role;
+          token.avatarUrl = own.avatarUrl;
           token.needsUsername = false;
-        }
-
-        if (typeof updates.username === "string" && updates.username) {
-          token.username = updates.username;
-          token.name = updates.username;
-        }
-
-        if (isUserRole(updates.role)) {
-          token.role = updates.role;
-          token.needsRole = false;
-        }
-
-        if (typeof updates.avatarUrl === "string") {
-          token.avatarUrl = updates.avatarUrl;
+          token.needsRole = !own.role;
         }
 
         return token;
@@ -118,6 +120,12 @@ export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
           );
 
           if (existingUser) {
+            /* Google proves who owns the address. A password set without that proof may belong to someone else. */
+            if (await claimWithGoogle(existingUser.id)) {
+              await logSecurity("password removed", existingUser.email, "google");
+            }
+
+            token.sessionVersion = await sessionVersionOf(existingUser.id);
             token.userId = existingUser.id;
             token.username = existingUser.username;
             token.role = existingUser.role;
@@ -136,6 +144,7 @@ export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
         }
 
         token.userId = user.id ?? "";
+        token.sessionVersion = user.sessionVersion ?? 0;
         token.username = user.username ?? user.name ?? "";
         token.role = isUserRole(user.role) ? user.role : undefined;
         token.avatarUrl = user.avatarUrl ?? "";
@@ -148,6 +157,8 @@ export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
     session({ session, token }) {
       session.user.id =
         typeof token.userId === "string" ? token.userId : "";
+      session.user.sessionVersion =
+        typeof token.sessionVersion === "number" ? token.sessionVersion : 0;
       session.user.username =
         typeof token.username === "string" ? token.username : undefined;
       session.user.role = isUserRole(token.role) ? token.role : undefined;

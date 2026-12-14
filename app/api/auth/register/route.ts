@@ -6,7 +6,9 @@ import {
   findUserByEmail,
   findUserByUsername,
 } from "@/lib/db/users";
+import { confirmSignup, dropSignup, startSignup } from "@/lib/db/signups";
 import { ACCEPT_ERROR, LEGAL_VERSION } from "@/lib/legal";
+import { mailerConfigured, sendMail, signupCodeEmail } from "@/lib/mailer";
 import { addressOf, logSecurity, take } from "@/lib/security";
 import {
   normalizeEmail,
@@ -24,6 +26,7 @@ type RegisterPayload = {
   acceptTerms?: unknown;
 };
 
+/** Step 1: checks the details and emails a code. No account exists yet. */
 export async function POST(request: Request) {
   let payload: RegisterPayload;
 
@@ -58,6 +61,11 @@ export async function POST(request: Request) {
     return jsonError(ACCEPT_ERROR, 422);
   }
 
+  if (!mailerConfigured()) {
+    console.error("[register] SMTP is not set up, so sign-up with email is closed.");
+    return jsonError("Sign-up with email is not available right now. Please continue with Google.", 503);
+  }
+
   const address = addressOf(request);
 
   if (!(await take("register", address))) {
@@ -78,18 +86,61 @@ export async function POST(request: Request) {
     return jsonError("That username is already taken.", 409);
   }
 
+  const allowed = await Promise.all([take("signupCodePair", `${email} ${address}`), take("signupCodeEmail", email)]);
+
+  if (allowed.includes(false)) {
+    await logSecurity("register blocked", email, address);
+    return jsonError("We sent several codes to this email already. Please try again in an hour.", 429);
+  }
+
   const passwordHash = await hash(password, BCRYPT_ROUNDS);
+  const signup = await startSignup({ username, email, passwordHash, termsVersion: LEGAL_VERSION });
+
+  if (!(await sendMail({ to: email, ...signupCodeEmail(signup.code) }))) {
+    await dropSignup(signup.id);
+    return jsonError("We couldn't send the code to this email. Please check the address or continue with Google.", 502);
+  }
+
+  return Response.json({ signupId: signup.id }, { status: 202 });
+}
+
+/** Step 2: { signupId, code }. The right code creates the account. */
+export async function PUT(request: Request) {
+  let payload: { signupId?: unknown; code?: unknown };
 
   try {
-    const user = await createUser({
-      username,
-      email,
-      passwordHash,
-      provider: "credentials",
-      termsVersion: LEGAL_VERSION,
-    });
-    await logSecurity("register", email, address);
+    payload = await request.json();
+  } catch {
+    return jsonError("Invalid request body.", 400);
+  }
 
+  const id = typeof payload.signupId === "string" ? payload.signupId : "";
+  const code = typeof payload.code === "string" ? payload.code.replace(/\s/g, "") : "";
+
+  if (!id || !/^\d{6}$/.test(code)) {
+    return jsonError("Type the 6 numbers from the email.", 422);
+  }
+
+  const address = addressOf(request);
+
+  if (!(await take("signupConfirm", address))) {
+    return jsonError("Too many tries. Please wait an hour and try again.", 429);
+  }
+
+  const signup = await confirmSignup(id, code);
+
+  if (signup === "wrong") {
+    return jsonError("That code is not right. Please check the email again.", 422);
+  }
+
+  if (signup === "expired") {
+    return jsonError("This code no longer works. Please ask for a new one.", 410);
+  }
+
+  try {
+    const user = await createUser({ ...signup, provider: "credentials" });
+    await dropSignup(id);
+    await logSecurity("register", signup.email, address);
     return Response.json({ user }, { status: 201 });
   } catch (error) {
     if (error instanceof DuplicateUserError) {
