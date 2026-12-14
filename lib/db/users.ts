@@ -36,6 +36,9 @@ export type UserDocument = {
   status?: string;
   timezone?: string;
   lastLoginAt?: Date;
+  /** The terms and privacy policy the member accepted, and when. */
+  termsVersion?: string;
+  termsAcceptedAt?: Date;
   /** Creator-only details. */
   kol?: KolFields;
   /** Brand or agency staff details. */
@@ -61,6 +64,7 @@ export type CreateUserInput = {
   avatarUrl?: string;
   passwordHash?: string;
   provider: UserProvider;
+  termsVersion: string;
 };
 
 export class DuplicateUserError extends Error {
@@ -200,6 +204,8 @@ export async function createUser(input: CreateUserInput): Promise<PublicUser> {
     status: "active",
     timezone: "Asia/Ho_Chi_Minh",
     lastLoginAt: now,
+    termsVersion: input.termsVersion,
+    termsAcceptedAt: now,
     createdAt: now,
     updatedAt: now,
   };

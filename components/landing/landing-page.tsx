@@ -317,7 +317,17 @@ export function LandingPage() {
         </div>
 
         <div className={`${CONTAINER} mt-10 border-t border-line/70 pt-6`}>
-          <p className="text-[11px] text-ink-faint">{t.footer.rights}</p>
+          <div className="flex flex-col gap-3 text-[11px] text-ink-faint sm:flex-row sm:items-center sm:justify-between">
+            <p>{t.footer.rights}</p>
+            <nav aria-label={t.footer.legal} className="flex gap-5">
+              <Link href="/terms" className="transition-colors hover:text-sage-dark">
+                {t.footer.terms}
+              </Link>
+              <Link href="/privacy" className="transition-colors hover:text-sage-dark">
+                {t.footer.privacy}
+              </Link>
+            </nav>
+          </div>
         </div>
       </footer>
     </div>

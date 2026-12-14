@@ -1,4 +1,8 @@
 import { createHash, randomUUID } from "node:crypto";
+import { jsonError } from "@/lib/api-response";
+import { looksRight } from "@/lib/file-check";
+import { addressOf, logSecurity, take } from "@/lib/security";
+import { getCurrentUser } from "@/lib/session";
 
 const IMAGE_LIMIT = 8 * 1024 * 1024;
 const VIDEO_LIMIT = 60 * 1024 * 1024;
@@ -22,7 +26,16 @@ function missingConfig() {
   return values.some((value) => !value);
 }
 
+const WRONG_CONTENT = "This file is damaged, or it is not the type its name says.";
+
 export async function POST(request: Request) {
+  const user = await getCurrentUser();
+  if (!user) return jsonError("You need to sign in first.", 401);
+  if (!(await take("upload", user.id))) {
+    await logSecurity("upload blocked", user.email, addressOf(request));
+    return jsonError("You sent a lot of files. Please wait ten minutes.", 429);
+  }
+
   if (missingConfig()) {
     return Response.json(
       {
@@ -92,6 +105,8 @@ export async function POST(request: Request) {
     );
   }
 
+  if (!(await looksRight(file))) return jsonError(WRONG_CONTENT, 415);
+
   const cloud = process.env.CLOUDINARY_CLOUD_NAME as string;
   const apiKey = process.env.CLOUDINARY_API_KEY as string;
   const apiSecret = process.env.CLOUDINARY_API_SECRET as string;
@@ -159,6 +174,8 @@ async function uploadDocument(file: File, allowed: string[] = DOCUMENT_EXTENSION
       { status: 413 },
     );
   }
+
+  if (!(await looksRight(file, extension))) return jsonError(WRONG_CONTENT, 415);
 
   const cloud = process.env.CLOUDINARY_CLOUD_NAME as string;
   const apiKey = process.env.CLOUDINARY_API_KEY as string;

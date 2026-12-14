@@ -27,6 +27,13 @@ export const ROLE_META: Record<
 export const USERNAME_MIN_LENGTH = 3;
 export const USERNAME_MAX_LENGTH = 24;
 export const PASSWORD_MIN_LENGTH = 8;
+/** bcrypt ignores everything after 72 bytes, so a longer password would be a false promise. */
+const PASSWORD_MAX_BYTES = 72;
+
+/* The passwords attackers try first. */
+const COMMON_PASSWORDS = new Set(
+  "password password1 password12 password123 password1234 passw0rd p@ssw0rd p@ssword 12345678 123456789 1234567890 12345678910 123123123 11223344 1122334455 87654321 987654321 0987654321 123456789a a123456789 a1234567 a12345678 abc12345 abcd1234 abc123456 qwerty123 qwerty12 qwertyui qwertyuiop qwerty123456 1q2w3e4r 1q2w3e4r5t 1qaz2wsx q1w2e3r4 zaq12wsx asdfghjkl asdf1234 iloveyou iloveyou1 iloveyou2 sunshine princess football baseball superman starwars welcome1 welcome123 admin123 admin1234 administrator letmein1 trustno1 whatever michelle jennifer computer internet dragon123 monkey123 charlie1 samsung1 changeme changeme123 secret123 test1234 testtest matkhau1 matkhau123 matkhau123456 anhyeuem anhyeuem123 emyeuanh vietnam1 vietnam123 collabo1 collabo123".split(" "),
+);
 
 const USERNAME_PATTERN = /^[A-Za-z0-9._]+$/;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -77,6 +84,14 @@ export function validatePassword(value: string): string | null {
 
   if (value.length < PASSWORD_MIN_LENGTH) {
     return `Password must be at least ${PASSWORD_MIN_LENGTH} characters.`;
+  }
+
+  if (new TextEncoder().encode(value).length > PASSWORD_MAX_BYTES) {
+    return "That password is too long. Use 72 characters at most.";
+  }
+
+  if (COMMON_PASSWORDS.has(value.toLowerCase()) || /^(.)\1+$/.test(value)) {
+    return "That password is too easy to guess. Please choose another one.";
   }
 
   return null;

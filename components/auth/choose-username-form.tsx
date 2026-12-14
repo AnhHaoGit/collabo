@@ -3,8 +3,10 @@
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { useEffect, useState } from "react";
+import { AcceptTerms } from "@/components/auth/accept-terms";
 import { Avatar } from "@/components/avatar";
 import { ArrowRightIcon } from "@/components/icons";
+import { ACCEPT_ERROR } from "@/lib/legal";
 import {
   USERNAME_MAX_LENGTH,
   USERNAME_MIN_LENGTH,
@@ -16,6 +18,8 @@ export function ChooseUsernameForm() {
   const router = useRouter();
   const [username, setUsername] = useState("");
   const [usernameError, setUsernameError] = useState<string | null>(null);
+  const [accepted, setAccepted] = useState(false);
+  const [termsError, setTermsError] = useState<string>();
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -34,7 +38,9 @@ export function ChooseUsernameForm() {
     const nextUsernameError = validateUsername(username);
     setUsernameError(nextUsernameError);
 
-    if (nextUsernameError) {
+    setTermsError(accepted ? undefined : ACCEPT_ERROR);
+
+    if (nextUsernameError || !accepted) {
       return;
     }
 
@@ -44,7 +50,7 @@ export function ChooseUsernameForm() {
       const response = await fetch("/api/auth/username", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username: username.trim() }),
+        body: JSON.stringify({ username: username.trim(), acceptTerms: accepted }),
       });
 
       const data = (await response.json().catch(() => ({}))) as {
@@ -119,6 +125,15 @@ export function ChooseUsernameForm() {
             </p>
           )}
         </div>
+
+        <AcceptTerms
+          checked={accepted}
+          error={termsError}
+          onChange={(next) => {
+            setAccepted(next);
+            setTermsError(undefined);
+          }}
+        />
 
         <button
           type="submit"

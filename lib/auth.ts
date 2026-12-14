@@ -1,13 +1,21 @@
-import NextAuth from "next-auth";
+import NextAuth, { CredentialsSignin } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import Google from "next-auth/providers/google";
-import { compare } from "bcryptjs";
+import { compare, hash } from "bcryptjs";
 import {
   findUserByEmail,
   findUserCredentialsByEmail,
   touchLastLogin,
 } from "@/lib/db/users";
+import { addressOf, logSecurity, release, take } from "@/lib/security";
 import { isUserRole, normalizeEmail } from "@/lib/validation";
+
+class TooManyTries extends CredentialsSignin {
+  code = "too_many";
+}
+
+/* Compared when there is no such account, so the answer takes as long as for a real one. */
+let decoy: Promise<string> | undefined;
 
 export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
   trustHost: true,
@@ -24,7 +32,7 @@ export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
         email: { label: "Email", type: "email" },
         password: { label: "Password", type: "password" },
       },
-      async authorize(credentials) {
+      async authorize(credentials, request) {
         const email = normalizeEmail(String(credentials?.email ?? ""));
         const password = String(credentials?.password ?? "");
 
@@ -32,17 +40,25 @@ export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
           return null;
         }
 
+        const address = addressOf(request);
+        const pair = `${email} ${address}`;
+        const allowed = await Promise.all([take("signInPair", pair), take("signInEmail", email), take("signInAddress", address)]);
+
+        if (allowed.includes(false)) {
+          await logSecurity("sign-in blocked", email, address);
+          throw new TooManyTries();
+        }
+
         const user = await findUserCredentialsByEmail(email);
+        const passwordMatches = await compare(password, user?.passwordHash ?? (await (decoy ??= hash("no such account", 12))));
 
-        if (!user?.passwordHash || !user._id) {
+        if (!user?.passwordHash || !user._id || !passwordMatches) {
+          await logSecurity("sign-in failed", email, address);
           return null;
         }
 
-        const passwordMatches = await compare(password, user.passwordHash);
-
-        if (!passwordMatches) {
-          return null;
-        }
+        await release("signInPair", pair);
+        await logSecurity("sign-in", email, address);
 
         return {
           id: user._id.toString(),

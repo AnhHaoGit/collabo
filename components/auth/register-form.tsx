@@ -4,8 +4,10 @@ import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { useState } from "react";
 import { toast } from "react-toastify";
+import { AcceptTerms } from "@/components/auth/accept-terms";
 import { ArrowRightIcon, GoogleIcon } from "@/components/icons";
 import { usePreferences } from "@/components/preferences";
+import { ACCEPT_ERROR } from "@/lib/legal";
 import {
   USERNAME_MAX_LENGTH,
   USERNAME_MIN_LENGTH,
@@ -20,7 +22,7 @@ type FormState = {
   password: string;
 };
 
-type FieldErrors = Partial<Record<keyof FormState, string>>;
+type FieldErrors = Partial<Record<keyof FormState | "terms", string>>;
 
 export function RegisterForm() {
   const router = useRouter();
@@ -30,6 +32,7 @@ export function RegisterForm() {
     email: "",
     password: "",
   });
+  const [accepted, setAccepted] = useState(false);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
@@ -52,6 +55,8 @@ export function RegisterForm() {
 
     const passwordError = validatePassword(form.password);
     if (passwordError) nextErrors.password = passwordError;
+
+    if (!accepted) nextErrors.terms = ACCEPT_ERROR;
 
     setErrors(nextErrors);
     return Object.keys(nextErrors).length === 0;
@@ -76,6 +81,7 @@ export function RegisterForm() {
           username: form.username.trim(),
           email: form.email.trim().toLowerCase(),
           password: form.password,
+          acceptTerms: accepted,
         }),
       });
 
@@ -211,6 +217,15 @@ export function RegisterForm() {
             <p className="field-error">{errors.password}</p>
           ) : null}
         </div>
+
+        <AcceptTerms
+          checked={accepted}
+          error={errors.terms}
+          onChange={(next) => {
+            setAccepted(next);
+            setErrors((current) => ({ ...current, terms: undefined }));
+          }}
+        />
 
         <button
           type="submit"

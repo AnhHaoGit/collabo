@@ -49,8 +49,9 @@ export function LoginForm() {
       });
 
       if (!result || result.error) {
-        setError(t.toast.loginFailed);
-        toast.error(t.toast.loginFailed);
+        const message = result?.code === "too_many" ? "Too many tries. Please wait 15 minutes and try again." : t.toast.loginFailed;
+        setError(message);
+        toast.error(message);
         setSubmitting(false);
         return;
       }

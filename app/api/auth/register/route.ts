@@ -6,6 +6,8 @@ import {
   findUserByEmail,
   findUserByUsername,
 } from "@/lib/db/users";
+import { ACCEPT_ERROR, LEGAL_VERSION } from "@/lib/legal";
+import { addressOf, logSecurity, take } from "@/lib/security";
 import {
   normalizeEmail,
   validateEmail,
@@ -19,6 +21,7 @@ type RegisterPayload = {
   username?: unknown;
   email?: unknown;
   password?: unknown;
+  acceptTerms?: unknown;
 };
 
 export async function POST(request: Request) {
@@ -51,6 +54,17 @@ export async function POST(request: Request) {
     return jsonError(passwordError, 422);
   }
 
+  if (payload.acceptTerms !== true) {
+    return jsonError(ACCEPT_ERROR, 422);
+  }
+
+  const address = addressOf(request);
+
+  if (!(await take("register", address))) {
+    await logSecurity("register blocked", email, address);
+    return jsonError("Too many new accounts from this network. Please try again in an hour.", 429);
+  }
+
   const [emailOwner, usernameOwner] = await Promise.all([
     findUserByEmail(email),
     findUserByUsername(username),
@@ -72,7 +86,9 @@ export async function POST(request: Request) {
       email,
       passwordHash,
       provider: "credentials",
+      termsVersion: LEGAL_VERSION,
     });
+    await logSecurity("register", email, address);
 
     return Response.json({ user }, { status: 201 });
   } catch (error) {
